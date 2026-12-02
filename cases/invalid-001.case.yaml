@@ -1,0 +1,27 @@
+# 故意违规的样例：用于验证 case lint 能拦住什么。
+schemaVersion: "1.0"
+id: BAD-001
+title: 违规样例
+app: com.example
+steps:
+  - id: bad-point
+    action: tap
+    target: { point: { x: 540, y: 1800 } }   # 坐标定位，应被 lint 拒绝
+
+  - id: bad-var
+    action: fill
+    target: { text: 搜索 }
+    value: "${undeclared}"                    # 引用未声明变量，应报错
+
+  - id: bad-sleep
+    action: tap
+    target: { text: 搜索 }
+    sleep: 2000                               # 未知字段（sleep），应报错
+
+  - id: bad-point
+    action: tap
+    target: { text: 搜索 }                    # 步骤 id 重复，应报错
+
+  - id: bad-assert
+    action: assert
+    assertion: { type: someUnknownType }      # 未知断言类型，应报错

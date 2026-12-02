@@ -1,0 +1,15 @@
+# 确定性用例（可用于 explore 的真实执行 + trace 记录演示）
+# 真机实测的 Settings 结构：列表项 text 定位（resource-id 是共享的 android:id/title，不可单独用）
+schemaVersion: "1.0"
+id: SETTINGS-002
+title: 打开设置并进入已连接设备页面
+app: com.android.settings
+tags: [smoke, settings]
+preconditions:
+  app: { state: fresh }
+steps:
+  - id: open-connected
+    action: tap
+    target: { text: Connected devices }
+    expect:
+      - { type: textVisible, text: Pair new device }

@@ -1,0 +1,18 @@
+{
+  "name": "mobile-ai-test",
+  "version": "0.1.0",
+  "private": true,
+  "description": "手机端 AI 测试 skill 的 CLI：自然语言用例 → 确定性 Maestro 脚本 → 多轮独立回放晋级",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "doctor": "node src/cli.ts doctor",
+    "lint": "node src/cli.ts case lint",
+    "compile": "node src/cli.ts case compile"
+  },
+  "dependencies": {
+    "yaml": "^2.7.0"
+  }
+}

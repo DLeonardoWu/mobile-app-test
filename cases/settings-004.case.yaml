@@ -1,0 +1,15 @@
+# 多步语义用例：一个 ai 步骤拆成两个子步骤（进入 → 返回）
+schemaVersion: "1.0"
+id: SETTINGS-004
+title: 多步：进入已连接设备再返回首页
+app: com.android.settings
+tags: [smoke, settings, semantic, multistep]
+preconditions:
+  app: { state: fresh }
+steps:
+  - id: visit-and-return
+    ai:
+      - 点击"Connected devices（已连接设备）"这个列表项
+      - 点击左上角的返回按钮，回到设置首页
+    expect:
+      - { type: textVisible, text: Connected devices }

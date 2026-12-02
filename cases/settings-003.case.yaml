@@ -1,0 +1,13 @@
+# 纯自然语言用例：不写任何定位器，由语义驱动（本地 VLM）执行后编译成确定性脚本
+schemaVersion: "1.0"
+id: SETTINGS-003
+title: 自然语言：进入已连接设备页面
+app: com.android.settings
+tags: [smoke, settings, semantic]
+preconditions:
+  app: { state: fresh }
+steps:
+  - id: open-connected
+    ai: 点击“Connected devices（已连接设备）”这个列表项
+    expect:
+      - { type: textVisible, text: Pair new device }

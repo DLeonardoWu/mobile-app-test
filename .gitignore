@@ -1,0 +1,13 @@
+node_modules/
+lib/
+reports/
+traces/
+scripts/drafts/
+scripts/verified/
+artifacts/
+dumps/
+research/
+app.apk
+*.apk
+*.log
+.DS_Store

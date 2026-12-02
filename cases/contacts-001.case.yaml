@@ -1,0 +1,49 @@
+# 系统联系人 app 的确定性用例（P0 练手样例）
+# 注意：AOSP 联系人 app 的中文标签（"名字/姓氏/电话/保存"）是占位假设，
+#       待模拟器就绪后 explore 阶段回填真实 resource-id/text。
+schemaVersion: "1.0"
+id: CONTACTS-001
+title: 新建联系人并校验出现在列表
+app: com.android.contacts
+tags: [smoke, contacts]
+
+variables:
+  firstName: { type: string, required: true }
+  lastName: { type: string, required: true }
+  phone: { type: string, required: true }
+
+preconditions:
+  app: { state: fresh }
+  device: { android: ">=10" }
+
+steps:
+  - id: open-create
+    action: tap
+    target: { desc: 创建新联系人 }
+    waitAfter: { type: visible, target: { text: 姓名 }, timeoutMs: 8000 }
+
+  - id: fill-first
+    action: fill
+    target: { text: 名字 }
+    value: "${firstName}"
+    expect: [{ type: valueEquals, value: "${firstName}" }]
+
+  - id: fill-last
+    action: fill
+    target: { text: 姓氏 }
+    value: "${lastName}"
+
+  - id: fill-phone
+    action: fill
+    target: { text: 电话 }
+    value: "${phone}"
+    expect: [{ type: valueEquals, value: "${phone}" }]
+
+  - id: save
+    action: tap
+    target: { text: 保存 }
+    waitAfter: { type: notVisible, target: { text: 保存 }, timeoutMs: 8000 }
+
+  - id: assert-created
+    action: assert
+    assertion: { type: textVisible, text: "${firstName}" }

@@ -1,0 +1,54 @@
+# 构造的 explore 轨迹（fixture）：演示「坐标 + 层级 → 语义锚点定位器 + 断言」的编译。
+# 真实 explore 阶段会把 hierarchy 存成文件、把截图存到 artifacts；此处为离线自测而内联。
+schemaVersion: "1.0"
+caseId: CONTACTS-001
+title: 新建联系人并校验出现在列表
+app: com.android.contacts
+device:
+  android: "14"
+  model: Pixel_8_emulator
+  screen: 1080x2400
+  language: zh-CN
+
+steps:
+  - id: open-create
+    kind: tap
+    action: { type: tap, x: 970, y: 2070 }
+    before:
+      hierarchy: |
+        <hierarchy>
+          <node text="" resource-id="com.android.contacts:id/floating_action_button" class="android.widget.ImageButton" content-desc="创建新联系人" clickable="true" bounds="[900,2000][1040,2140]" />
+          <node text="联系人" resource-id="" class="android.widget.TextView" content-desc="" bounds="[100,120][300,180]" />
+        </hierarchy>
+    after:
+      hierarchy: |
+        <hierarchy>
+          <node text="姓名" resource-id="" class="android.widget.TextView" content-desc="" bounds="[100,200][260,260]" />
+          <node text="" resource-id="com.android.contacts:id/edit_first_name" class="android.widget.EditText" content-desc="" bounds="[100,280][980,400]" />
+        </hierarchy>
+    expect:
+      - { type: textVisible, text: 姓名 }
+
+  - id: fill-first
+    kind: input
+    action: { type: input, x: 540, y: 340, text: 张三 }
+    before:
+      hierarchy: |
+        <hierarchy>
+          <node text="" resource-id="com.android.contacts:id/edit_first_name" class="android.widget.EditText" content-desc="" bounds="[100,280][980,400]" />
+        </hierarchy>
+
+  - id: save
+    kind: tap
+    action: { type: tap, x: 540, y: 2190 }
+    before:
+      hierarchy: |
+        <hierarchy>
+          <node text="张三" resource-id="com.android.contacts:id/edit_first_name" class="android.widget.EditText" content-desc="" bounds="[100,280][980,400]" />
+          <node text="保存" resource-id="com.android.contacts:id/save_button" class="android.widget.Button" content-desc="" clickable="true" bounds="[400,2120][680,2260]" />
+        </hierarchy>
+    after:
+      hierarchy: |
+        <hierarchy>
+          <node text="张三" resource-id="" class="android.widget.TextView" content-desc="" bounds="[100,200][400,280]" />
+        </hierarchy>
