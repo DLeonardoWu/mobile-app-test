@@ -1,0 +1,18 @@
+schemaVersion: "1.0"
+id: DCEP-TX-001
+title: 查看钱包交易记录（翻卡→交易记录→返回）
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data: {}
+steps:
+  - id: flip
+    ai: 点击钱包卡片上半部分翻转到背面
+    expect:
+      - { type: textVisible, text: "交易记录" }
+  - id: open-tx
+    ai: 点击交易记录入口
+    expect:
+      - { type: textVisible, text: "交易记录" }
+  - id: back
+    ai: 返回并翻回钱包首页正面

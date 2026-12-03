@@ -81,3 +81,12 @@ elements:
         misses: 0
         lastSeen: 2026-12-03T06:13:51.531Z
     lastSeen: 2026-12-03T06:13:51.531Z
+  - intent: 翻转卡片
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T07:42:46.781Z
+    lastSeen: 2026-12-03T07:42:46.781Z

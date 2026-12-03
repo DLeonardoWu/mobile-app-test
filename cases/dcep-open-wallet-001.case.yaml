@@ -1,0 +1,27 @@
+schemaVersion: "1.0"
+id: DCEP-OPEN-WALLET-001
+title: 开立浙商银行数字钱包
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: fresh }
+  data:
+    captcha: "666888"
+    payPwd: "147258"
+    bank: "浙商银行"
+    captchaKeyboard: "captcha"
+    payKeyboard: "pwd@1260x2844"
+steps:
+  - id: entry
+    ai: 点击开通或添加数字钱包
+  - id: bank
+    ai: 选择全部运营机构并选择浙商银行
+  - id: agree
+    ai: 同意并开通
+  - id: captcha
+    ai: 输入验证码
+  - id: pay-pwd
+    ai: 盲点输入支付密码
+    expect:
+      - { type: textVisible, text: "开通成功" }
+  - id: finish
+    ai: 点击完成并跳过引导

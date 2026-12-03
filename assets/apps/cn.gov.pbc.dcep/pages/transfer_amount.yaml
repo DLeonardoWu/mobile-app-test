@@ -1,0 +1,11 @@
+page: transfer_amount
+elements:
+  - intent: 转出金额
+    page: transfer_amount
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/transfer_item_money_editable_amount_et
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T08:55:00.157Z
+    lastSeen: 2026-12-03T08:55:00.157Z

@@ -1,0 +1,21 @@
+schemaVersion: "1.0"
+id: DCEP-TRANSFER-BANK-001
+title: 浙商银行钱包转银行卡
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data:
+    amount: "0.01"
+    payPwd: "147258"
+    keyboard: "pwd@1260x2844"
+steps:
+  - id: entry
+    ai: 首页点击转银行卡
+  - id: amount
+    ai: 输入金额
+  - id: pwd
+    ai: 盲点输入支付密码
+    expect:
+      - { type: textVisible, text: "转银行卡成功" }
+  - id: finish
+    ai: 点击完成回首页

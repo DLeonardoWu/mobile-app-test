@@ -1,0 +1,11 @@
+page: result
+elements:
+  - intent: 转钱包成功
+    page: result
+    anchors:
+      - kind: text
+        value: 转钱包成功
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T08:55:00.455Z
+    lastSeen: 2026-12-03T08:55:00.456Z

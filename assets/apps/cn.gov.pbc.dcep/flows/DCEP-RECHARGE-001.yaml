@@ -1,0 +1,21 @@
+id: DCEP-RECHARGE-001
+app: cn.gov.pbc.dcep
+title: 银行卡充值浙商银行钱包
+intent_steps:
+  - intent: 首页点击充钱包
+  - intent: 输入充值金额
+  - intent: 点击下一步
+  - intent: 确认充值信息并确定
+  - intent: 盲点输入支付密码
+  - intent: 点击完成回首页
+assertions:
+  - fact: text_visible
+    value: 充钱包成功
+preconditions:
+  app:
+    state: keep
+  data:
+    amount: "0.01"
+    payPwd: "147258"
+    keyboard: pwd@1260x2844
+observations: []

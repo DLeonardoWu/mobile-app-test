@@ -1,0 +1,20 @@
+page: transfer
+elements:
+  - intent: 手机号转钱
+    page: transfer
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/tv_transfer_money_phone_number_tab
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T08:54:59.561Z
+    lastSeen: 2026-12-03T08:54:59.561Z
+  - intent: 收款人手机号
+    page: transfer
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/common_view_decp_account_et
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T08:54:59.861Z
+    lastSeen: 2026-12-03T08:54:59.861Z

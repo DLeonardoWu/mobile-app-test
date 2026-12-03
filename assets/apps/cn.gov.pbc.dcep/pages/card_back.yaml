@@ -1,0 +1,29 @@
+page: card_back
+elements:
+  - intent: 交易记录
+    page: card_back
+    anchors:
+      - kind: text
+        value: 交易记录
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T07:42:47.082Z
+    lastSeen: 2026-12-03T07:42:47.083Z
+  - intent: 回到首页
+    page: card_back
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/main_back_bottom_tv_return_front
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T07:42:47.379Z
+    lastSeen: 2026-12-03T07:42:47.379Z
+  - intent: 背面功能列表
+    page: card_back
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/main_back_rv_function
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T07:42:47.675Z
+    lastSeen: 2026-12-03T07:42:47.675Z

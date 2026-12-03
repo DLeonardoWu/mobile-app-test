@@ -1,0 +1,19 @@
+id: DCEP-TRANSFER-BANK-001
+app: cn.gov.pbc.dcep
+title: 浙商银行钱包转银行卡
+intent_steps:
+  - intent: 首页点击转银行卡
+  - intent: 输入金额
+  - intent: 盲点输入支付密码
+  - intent: 点击完成回首页
+assertions:
+  - fact: text_visible
+    value: 转银行卡成功
+preconditions:
+  app:
+    state: keep
+  data:
+    amount: "0.01"
+    payPwd: "147258"
+    keyboard: pwd@1260x2844
+observations: []

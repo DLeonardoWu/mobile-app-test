@@ -20,7 +20,10 @@ const server = net.createServer((client) => {
       return;
     }
     const [host, p] = target.split(':');
-    const upstream = net.connect(Number(p) || 443, host, () => {
+    // DNS 被污染时（系统解析到坏 IP），用已知可用 IP 直连；可用 GITHUB_IP 覆盖。
+    const FIXED = { 'github.com': process.env.GITHUB_IP || '20.6.7.17' };
+    const ip = FIXED[host] ?? host;
+    const upstream = net.connect(Number(p) || 443, ip, () => {
       client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       const rest = buf.slice(buf.indexOf('\r\n\r\n') + 4);
       if (rest) upstream.write(Buffer.from(rest, 'latin1'));

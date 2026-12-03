@@ -1,0 +1,17 @@
+id: DCEP-TX-001
+app: cn.gov.pbc.dcep
+title: 查看钱包交易记录（翻卡→交易记录→返回）
+intent_steps:
+  - intent: 点击钱包卡片上半部分翻转到背面
+  - intent: 点击交易记录入口
+  - intent: 返回并翻回钱包首页正面
+assertions:
+  - fact: text_visible
+    value: 交易记录
+  - fact: text_visible
+    value: 交易记录
+preconditions:
+  app:
+    state: keep
+  data: {}
+observations: []
