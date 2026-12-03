@@ -1,0 +1,29 @@
+page: settings
+elements:
+  - intent: 退出登录
+    page: settings
+    anchors:
+      - kind: text
+        value: 退出登录
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T07:32:15.839Z
+    lastSeen: 2026-12-03T07:32:15.840Z
+  - intent: 取消
+    page: settings
+    anchors:
+      - kind: text
+        value: 取消
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T07:32:16.149Z
+    lastSeen: 2026-12-03T07:32:16.150Z
+  - intent: 账号与安全
+    page: settings
+    anchors:
+      - kind: text
+        value: 账号与安全
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T07:32:16.461Z
+    lastSeen: 2026-12-03T07:32:16.461Z

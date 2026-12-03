@@ -11,3 +11,9 @@ app.apk
 *.apk
 *.log
 .DS_Store
+
+# 参考脚本 / 临时文件
+regression/
+regression.zip
+*.zip
+scripts/u2_probe.py

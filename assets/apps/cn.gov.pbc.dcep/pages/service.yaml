@@ -1,0 +1,83 @@
+page: service
+elements:
+  - intent: 选择城市
+    page: service
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/tv_service_location
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:17:31.757Z
+    lastSeen: 2026-12-03T06:17:31.757Z
+  - intent: 现金红包
+    page: service
+    anchors:
+      - kind: text
+        value: 现金红包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:17:32.050Z
+    lastSeen: 2026-12-03T06:17:32.050Z
+  - intent: 消费红包
+    page: service
+    anchors:
+      - kind: text
+        value: 消费红包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:17:32.343Z
+    lastSeen: 2026-12-03T06:17:32.344Z
+  - intent: 乘车码
+    page: service
+    anchors:
+      - kind: text
+        value: 乘车码
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:17:32.644Z
+    lastSeen: 2026-12-03T06:17:32.644Z
+  - intent: 元管家
+    page: service
+    anchors:
+      - kind: text
+        value: 元管家
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:17:32.939Z
+    lastSeen: 2026-12-03T06:17:32.939Z
+  - intent: 碳普惠
+    page: service
+    anchors:
+      - kind: text
+        value: 碳普惠
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:17:33.241Z
+    lastSeen: 2026-12-03T06:17:33.241Z
+  - intent: 贴一贴
+    page: service
+    anchors:
+      - kind: text
+        value: 贴一贴
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:17:33.538Z
+    lastSeen: 2026-12-03T06:17:33.538Z
+  - intent: 手机PAY
+    page: service
+    anchors:
+      - kind: text
+        value: 手机PAY
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:17:33.834Z
+    lastSeen: 2026-12-03T06:17:33.834Z
+  - intent: 手机SIM
+    page: service
+    anchors:
+      - kind: text
+        value: 手机SIM
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:17:34.135Z
+    lastSeen: 2026-12-03T06:17:34.135Z

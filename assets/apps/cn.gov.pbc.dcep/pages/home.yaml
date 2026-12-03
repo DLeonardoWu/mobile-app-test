@@ -1,0 +1,83 @@
+page: home
+elements:
+  - intent: 收付钱
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:13:49.178Z
+    lastSeen: 2026-12-03T06:13:49.178Z
+  - intent: 充钱包
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/ll_charge
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:13:49.474Z
+    lastSeen: 2026-12-03T06:13:49.474Z
+  - intent: 转钱包
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/ll_transfer
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:13:49.763Z
+    lastSeen: 2026-12-03T06:13:49.763Z
+  - intent: 转银行卡
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/ll_to_bank
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:13:50.056Z
+    lastSeen: 2026-12-03T06:13:50.056Z
+  - intent: 碰一碰
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/ll_touch
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:13:50.348Z
+    lastSeen: 2026-12-03T06:13:50.348Z
+  - intent: 扫一扫
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/ll_scan
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:13:50.643Z
+    lastSeen: 2026-12-03T06:13:50.643Z
+  - intent: 首页
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/nav_home_item
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:13:50.940Z
+    lastSeen: 2026-12-03T06:13:50.940Z
+  - intent: 服务
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/nav_service_item
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:13:51.234Z
+    lastSeen: 2026-12-03T06:13:51.234Z
+  - intent: 我的
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/nav_my_item
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:13:51.531Z
+    lastSeen: 2026-12-03T06:13:51.531Z

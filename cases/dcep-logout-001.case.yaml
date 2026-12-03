@@ -1,0 +1,18 @@
+schemaVersion: "1.0"
+id: DCEP-LOGOUT-001
+title: 数字人民币退出登录（我的-更多设置-退出登录）
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data: {}
+steps:
+  - id: my
+    ai: 切换到底部我的
+  - id: more-settings
+    ai: 进入更多设置
+  - id: logout
+    ai: 点击退出登录
+  - id: confirm
+    ai: 确认退出登录
+    expect:
+      - { type: activityEquals, activity: "PreLoginActivity" }

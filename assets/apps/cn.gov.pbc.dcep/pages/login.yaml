@@ -1,0 +1,29 @@
+page: login
+elements:
+  - intent: 输入手机号
+    page: login
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/common_view_decp_account_et
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:13:48.277Z
+    lastSeen: 2026-12-03T06:13:48.278Z
+  - intent: 勾选用户协议
+    page: login
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/cb_pre_chk_agree
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:13:48.572Z
+    lastSeen: 2026-12-03T06:13:48.572Z
+  - intent: 点击验证并登录按钮
+    page: login
+    anchors:
+      - kind: text
+        value: 验证并登录
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:13:48.886Z
+    lastSeen: 2026-12-03T06:13:48.886Z

@@ -1,0 +1,56 @@
+page: my
+elements:
+  - intent: 查询本人实名钱包
+    page: my
+    anchors:
+      - kind: text
+        value: 查询本人实名钱包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:19:05.759Z
+    lastSeen: 2026-12-03T06:19:05.759Z
+  - intent: 风险管控申诉
+    page: my
+    anchors:
+      - kind: text
+        value: 风险管控申诉
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:19:06.074Z
+    lastSeen: 2026-12-03T06:19:06.074Z
+  - intent: 登录设备管理
+    page: my
+    anchors:
+      - kind: text
+        value: 登录设备管理
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:19:06.366Z
+    lastSeen: 2026-12-03T06:19:06.367Z
+  - intent: 账号/钱包挂失
+    page: my
+    anchors:
+      - kind: text
+        value: 账号/钱包挂失
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:19:06.670Z
+    lastSeen: 2026-12-03T06:19:06.670Z
+  - intent: 账号注销
+    page: my
+    anchors:
+      - kind: text
+        value: 账号注销
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:19:06.964Z
+    lastSeen: 2026-12-03T06:19:06.964Z
+  - intent: 更多设置
+    page: my
+    anchors:
+      - kind: text
+        value: 更多设置
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T07:32:15.539Z
+    lastSeen: 2026-12-03T07:32:15.540Z

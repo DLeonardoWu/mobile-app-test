@@ -1,0 +1,29 @@
+page: login_pwd
+elements:
+  - intent: 提交
+    page: login_pwd
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/common_view_layout_action_btn_tv
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T07:31:56.865Z
+    lastSeen: 2026-12-03T07:31:56.865Z
+  - intent: 忘记密码
+    page: login_pwd
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/verifyForget
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T07:31:57.176Z
+    lastSeen: 2026-12-03T07:31:57.176Z
+  - intent: 显示密码
+    page: login_pwd
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/verifyLoginPwdEye
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T07:31:57.479Z
+    lastSeen: 2026-12-03T07:31:57.479Z

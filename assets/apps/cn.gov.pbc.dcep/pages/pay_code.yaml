@@ -1,0 +1,29 @@
+page: pay_code
+elements:
+  - intent: 确认开启付钱码
+    page: pay_code
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/btn_open_payment_code
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:14:36.068Z
+    lastSeen: 2026-12-03T06:14:36.068Z
+  - intent: 向商家付钱
+    page: pay_code
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/tv_pay_business
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:14:36.371Z
+    lastSeen: 2026-12-03T06:14:36.372Z
+  - intent: 使用说明
+    page: pay_code
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/payment_code_use_tip_title
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-03T06:14:36.666Z
+    lastSeen: 2026-12-03T06:14:36.666Z

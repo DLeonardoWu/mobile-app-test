@@ -10,6 +10,8 @@ import { replayCmd } from './commands/replay.ts';
 import { assetCmd } from './commands/asset.ts';
 import { reportList, reportShow } from './commands/report.ts';
 import { webCmd } from './commands/web.ts';
+import { kbCmd } from './commands/kb.ts';
+import { secureInputCmd } from './commands/secure-input.ts';
 
 const USAGE = `mtest — 手机端 AI 测试（DSH 原生 + 语义资产）
 
@@ -30,6 +32,8 @@ const USAGE = `mtest — 手机端 AI 测试（DSH 原生 + 语义资产）
   asset list --app <pkg>              列资产（流程/页面）
   asset show --app <pkg> --flow <id> | --page <p>
   report list | report show <runId>   证据包
+  kb list|show|set                    安全键盘坐标表（FLAG_SECURE 密码框校准）
+  secure-input --app --keyboard --text 安全键盘坐标盲点输入（绕过防注入）
   web --port 8090                     本地面板（用例/资产/报告/实时屏幕）
 
 退出码: 0 通过 | 1 用例失败 | 2 输入/Schema 错误 | 3 环境问题 | 4 策略阻止 | 5 内部异常
@@ -78,6 +82,10 @@ async function main(): Promise<number> {
       }
       case 'web':
         return webCmd(args);
+      case 'kb':
+        return kbCmd(args, json);
+      case 'secure-input':
+        return secureInputCmd(args, json);
       default:
         console.error(`未知命令: ${cmd}`);
         return EXIT.USAGE;

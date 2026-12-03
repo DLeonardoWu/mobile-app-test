@@ -38,6 +38,8 @@ description: >-
 | `sediment anchor --app --page --intent --kind --value [--miss]` | 沉淀锚点命中/失效 |
 | `replay plan --app <pkg> --flow <id>` | 从资产库生成重放计划 |
 | `report list/show <runId>` | 证据包 |
+| `kb list/show/set` | 安全键盘坐标表（校准 FLAG_SECURE 密码框） |
+| `secure-input --app --keyboard --text` | 安全键盘坐标盲点输入（绕过防注入） |
 | `web --port 8090` | 本地面板（用例/资产/报告/实时屏幕） |
 
 退出码：`0` 通过 / `1` 用例失败 / `2` 输入错误 / `3` 环境问题 / `4` 策略阻止 / `5` 内部异常。
@@ -97,6 +99,28 @@ mtest replay plan --app <pkg> --flow <ID>
 - **绝不允许改断言**；
 - 每次自愈**留痕**（`--note` 记"为什么失效、换成什么、谁确认"）；
 - 连续失效的锚点降权，连续命中的升权——资产自己会"长大"。
+
+## 安全键盘（FLAG_SECURE 密码框）—— 密码也能自动化
+
+登录密码、支付密码用的是 **CFCA 安全输入控件（SipEditText）**：FLAG_SECURE（截图全黑）、
+安全键盘不在无障碍树、`input text` / `input keyevent` 都被拒。
+
+**解法：坐标盲点**（参考 regression 框架的 `common/kb.py`）。键盘虽然看不见，但**键位坐标固定**：
+
+```
+# 1. 校准（每台设备/分辨率一次）
+mtest kb set --app cn.gov.pbc.dcep --keyboard login --screen 1260x2844 --char q --x 85 --y 2082
+# 2. 盲点输入（自动恢复原生输入法）
+mtest secure-input --serial <S> --app cn.gov.pbc.dcep --keyboard login --text qwqw
+# 3. 需要切数字层时，先点 switch 键再继续
+mtest secure-input --serial <S> --app cn.gov.pbc.dcep --keyboard login --text 1212
+```
+
+要点：
+- 键盘表存 `assets/kb/<app>/<name>@<宽>x<高>.yaml`，**坐标和分辨率绑定**；
+- 校准是**每设备一次**（可从别机分辨率按比例换算，再用"密码框显示的点数"验证）；
+- 先 `ensureNativeIme`（切换数字层前/输入前），避免不可见 IME 让键盘不弹；
+- 成功判据用**页面跳转**（登录→MainActivity / 转账→成功页），不读密码框。
 
 ## 资产库结构（分开存、可共享）
 

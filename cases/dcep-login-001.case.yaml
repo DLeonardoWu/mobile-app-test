@@ -1,0 +1,20 @@
+schemaVersion: "1.0"
+id: DCEP-LOGIN-001
+title: 数字人民币 手机号登录
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: fresh }
+  data:
+    phone: "15129227815"
+    smsCode: "666888"
+steps:
+  - id: input-phone
+    ai: 输入手机号
+    expect:
+      - { type: textVisible, text: "请输入" }
+  - id: agree
+    ai: 勾选用户协议
+  - id: login
+    ai: 点击验证并登录按钮
+    expect:
+      - { type: activityEquals, activity: "PreLoginActivity" }

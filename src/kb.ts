@@ -1,0 +1,110 @@
+// 安全键盘坐标表：FLAG_SECURE 的密码键盘截图黑、层级读不到，只能盲点坐标。
+// 每个「app + 键盘名 + 屏幕分辨率」一张表，存 assets/kb/<app>/<name>@<WxH>.yaml。
+// 参考 regression 框架的坐标盲点法（common/kb.py）；坐标需真机校准。
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parse, stringify } from 'yaml';
+import { adbCmd } from './device.ts';
+import { sleepSync } from './executor.ts';
+import { runCmd } from './util.ts';
+
+export type Coord = [number, number];
+
+export interface KbMap {
+  app: string;
+  name: string;
+  screen: string; // "1260x2844"
+  keys: Record<string, Coord>;
+}
+
+function assetsDir(): string {
+  return process.env.MTEST_ASSETS_DIR ?? join(process.cwd(), 'assets');
+}
+
+function kbPath(app: string, name: string, screen: string): string {
+  return join(assetsDir(), 'kb', app, `${name}@${screen}.yaml`);
+}
+
+export function loadKb(app: string, name: string, screen: string): KbMap | null {
+  const p = kbPath(app, name, screen);
+  if (!existsSync(p)) return null;
+  try {
+    return parse(readFileSync(p, 'utf8')) as KbMap;
+  } catch {
+    return null;
+  }
+}
+
+export function saveKb(map: KbMap): void {
+  const p = kbPath(map.app, map.name, map.screen);
+  mkdirSync(join(p, '..'), { recursive: true });
+  writeFileSync(p, stringify(map), 'utf8');
+}
+
+export function ensureKb(app: string, name: string, screen: string): KbMap {
+  return loadKb(app, name, screen) ?? { app, name, screen, keys: {} };
+}
+
+export function setKey(map: KbMap, ch: string, x: number, y: number): void {
+  map.keys[ch] = [x, y];
+}
+
+export function kbList(): { app: string; name: string; screen: string; keys: number }[] {
+  const dir = join(assetsDir(), 'kb');
+  if (!existsSync(dir)) return [];
+  const out: { app: string; name: string; screen: string; keys: number }[] = [];
+  for (const app of readdirSync(dir)) {
+    const ad = join(dir, app);
+    if (!existsSync(ad)) continue;
+    for (const f of readdirSync(ad)) {
+      const m = f.match(/^(.+)@(\d+x\d+)\.yaml$/);
+      if (!m) continue;
+      const map = loadKb(app, m[1], m[2]);
+      out.push({ app, name: m[1], screen: m[2], keys: map ? Object.keys(map.keys).length : 0 });
+    }
+  }
+  return out;
+}
+
+// 设备屏幕分辨率（wm size → "Physical size: 1260x2844"）
+export function deviceScreen(serial: string): string {
+  const r = runCmd(adbCmd(), ['-s', serial, 'shell', 'wm', 'size']);
+  const m = (r.stdout ?? '').match(/(\d+)x(\d+)/);
+  return m ? `${m[1]}x${m[2]}` : '1080x2400';
+}
+
+// 确保当前是可见的原生输入法（uiautomator2 的 send_keys 会切成不可见的 FastInputIME，
+// 导致 app 的安全键盘不弹出、坐标全落空）。返回最终输入法 ID。
+export function ensureNativeIme(serial: string): string {
+  const cur = (runCmd(adbCmd(), ['-s', serial, 'shell', 'settings', 'get', 'secure', 'default_input_method']).stdout ?? '').trim();
+  const invisible = /uiautomator|fastinput|adbkeyboard|adb_keyboard/i;
+  if (cur && !invisible.test(cur)) return cur;
+  const imes = (runCmd(adbCmd(), ['-s', serial, 'shell', 'ime', 'list', '-s']).stdout ?? '')
+    .split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const target = imes.find((i) => !invisible.test(i)) ?? '';
+  if (!target) return cur;
+  runCmd(adbCmd(), ['-s', serial, 'shell', 'ime', 'set', target]);
+  sleepSync(800);
+  return target;
+}
+
+export interface BlindResult {
+  ok: boolean;
+  tapped: number;
+  message?: string;
+}
+
+// 按坐标表逐字符盲点；字符不在表中直接失败（禁止静默跳过）。
+export function blindTap(serial: string, map: KbMap, text: string, delaySec = 0.2): BlindResult {
+  let tapped = 0;
+  for (const ch of text) {
+    const coord = map.keys[ch];
+    if (!coord) return { ok: false, tapped, message: `键盘表缺字符: ${ch}` };
+    const [x, y] = coord;
+    const r = runCmd(adbCmd(), ['-s', serial, 'shell', 'input', 'tap', String(Math.round(x)), String(Math.round(y))]);
+    if (r.code !== 0) return { ok: false, tapped, message: `tap(${ch}) 失败: ${(r.stderr ?? '').trim()}` };
+    tapped += 1;
+    sleepSync(Math.round(delaySec * 1000));
+  }
+  return { ok: true, tapped };
+}
