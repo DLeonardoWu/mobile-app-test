@@ -1,0 +1,70 @@
+// 标准化：执行前的第一道关卡。把一条用例对着资产库做可执行性预检——
+// 缺前置/断言/未知意图就报出来，让执行方「停下问人」，而不是脑补。
+// 反哺方向：资产库越丰富，这里能自动补的默认断言/前置越多，漏检越少。
+import type { CaseFile } from './types.ts';
+import { listFlows, loadFlow } from './assetlib.ts';
+
+export interface StepCheck {
+  id: string;
+  intent: string; // ai 步骤原话（v1 直接用原话做意图，后续接模型做意图抽取/规范化）
+  matched: boolean; // 意图是否在资产库里已有对应流程/元素
+  knownAnchors: number;
+  hasAssertion: boolean;
+}
+
+export interface StandardizeResult {
+  ok: boolean;
+  app: string;
+  hasAssets: boolean;
+  steps: StepCheck[];
+  missing: string[]; // 必须补齐才能执行（缺前置/断言/未知意图）
+  warnings: string[]; // 建议但非阻塞
+}
+
+export function standardizeCase(caseFile: CaseFile): StandardizeResult {
+  const missing: string[] = [];
+  const warnings: string[] = [];
+  const app = caseFile.app;
+
+  const flowIds = listFlows(app);
+  const hasAssets = flowIds.length > 0;
+  const knownIntents = new Set<string>();
+  for (const fid of flowIds) {
+    const flow = loadFlow(app, fid);
+    if (!flow) continue;
+    for (const s of flow.intent_steps) knownIntents.add(s.intent);
+  }
+
+  const steps: StepCheck[] = caseFile.steps.map((s) => {
+    if ('ai' in s) {
+      const intent = typeof s.ai === 'string' ? s.ai : (s.ai as string[]).join(' → ');
+      const matched = knownIntents.has(intent);
+      const hasAssertion = !!s.expect && s.expect.length > 0;
+      return { id: s.id, intent, matched, knownAnchors: 0, hasAssertion };
+    }
+    return {
+      id: s.id,
+      intent: s.action,
+      matched: true,
+      knownAnchors: 0,
+      hasAssertion: !!s.expect && s.expect.length > 0,
+    };
+  });
+
+  if (!caseFile.preconditions || Object.keys(caseFile.preconditions).length === 0) {
+    missing.push('用例缺少 preconditions（环境/账号/测试数据），不可复现，需补');
+  }
+
+  for (const st of steps) {
+    if (!st.hasAssertion) {
+      missing.push(`步骤 "${st.id}"（${st.intent}）缺少断言 expect，无法判定成功，需补`);
+    }
+    if (!st.matched && !hasAssets) {
+      warnings.push(`app "${app}" 尚无资产库，步骤 "${st.id}" 将首次探索（先跑通再沉淀）`);
+    } else if (!st.matched) {
+      warnings.push(`步骤 "${st.id}"（${st.intent}）在资产库中无匹配，将走 VLM 探索`);
+    }
+  }
+
+  return { ok: missing.length === 0, app, hasAssets, steps, missing, warnings };
+}

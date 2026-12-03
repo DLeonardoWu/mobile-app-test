@@ -1,0 +1,12 @@
+# mock end-to-end test case (paired with scripts/mock-adb.cmd)
+schemaVersion: "1.0"
+id: MOCK-001
+title: mock end-to-end
+app: com.android.settings
+preconditions:
+  app: { state: fresh }
+steps:
+  - id: s1
+    ai: tap the Connected devices item
+    expect:
+      - { type: textVisible, text: Connected devices }

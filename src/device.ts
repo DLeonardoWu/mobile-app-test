@@ -2,10 +2,26 @@
 // adb 路径可用环境变量 MTEST_ADB 覆盖（多版本 adb / 自测）。
 // 解析逻辑全部是纯函数，可脱离 adb 直接单测。
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { runCmd, runCmdRaw, which } from './util.ts';
 
+// 找 adb：环境变量 > PATH > SDK 常见路径（不依赖 PATH，agent 直接能跑）
 export function adbCmd(): string {
-  return process.env.MTEST_ADB ?? which('adb') ?? 'adb';
+  if (process.env.MTEST_ADB) return process.env.MTEST_ADB;
+  const onPath = which('adb');
+  if (onPath) return onPath;
+  const local = process.env.LOCALAPPDATA ?? join(process.env.USERPROFILE ?? '', 'AppData', 'Local');
+  const candidates = [
+    join(local, 'Android', 'Sdk', 'platform-tools', 'adb.exe'),
+    join(process.env.ANDROID_HOME ?? '', 'platform-tools', 'adb.exe'),
+    'D:\\Android\\platform-tools\\adb.exe',
+    'adb',
+  ];
+  for (const c of candidates) {
+    if (c && existsSync(c)) return c;
+  }
+  return 'adb';
 }
 
 export interface DeviceInfo {

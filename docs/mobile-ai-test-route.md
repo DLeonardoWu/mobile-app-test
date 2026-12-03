@@ -1,8 +1,18 @@
 # 手机端 AI 测试 Skill：思路与技术路线
 
+> ⚠️ **2026-12 架构已变更（本文档是初版设计，部分已废弃）**
+> 本文 §2.2–§5 讨论的「Maestro 确定性脚本 + 编译链 + determinismRatio」是**初版设计，已废弃**。
+> 现行架构是 **「DSH 原生 + 语义资产」**：
+> - agent 用自身视觉（`read_image`）看屏做决策，**不再需要独立 VLM / Ollama**；
+> - `mtest device` 只负责操作设备（截图/点击/输入/读层级）；
+> - **语义资产库**（意图→锚点→断言→观测）是唯一沉淀物，负责标准化反哺、重放、有限自愈；
+> - 确定性脚本 / Maestro / 编译链 **已删除**。
+>
+> 现行设计以 **[SKILL.md](../SKILL.md)** 和 **[README.md](../README.md)** 为准；本文档保留作「为什么这么想」的历史记录。
+
 > 调研基线：`awesome-phone-agents`（61 个项目，2026-11-30 数据）+ Maestro / Midscene / mobile-use 官方文档 + 本机环境实测
 > 环境事实：Windows / AMD Ryzen 7 6800H / Java 17.0.13 / Node 24.21 / Python 3.13 / D 盘剩 207G
-> 现状：**无 adb、无 Android SDK、无连接设备**（冷启动）
+> 初版现状：无 adb、无 Android SDK、无连接设备（冷启动）——后续已装好 adb/Maestro/模拟器/真机
 
 ---
 

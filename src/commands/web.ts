@@ -1,4 +1,4 @@
-// web 子命令：启动本地面板（阻塞，直到 Ctrl+C）
+// web 子命令：启动本地面板（阻塞直到 Ctrl+C）
 import { startWeb } from '../web.ts';
 import { EXIT } from '../exit.ts';
 
@@ -12,6 +12,5 @@ export async function webCmd(args: string[]): Promise<number> {
   const { url } = startWeb(port);
   console.log(`面板已启动: ${url}`);
   console.log('按 Ctrl+C 退出');
-  // 保持进程存活（http server 已 listen，阻塞等待）
   return await new Promise<never>(() => {});
 }
