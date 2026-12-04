@@ -33,7 +33,32 @@ function listCases(): unknown[] {
 function listApps(): unknown[] {
   const dir = join(ASSETS, 'apps');
   if (!existsSync(dir)) return [];
-  return readdirSync(dir).map((app) => ({ app, flows: listFlows(app), pages: listPages(app), issues: loadIssues(app) }));
+  return readdirSync(dir).map((app) => {
+    // 面板按 tab 展示，一次性把「行摘要」也算好，避免前端点开才知道尺寸
+    const flows = listFlows(app).map((id) => {
+      const f = loadFlow(app, id);
+      const last = f?.observations?.[f.observations.length - 1];
+      return {
+        id,
+        title: f?.title ?? '',
+        steps: f?.intent_steps?.length ?? 0,
+        assertions: f?.assertions?.length ?? 0,
+        pages: f?.pages?.length ?? 0,
+        observations: f?.observations?.length ?? 0,
+        lastResult: last?.result ?? null,
+      };
+    });
+    const pages = listPages(app).map((name) => {
+      const els = loadPageMap(app, name);
+      return {
+        name,
+        intents: els.length,
+        anchors: els.reduce((n, e) => n + (e.anchors?.length ?? 0), 0),
+      };
+    });
+    const issues = loadIssues(app);
+    return { app, flows, pages, issues };
+  });
 }
 
 function listReports(): unknown[] {

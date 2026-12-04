@@ -81,6 +81,15 @@
 
   .pillbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
   .pill { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 100px; padding: 6px 14px; font-size: 13px; cursor: pointer; font-family: inherit; transition: all .2s; }
+.seg { display: flex; gap: 4px; background: rgba(0,0,0,.045); padding: 4px; border-radius: 12px; margin-bottom: 14px; width: fit-content; }
+.seg button { border: none; background: transparent; color: var(--text2); font: inherit; font-size: 13px; padding: 7px 16px; border-radius: 9px; cursor: pointer; }
+.seg button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.searchbox { width: 100%; box-sizing: border-box; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px 14px; font: inherit; font-size: 14px; margin-bottom: 14px; outline: none; }
+.searchbox:focus { border-color: var(--blue); }
+.pagegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.pagegrid a { display: block; padding: 12px 14px; background: var(--card); border-radius: 12px; text-decoration: none; color: inherit; box-shadow: var(--shadow); }
+.pagegrid .pn { font-weight: 600; font-size: 14px; }
+.pagegrid .pm { font-size: 12px; color: var(--text2); margin-top: 3px; }
   .pill:hover { border-color: var(--blue); color: var(--blue); }
   .pill.on { background: var(--blue); color: #fff; border-color: var(--blue); }
 
@@ -203,21 +212,67 @@ async function showCase(file) {
     '<div class="card"><pre class="mono" style="white-space:pre-wrap;margin:0">' + esc(JSON.stringify(r.raw, null, 2)) + '</pre></div>';
 }
 
+let assetData = null;
+let assetSub = 'flows';
+let assetQuery = '';
+
 async function tabAssets() {
   loading();
-  const all = await api('/api/apps');
-  if (!all.length) return empty('（暂无资产）');
-  const apps = all.map(a => a.app);
-  const list = appFilter ? all.filter(a => a.app === appFilter) : all;
+  assetData = await api('/api/apps');
+  renderAssets();
+}
+
+function segBtn(sub, label, n) {
+  return '<button class="' + (assetSub === sub ? 'on' : '') + '" onclick="setAssetSub(\'' + sub + '\')">' + esc(label) +
+    ' <span style="opacity:.55;font-weight:400">' + n + '</span></button>';
+}
+function setAssetSub(s) { assetSub = s; assetQuery = ''; renderAssets(); }
+
+function renderAssets() {
+  if (!assetData || !assetData.length) return empty('（暂无资产）');
+  const apps = assetData.map(a => a.app);
+  const list = appFilter ? assetData.filter(a => a.app === appFilter) : assetData;
+  const flows = list.flatMap(a => (a.flows || []).map(f => Object.assign({ app: a.app }, f)));
+  const pages = list.flatMap(a => (a.pages || []).map(p => Object.assign({ app: a.app }, p)));
+  const issues = list.flatMap(a => (a.issues || []).map(i => Object.assign({ app: a.app }, i)));
   main.innerHTML = hero('资产', '流程 · 页面锚点 · 已知坑') + pills(apps) +
-    list.map(a => '<div class="card"><h3>' + esc(a.app) + '</h3>' +
-      '<div class="dim" style="font-size:13px;margin-bottom:10px">流程 ' + a.flows.length + ' · 页面 ' + a.pages.length + ' · 已知坑 ' + (a.issues || []).length + '</div>' +
-      a.flows.map(f => '<div style="padding:3px 0"><span class="tag blue">流程</span><a class="link" href="#" onclick="showFlow(\'' + esc(a.app) + '\',\'' + esc(f) + '\');return false">' + esc(f) + '</a></div>').join('') +
-      a.pages.map(p => '<div style="padding:3px 0"><span class="tag">页面</span><a class="link" href="#" onclick="showPage(\'' + esc(a.app) + '\',\'' + esc(p) + '\');return false">' + esc(p) + '</a></div>').join('') +
-      ((a.issues || []).length ? '<div style="margin-top:16px"><div style="font-weight:600;font-size:14px;margin-bottom:6px">已知坑 / bad cases</div>' +
-        a.issues.map(i => '<div class="issue"><div class="row"><span class="tag ' + (i.category === 'security' ? 'red' : i.category === 'precondition' ? 'orange' : '') + '">' + esc(i.category) + '</span><span class="mono dim">' + esc(i.id) + '</span></div>' +
-          '<div class="sym">' + esc(i.symptom) + '</div><div class="fix">→ ' + esc(i.workaround) + '</div></div>').join('') + '</div>' : '') +
-      '</div>').join('');
+    '<div class="seg">' + segBtn('flows', '流程', flows.length) + segBtn('pages', '页面', pages.length) + segBtn('issues', '已知坑', issues.length) + '</div>' +
+    '<input class="searchbox" id="assetQ" placeholder="搜索编号 / 名称 / 现象…" value="' + esc(assetQuery) + '">' +
+    '<div id="assetList"></div>';
+  renderAssetList(flows, pages, issues);
+  const box = $('#assetQ');
+  box.oninput = () => { assetQuery = box.value; renderAssetList(flows, pages, issues); };
+}
+
+function renderAssetList(flows, pages, issues) {
+  const q = assetQuery.trim().toLowerCase();
+  const hit = (...vals) => !q || vals.some(v => String(v || '').toLowerCase().includes(q));
+  let html = '';
+  if (assetSub === 'flows') {
+    const rows = flows.filter(f => hit(f.id, f.title));
+    html = rows.length
+      ? '<div class="card"><table><tr><th>最近结果</th><th>流程</th><th>标题</th><th>步骤</th><th>断言</th><th>页面</th><th>观测</th></tr>' +
+        rows.map(f => '<tr class="click" onclick="showFlow(\'' + esc(f.app) + '\',\'' + esc(f.id) + '\')"><td>' +
+          (f.lastResult === 'pass' ? '✅' : f.lastResult === 'fail' ? '❌' : '<span class="dim">·</span>') + '</td>' +
+          '<td class="mono">' + esc(f.id) + '</td><td class="dim">' + esc(f.title || '') + '</td>' +
+          '<td>' + f.steps + '</td><td>' + f.assertions + '</td><td>' + f.pages + '</td><td>' + f.observations + '</td></tr>').join('') +
+        '</table></div>'
+      : '';
+  } else if (assetSub === 'pages') {
+    const rows = pages.filter(p => hit(p.name));
+    html = rows.length
+      ? '<div class="pagegrid">' + rows.map(p => '<a href="#" onclick="showPage(\'' + esc(p.app) + '\',\'' + esc(p.name) + '\');return false">' +
+        '<div class="pn">' + esc(p.name) + '</div><div class="pm">' + p.intents + ' 个元素 · ' + p.anchors + ' 个锚点</div></a>').join('') + '</div>'
+      : '';
+  } else {
+    const rows = issues.filter(i => hit(i.id, i.symptom, i.workaround, i.category));
+    html = rows.length
+      ? '<div class="card">' + rows.map(i => '<div class="issue"><div class="row"><span class="tag ' +
+        (i.category === 'security' ? 'red' : i.category === 'precondition' ? 'orange' : 'blue') + '">' + esc(i.category) + '</span>' +
+        '<span class="mono dim">' + esc(i.id) + '</span></div><div class="sym">' + esc(i.symptom) + '</div><div class="fix">→ ' + esc(i.workaround) + '</div></div>').join('') + '</div>'
+      : '';
+  }
+  $('#assetList').innerHTML = html || '<div class="empty">没有匹配项</div>';
 }
 
 async function showPage(app, page) {
