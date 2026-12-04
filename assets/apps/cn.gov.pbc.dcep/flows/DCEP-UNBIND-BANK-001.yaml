@@ -1,0 +1,47 @@
+id: DCEP-UNBIND-BANK-001
+app: cn.gov.pbc.dcep
+title: 注销二类钱包绑定银行卡
+intent_steps:
+  - intent: 启动 App 并定位源钱包
+  - intent: 翻转钱包卡片
+  - intent: 进入银行卡管理
+  - intent: 验证已绑卡存在
+  - intent: 点开要移除的那张卡
+  - intent: 点击移除银行卡
+  - intent: 确认移除弹框
+  - intent: 输入支付密码
+  - intent: 后置复位回首页
+assertions:
+  - fact: text_visible
+    value: 收付钱
+  - fact: text_visible
+    value: 交易记录
+  - fact: text_visible
+    value: 银行卡管理
+  - fact: text_visible
+    value: 浙商银行
+  - fact: text_visible
+    value: 移除银行卡
+  - fact: text_visible
+    value: 移除尾号
+  - fact: activity_equals
+    value: H5Activity
+  - fact: text_visible
+    value: 绑定银行卡
+  - fact: text_visible
+    value: 收付钱
+preconditions:
+  app:
+    state: keep
+  data:
+    bank: "@dcep-primary-account.bank"
+    payPwd: "@dcep-primary-account.payPwd"
+  notes: 需已绑定浙商银行卡。实测建议移除虚拟运营机构卡、保住浙商主卡（重绑要手机银行登录，不一定能恢复）。
+observations:
+  - ts: 2026-12-04T09:20:00.000Z
+    result: pass
+    note: 2026-12-04 解绑蒋兰的虚拟运营机构卡 7777****0127 通过（run-1796372835308）；无成功页，以卡片从列表消失为判据
+pages:
+  - home
+  - card_back
+  - bank_cards

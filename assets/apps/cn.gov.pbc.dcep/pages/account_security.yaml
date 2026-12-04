@@ -1,0 +1,83 @@
+page: account_security
+elements:
+  - intent: 登录账号
+    page: account_security
+    anchors:
+      - kind: text
+        value: 登录账号
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 登录密码
+    page: account_security
+    anchors:
+      - kind: text
+        value: 登录密码
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 生物识别
+    page: account_security
+    anchors:
+      - kind: text
+        value: 生物识别
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: APP解锁方式
+    page: account_security
+    anchors:
+      - kind: text
+        value: APP解锁方式
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 辅助手机
+    page: account_security
+    anchors:
+      - kind: text
+        value: 辅助手机
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 辅助电子邮箱
+    page: account_security
+    anchors:
+      - kind: text
+        value: 辅助电子邮箱
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 安全问题
+    page: account_security
+    anchors:
+      - kind: text
+        value: 安全问题
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 挂失账号
+    page: account_security
+    anchors:
+      - kind: text
+        value: 挂失账号
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 注销账号
+    page: account_security
+    anchors:
+      - kind: text
+        value: 注销账号
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

@@ -1,0 +1,101 @@
+page: wallet_upgrade
+elements:
+  - intent: 升级页标题
+    page: wallet_upgrade
+    anchors:
+      - kind: text
+        value: 选择升级实名钱包类型
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 了解钱包类型
+    page: wallet_upgrade
+    anchors:
+      - kind: text
+        value: 点击了解钱包类型
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 升级按钮
+    page: wallet_upgrade
+    anchors:
+      - kind: text
+        value: 升级到二类钱包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 二类选项
+    page: wallet_upgrade
+    anchors:
+      - kind: text
+        value: 二类钱包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 三类选项
+    page: wallet_upgrade
+    anchors:
+      - kind: text
+        value: 三类钱包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 当前等级(已实名)
+    page: wallet_upgrade
+    anchors:
+      - kind: text
+        value: 当前等级：二类钱包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 当前等级(匿名)
+    page: wallet_upgrade
+    anchors:
+      - kind: text
+        value: 当前为四类匿名钱包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 一类列
+    page: wallet_upgrade
+    anchors:
+      - kind: text
+        value: 一类
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 四类列
+    page: wallet_upgrade
+    anchors:
+      - kind: text
+        value: 四类
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 完成
+    page: wallet_upgrade
+    anchors:
+      - kind: text
+        value: 完成
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 确定
+    page: wallet_upgrade
+    anchors:
+      - kind: text
+        value: 确定
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

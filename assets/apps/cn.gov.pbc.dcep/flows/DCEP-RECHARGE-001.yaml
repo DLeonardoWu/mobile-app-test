@@ -18,4 +18,12 @@ preconditions:
     amount: "@dcep-amount-small.amount"
     payPwd: "@dcep-primary-account.payPwd"
     keyboard: "@dcep-keyboard-pay.table"
-observations: []
+observations:
+  - ts: 2026-12-04T09:20:00.000Z
+    result: pass
+    note: 2026-12-04 蒋兰真机执行通过（run-1796372729748）：充值 0.01，余额 352.65→352.66；结果页
+      RechargeResultActivity，会弹指纹支付推荐框
+pages:
+  - home
+  - recharge
+  - result_recharge

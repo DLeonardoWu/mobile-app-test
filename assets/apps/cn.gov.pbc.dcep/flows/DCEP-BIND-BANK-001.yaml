@@ -1,0 +1,67 @@
+id: DCEP-BIND-BANK-001
+app: cn.gov.pbc.dcep
+title: 二类钱包拉起浙商银行手机银行绑定银行卡
+intent_steps:
+  - intent: 启动 App 并定位源钱包
+  - intent: 翻转钱包卡片
+  - intent: 进入银行卡管理
+  - intent: 输入钱包支付密码
+  - intent: 选择浙商银行
+  - intent: 选择绑卡方式
+  - intent: 同意服务协议
+  - intent: 拉起手机银行
+  - intent: 检查登录状态
+  - intent: 获取短信动态码
+  - intent: 输入动态码
+  - intent: 输入账户密码
+  - intent: 提交绑卡
+  - intent: 后置复位回首页
+assertions:
+  - fact: text_visible
+    value: 收付钱
+  - fact: text_visible
+    value: 交易记录
+  - fact: text_visible
+    value: 银行卡
+  - fact: text_visible
+    value: 添加银行卡
+  - fact: text_visible
+    value: 浙商银行
+  - fact: text_visible
+    value: 绑定
+  - fact: text_visible
+    value: 同意
+  - fact: text_visible
+    value: 浙商银行
+  - fact: text_visible
+    value: 登录
+  - fact: text_visible
+    value: 动态码
+  - fact: text_visible
+    value: 下一步
+  - fact: text_visible
+    value: 提交
+  - fact: text_visible
+    value: 成功
+  - fact: text_visible
+    value: 收付钱
+preconditions:
+  app:
+    state: keep
+  data:
+    bank: "@dcep-primary-account.bank"
+    payPwd: "@dcep-primary-account.payPwd"
+    bankSmsCode: 动态码（人工/短信获取）
+    bankPwd: （银行卡账户密码）
+  notes: 需二类实名钱包 + 已安装浙商银行手机银行
+observations:
+  - ts: 2026-12-04T09:20:00.000Z
+    result: fail
+    note: 2026-12-04
+      走到「同意银行卡服务协议→拉起浙商手机银行」全通（run-1796373381189），卡在银行侧：手机银行是测试版，需先选服务地址+登录，未登录时
+      MarsH5Container 白屏
+pages:
+  - home
+  - card_back
+  - bank_cards
+  - bind_card_method

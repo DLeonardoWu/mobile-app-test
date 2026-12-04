@@ -18,3 +18,48 @@ elements:
         misses: 0
         lastSeen: 2026-12-03T08:54:59.861Z
     lastSeen: 2026-12-03T08:54:59.861Z
+  - intent: 钱包编号转钱tab
+    page: transfer
+    anchors:
+      - kind: text
+        value: 钱包编号转钱
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 收款人钱包编号框
+    page: transfer
+    anchors:
+      - kind: text
+        value: 请输入收款人钱包编号
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 发红包
+    page: transfer
+    anchors:
+      - kind: text
+        value: 发红包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 最近转钱
+    page: transfer
+    anchors:
+      - kind: text
+        value: 最近转钱
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 转钱提示
+    page: transfer
+    anchors:
+      - kind: text
+        value: "转钱提示:"
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

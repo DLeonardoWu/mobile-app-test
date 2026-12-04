@@ -16,4 +16,9 @@ preconditions:
   data:
     phone: "@dcep-primary-account.phone"
     smsCode: "@dcep-sms-code.code"
-observations: []
+observations:
+  - ts: 2026-12-04T09:20:00.000Z
+    result: pass
+    note: 2026-12-04 真机复跑通过（run-1796345969969）
+pages:
+  - login

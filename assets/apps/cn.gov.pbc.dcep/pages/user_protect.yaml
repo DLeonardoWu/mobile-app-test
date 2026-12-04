@@ -1,0 +1,47 @@
+page: user_protect
+elements:
+  - intent: 查询本人实名钱包
+    page: user_protect
+    anchors:
+      - kind: text
+        value: 查询本人实名钱包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 风险管控申诉
+    page: user_protect
+    anchors:
+      - kind: text
+        value: 风险管控申诉
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 登录设备管理
+    page: user_protect
+    anchors:
+      - kind: text
+        value: 登录设备管理
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 账钱包挂失
+    page: user_protect
+    anchors:
+      - kind: text
+        value: 账号/钱包挂失
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 账号注销
+    page: user_protect
+    anchors:
+      - kind: text
+        value: 账号注销
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

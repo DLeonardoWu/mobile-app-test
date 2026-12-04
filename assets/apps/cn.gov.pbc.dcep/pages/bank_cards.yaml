@@ -1,0 +1,74 @@
+page: bank_cards
+elements:
+  - intent: 绑定银行卡
+    page: bank_cards
+    anchors:
+      - kind: text
+        value: 绑定银行卡
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 浙商银行
+    page: bank_cards
+    anchors:
+      - kind: text
+        value: 浙商银行
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 储蓄卡
+    page: bank_cards
+    anchors:
+      - kind: text
+        value: 储蓄卡
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 虚拟运营机构
+    page: bank_cards
+    anchors:
+      - kind: text
+        value: 虚拟运营机构
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 移除银行卡
+    page: bank_cards
+    anchors:
+      - kind: text
+        value: 移除银行卡
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 移除确认
+    page: bank_cards
+    anchors:
+      - kind: text
+        value: 移除尾号
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 随用随充设置
+    page: bank_cards
+    anchors:
+      - kind: text
+        value: 随用随充设置
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 取消
+    page: bank_cards
+    anchors:
+      - kind: text
+        value: 取消
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

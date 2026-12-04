@@ -44,7 +44,12 @@ elements:
         hits: 1
         misses: 0
         lastSeen: 2026-12-03T06:13:50.348Z
-    lastSeen: 2026-12-03T06:13:50.348Z
+      - kind: text
+        value: 碰一碰
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
   - intent: 扫一扫
     page: home
     anchors:
@@ -53,7 +58,12 @@ elements:
         hits: 1
         misses: 0
         lastSeen: 2026-12-03T06:13:50.643Z
-    lastSeen: 2026-12-03T06:13:50.643Z
+      - kind: text
+        value: 扫一扫
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
   - intent: 首页
     page: home
     anchors:
@@ -71,7 +81,12 @@ elements:
         hits: 1
         misses: 0
         lastSeen: 2026-12-03T06:13:51.234Z
-    lastSeen: 2026-12-03T06:13:51.234Z
+      - kind: text
+        value: 服务
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
   - intent: 我的
     page: home
     anchors:
@@ -80,7 +95,12 @@ elements:
         hits: 1
         misses: 0
         lastSeen: 2026-12-03T06:13:51.531Z
-    lastSeen: 2026-12-03T06:13:51.531Z
+      - kind: text
+        value: 我的
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
   - intent: 翻转卡片
     page: home
     anchors:
@@ -90,3 +110,21 @@ elements:
         misses: 0
         lastSeen: 2026-12-03T07:42:46.781Z
     lastSeen: 2026-12-03T07:42:46.781Z
+  - intent: 钱包资产
+    page: home
+    anchors:
+      - kind: text
+        value: 钱包资产
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 消费红包
+    page: home
+    anchors:
+      - kind: text
+        value: 消费红包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

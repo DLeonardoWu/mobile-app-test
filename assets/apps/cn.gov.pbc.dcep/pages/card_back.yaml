@@ -27,3 +27,75 @@ elements:
         misses: 0
         lastSeen: 2026-12-03T07:42:47.675Z
     lastSeen: 2026-12-03T07:42:47.675Z
+  - intent: 钱包升级
+    page: card_back
+    anchors:
+      - kind: text
+        value: 钱包升级
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 银行卡管理
+    page: card_back
+    anchors:
+      - kind: text
+        value: 银行卡管理
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 钱包限额
+    page: card_back
+    anchors:
+      - kind: text
+        value: 钱包限额
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 钱包快付管理
+    page: card_back
+    anchors:
+      - kind: text
+        value: 钱包快付管理
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 生物支付
+    page: card_back
+    anchors:
+      - kind: text
+        value: 生物支付
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 小额免密
+    page: card_back
+    anchors:
+      - kind: text
+        value: 小额免密
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 支付密码
+    page: card_back
+    anchors:
+      - kind: text
+        value: 支付密码
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 更多功能
+    page: card_back
+    anchors:
+      - kind: text
+        value: 更多功能
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

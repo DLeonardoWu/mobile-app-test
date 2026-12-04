@@ -18,4 +18,7 @@ preconditions:
   app:
     state: keep
   data: {}
-observations: []
+observations:
+  - ts: 2026-12-04T09:20:00.000Z
+    result: pass
+    note: 2026-12-04 多次执行；更多设置在「我的」页最底部，需先上滑

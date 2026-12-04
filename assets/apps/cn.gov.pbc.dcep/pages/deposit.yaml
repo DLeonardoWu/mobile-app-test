@@ -1,0 +1,47 @@
+page: deposit
+elements:
+  - intent: 转银行卡标题
+    page: deposit
+    anchors:
+      - kind: text
+        value: 转银行卡
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 最多可转
+    page: deposit
+    anchors:
+      - kind: text
+        value: 本次最多可转
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 全部转出
+    page: deposit
+    anchors:
+      - kind: text
+        value: 全部转出
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 收款卡
+    page: deposit
+    anchors:
+      - kind: text
+        value: 浙商银行储蓄卡
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 确定
+    page: deposit
+    anchors:
+      - kind: text
+        value: 确定
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

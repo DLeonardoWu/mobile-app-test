@@ -1,0 +1,41 @@
+id: DCEP-TRANSFER-WALLETID-001
+app: cn.gov.pbc.dcep
+title: 浙商银行钱包向他行钱包编号转账
+intent_steps:
+  - intent: 首页点击转钱包
+  - intent: 选择钱包编号转钱
+  - intent: 输入收款人钱包编号
+  - intent: 输入金额
+  - intent: 核对并输入支付密码
+  - intent: 后置复位回首页
+assertions:
+  - fact: text_visible
+    value: 手机号转钱
+  - fact: text_visible
+    value: 钱包编号
+  - fact: element_present
+    id: cn.gov.pbc.dcep:id/common_view_decp_account_et
+  - fact: text_visible
+    value: 立即转钱
+  - fact: activity_equals
+    value: CashierResultActivity
+  - fact: text_visible
+    value: 收付钱
+preconditions:
+  app:
+    state: keep
+  data:
+    receiverWalletId: "@dcep-receiver-wallet-xingye.walletId"
+    amount: "@dcep-amount-small.amount"
+    payPwd: "@dcep-primary-account.payPwd"
+    keyboard: "@dcep-keyboard-pay.table"
+observations:
+  - ts: 2026-12-04T09:20:00.000Z
+    result: fail
+    note: 2026-12-04 参考脚本给的 0111220092200047
+      实测「钱包不存在」（run-1796375055682）；键盘「确定」只收键盘+提交，失败弹 toast 后停在原页
+pages:
+  - home
+  - transfer
+  - transfer_amount
+  - result

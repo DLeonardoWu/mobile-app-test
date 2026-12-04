@@ -1,0 +1,47 @@
+page: wallet_assets
+elements:
+  - intent: 活期余额
+    page: wallet_assets
+    anchors:
+      - kind: text
+        value: 活期余额
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 币串信息
+    page: wallet_assets
+    anchors:
+      - kind: text
+        value: 币串信息
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 立即升级
+    page: wallet_assets
+    anchors:
+      - kind: text
+        value: 立即升级
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 计息公告
+    page: wallet_assets
+    anchors:
+      - kind: text
+        value: 计息公告
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 升级提示
+    page: wallet_assets
+    anchors:
+      - kind: text
+        value: 请升级，得利息
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

@@ -1,0 +1,56 @@
+page: recharge
+elements:
+  - intent: 充钱包标题
+    page: recharge
+    anchors:
+      - kind: text
+        value: 充钱包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 当前余额
+    page: recharge
+    anchors:
+      - kind: text
+        value: 当前余额
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 最多可充
+    page: recharge
+    anchors:
+      - kind: text
+        value: 本次最多可充
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 下一步
+    page: recharge
+    anchors:
+      - kind: text
+        value: 下一步
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 从手机银行转入
+    page: recharge
+    anchors:
+      - kind: text
+        value: 从手机银行转入
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 确定
+    page: recharge
+    anchors:
+      - kind: text
+        value: 确定
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

@@ -1,0 +1,47 @@
+page: register
+elements:
+  - intent: 注册标题
+    page: register
+    anchors:
+      - kind: text
+        value: 注册账号
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 同意并注册
+    page: register
+    anchors:
+      - kind: text
+        value: 同意并注册
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 不同意
+    page: register
+    anchors:
+      - kind: text
+        value: 不同意
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 注册须知
+    page: register
+    anchors:
+      - kind: text
+        value: 注册须知
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 该手机号注册
+    page: register
+    anchors:
+      - kind: text
+        value: 使用该手机号注册数字人民币App账号
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

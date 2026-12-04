@@ -1,0 +1,29 @@
+page: result_deposit
+elements:
+  - intent: 转银行卡成功
+    page: result_deposit
+    anchors:
+      - kind: text
+        value: 转银行卡成功
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 完成
+    page: result_deposit
+    anchors:
+      - kind: text
+        value: 完成
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 转出到
+    page: result_deposit
+    anchors:
+      - kind: text
+        value: 转出到
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

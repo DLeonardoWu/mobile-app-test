@@ -27,3 +27,39 @@ elements:
         misses: 0
         lastSeen: 2026-12-03T06:13:48.886Z
     lastSeen: 2026-12-03T06:13:48.886Z
+  - intent: 页面标题
+    page: login
+    anchors:
+      - kind: text
+        value: 手机号登录
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 未注册提示
+    page: login
+    anchors:
+      - kind: text
+        value: 未注册的手机号验证后将自动注册账号
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 密码登录入口
+    page: login
+    anchors:
+      - kind: text
+        value: 密码登录
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 语言切换
+    page: login
+    anchors:
+      - kind: text
+        value: Language
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

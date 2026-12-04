@@ -27,3 +27,12 @@ elements:
         misses: 0
         lastSeen: 2026-12-03T07:31:57.479Z
     lastSeen: 2026-12-03T07:31:57.479Z
+  - intent: 密码框
+    page: login_pwd
+    anchors:
+      - kind: text
+        value: 请输入登录密码
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

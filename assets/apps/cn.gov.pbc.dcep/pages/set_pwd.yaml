@@ -1,0 +1,56 @@
+page: set_pwd
+elements:
+  - intent: 设置登录密码标题
+    page: set_pwd
+    anchors:
+      - kind: text
+        value: 设置登录密码
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 新密码
+    page: set_pwd
+    anchors:
+      - kind: text
+        value: 新密码
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 新密码框
+    page: set_pwd
+    anchors:
+      - kind: text
+        value: 请输入登录密码
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 确认密码
+    page: set_pwd
+    anchors:
+      - kind: text
+        value: 确认密码
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 确认密码框
+    page: set_pwd
+    anchors:
+      - kind: text
+        value: 再次输入新密码
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 完成
+    page: set_pwd
+    anchors:
+      - kind: text
+        value: 完成
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

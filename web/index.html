@@ -223,11 +223,14 @@ async function tabAssets() {
 async function showPage(app, page) {
   loading();
   const r = await api('/api/page?app=' + encodeURIComponent(app) + '&page=' + encodeURIComponent(page));
+  const els = r.elements || [];
+  const anchorCount = els.reduce((n, e) => n + ((e.anchors || []).length), 0);
   main.innerHTML = '<div class="crumb" onclick="tabAssets()">‹ 资产</div>' +
-    hero(page, app + ' · ' + (r.elements || []).length + ' 个元素') +
-    '<div class="card">' + ((r.elements || []).map(e =>
+    hero(page, app + ' · ' + els.length + ' 个元素 / ' + anchorCount + ' 个锚点') +
+    '<div class="card">' + (els.map(e =>
       '<div style="margin-bottom:14px"><div style="font-weight:600;margin-bottom:6px">' + esc(e.intent) + '</div>' +
-      (e.anchors || []).map(an => '<div class="anchor"><span class="i mono">' + esc(an.kind) + '</span><span class="k mono">' + esc(an.value) + '</span><span class="tag green">命中 ' + an.hits + '</span><span class="tag red">失效 ' + an.misses + '</span></div>').join('') +
+      (e.anchors || []).map(an => '<div class="anchor"><span class="i mono">' + esc(an.kind) + '</span><span class="k mono">' + esc(an.value) + '</span><span class="tag green">命中 ' + an.hits + '</span><span class="tag red">失效 ' + an.misses + '</span>' +
+        (an.lastSeen ? '<span class="dim mono" style="font-size:11px">' + esc(an.lastSeen) + '</span>' : '') + '</div>').join('') +
       '</div>').join('') || '<div class="empty">该页面无元素</div>') + '</div>';
 }
 
@@ -236,12 +239,28 @@ async function showFlow(app, flow) {
   const r = await api('/api/flow?app=' + encodeURIComponent(app) + '&flow=' + encodeURIComponent(flow));
   if (r.error) return empty(r.error);
   const ctx = await api('/api/context?app=' + encodeURIComponent(app) + '&flow=' + encodeURIComponent(flow)).catch(() => null);
+  const pages = r.pages || [];
+  const obs = r.observations || [];
+  const pre = r.preconditions || {};
+  const preData = pre.data || {};
+  const badge = v => v === 'pass' ? '✅' : v === 'fail' ? '❌' : '·';
   main.innerHTML = '<div class="crumb" onclick="tabAssets()">‹ 资产</div>' +
     hero(r.id, r.title || '') +
+    '<div class="stats">' + stat('意图步骤', (r.intent_steps || []).length) + stat('断言', (r.assertions || []).length) +
+      stat('经过页面', pages.length) + stat('执行观测', obs.length) + '</div>' +
+    (pages.length ? '<div class="card"><h3>经过的页面</h3>' + pages.map(p =>
+      '<div style="padding:3px 0"><span class="tag">页</span><a class="link" href="#" onclick="showPage(\'' + esc(app) + '\',\'' + esc(p) + '\');return false">' + esc(p) + '</a></div>').join('') + '</div>' : '') +
     '<div class="card"><h3>意图步骤</h3>' +
     (r.intent_steps || []).map((s, i) => '<div class="step"><div class="no">' + (i + 1) + '</div><div class="body"><div class="n">' + esc(s.intent) + '</div></div></div>').join('') +
     '</div>' +
-    ((r.assertions || []).length ? '<div class="card"><h3>断言</h3>' + r.assertions.map(a => '<span class="tag green">' + esc(a.fact) + (a.value ? ' = ' + esc(a.value) : '') + '</span>').join('') + '</div>' : '') +
+    ((r.assertions || []).length ? '<div class="card"><h3>断言</h3>' + r.assertions.map(a => '<span class="tag green">' + esc(a.fact) + (a.value ? ' = ' + esc(a.value) : '') + (a.id ? ' #' + esc(a.id) : '') + '</span>').join('') + '</div>' : '') +
+    ((Object.keys(preData).length || pre.app) ? '<div class="card"><h3>前置条件</h3>' +
+      (pre.app ? '<div class="dim" style="font-size:13px;margin-bottom:8px">app.state = ' + esc(pre.app.state || '-') + '</div>' : '') +
+      (Object.keys(preData).length ? '<table>' + Object.entries(preData).map(([k, v]) => '<tr><td class="dim" style="width:150px">' + esc(k) + '</td><td class="mono">' + esc(String(v)) + '</td></tr>').join('') + '</table>' : '') +
+      '</div>' : '') +
+    (obs.length ? '<div class="card"><h3>执行观测</h3>' + obs.map(o =>
+      '<div class="issue"><div class="row"><span class="tag ' + (o.result === 'pass' ? 'green' : 'red') + '">' + (o.result === 'pass' ? '✅ 通过' : '❌ 失败/阻塞') + '</span><span class="mono dim">' + esc((o.ts || '').slice(0, 19).replace('T', ' ')) + '</span></div>' +
+      (o.note ? '<div class="sym">' + esc(o.note) + '</div>' : '') + '</div>').join('') + '</div>' : '') +
     ((ctx && ctx.issues || []).length ? '<div class="card"><h3>该流程相关坑（按需加载）</h3>' +
       ctx.issues.map(i => '<div class="issue"><div class="row"><span class="tag ' + (i.category === 'security' ? 'red' : i.category === 'precondition' ? 'orange' : '') + '">' + esc(i.category) + '</span><span class="mono dim">' + esc(i.id) + '</span></div><div class="sym">' + esc(i.symptom) + '</div><div class="fix">→ ' + esc(i.workaround) + '</div></div>').join('') + '</div>' : '');
 }

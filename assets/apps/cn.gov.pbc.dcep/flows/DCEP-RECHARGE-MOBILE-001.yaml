@@ -1,0 +1,54 @@
+id: DCEP-RECHARGE-MOBILE-001
+app: cn.gov.pbc.dcep
+title: 拉起浙商银行手机银行充值浙商银行钱包
+intent_steps:
+  - intent: 进入充钱包页面
+  - intent: 拉起浙商银行手机银行
+  - intent: 继续跳转
+  - intent: 登录手机银行
+  - intent: 关闭业务提示
+  - intent: 输入充值金额
+  - intent: 获取并输入动态码
+  - intent: 输入银行卡账户密码
+  - intent: 提交充值
+  - intent: 返回数币App
+  - intent: 后置复位回首页
+assertions:
+  - fact: text_visible
+    value: 充钱包
+  - fact: text_visible
+    value: 浙商银行
+  - fact: text_visible
+    value: 继续
+  - fact: text_visible
+    value: 登录
+  - fact: text_visible
+    value: 充值
+  - fact: text_visible
+    value: 确认
+  - fact: text_visible
+    value: 动态码
+  - fact: text_visible
+    value: 提交
+  - fact: text_visible
+    value: 成功
+  - fact: text_visible
+    value: 钱包
+  - fact: text_visible
+    value: 收付钱
+preconditions:
+  app:
+    state: keep
+  data:
+    amount: "1.00"
+    bankApp: com.czbank.mbank
+    smsCode: 动态码（人工/短信获取）
+    bankPwd: （银行卡账户密码）
+  notes: 需已安装浙商银行手机银行且已登录
+observations:
+  - ts: 2026-12-04T09:20:00.000Z
+    result: fail
+    note: 2026-12-04 未完成（run-1796373172036）：同 BIND-BANK，卡在浙商手机银行测试版未选环境/未登录
+pages:
+  - home
+  - recharge

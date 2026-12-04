@@ -27,3 +27,57 @@ elements:
         misses: 0
         lastSeen: 2026-12-03T07:32:16.461Z
     lastSeen: 2026-12-03T07:32:16.461Z
+  - intent: 语言设置
+    page: settings
+    anchors:
+      - kind: text
+        value: 语言设置
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 辅助功能
+    page: settings
+    anchors:
+      - kind: text
+        value: 辅助功能
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 桌面小组件
+    page: settings
+    anchors:
+      - kind: text
+        value: 桌面小组件
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 皮肤设置
+    page: settings
+    anchors:
+      - kind: text
+        value: 皮肤设置
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 隐私
+    page: settings
+    anchors:
+      - kind: text
+        value: 隐私
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 关于我们
+    page: settings
+    anchors:
+      - kind: text
+        value: 关于我们
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

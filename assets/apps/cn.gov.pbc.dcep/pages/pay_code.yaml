@@ -26,4 +26,27 @@ elements:
         hits: 1
         misses: 0
         lastSeen: 2026-12-03T06:14:36.666Z
-    lastSeen: 2026-12-03T06:14:36.666Z
+      - kind: text
+        value: 使用说明
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 付款钱包
+    page: pay_code
+    anchors:
+      - kind: text
+        value: 付款钱包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 收钱
+    page: pay_code
+    anchors:
+      - kind: text
+        value: 收钱
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

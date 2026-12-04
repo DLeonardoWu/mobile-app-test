@@ -20,4 +20,11 @@ preconditions:
     bank: "@dcep-primary-account.bank"
     captchaKeyboard: captcha
     payKeyboard: "@dcep-keyboard-pay.table"
-observations: []
+observations:
+  - ts: 2026-12-04T09:20:00.000Z
+    result: pass
+    note: 2026-12-04 新号 15129220001 开通浙商匿名钱包 0201****0335
+      通过（run-1796375454490）；支付密码两屏各输一次，不能是重复/连续数字
+pages:
+  - home
+  - open_wallet

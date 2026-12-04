@@ -16,4 +16,12 @@ preconditions:
     amount: "@dcep-amount-small.amount"
     payPwd: "@dcep-primary-account.payPwd"
     keyboard: "@dcep-keyboard-pay.table"
-observations: []
+observations:
+  - ts: 2026-12-04T09:20:00.000Z
+    result: pass
+    note: 2026-12-04 蒋兰真机执行通过（run-1796372627178）：转出 0.01，余额 352.66→352.65；结果页
+      DepositResultActivity
+pages:
+  - home
+  - deposit
+  - result_deposit

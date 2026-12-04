@@ -1,0 +1,56 @@
+page: bind_card_method
+elements:
+  - intent: 绑卡方式标题
+    page: bind_card_method
+    anchors:
+      - kind: text
+        value: 选择绑卡方式
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 从手机银行导入
+    page: bind_card_method
+    anchors:
+      - kind: text
+        value: 从浙商银行手机银行导入
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 输入卡号
+    page: bind_card_method
+    anchors:
+      - kind: text
+        value: 输入银行名称或本人卡号
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 拍照添卡
+    page: bind_card_method
+    anchors:
+      - kind: text
+        value: 拍照添卡
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 免输卡号快捷绑卡
+    page: bind_card_method
+    anchors:
+      - kind: text
+        value: 免输卡号，快捷绑卡
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 银行卡服务协议
+    page: bind_card_method
+    anchors:
+      - kind: text
+        value: 银行卡服务协议
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

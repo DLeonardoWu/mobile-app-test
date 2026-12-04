@@ -54,3 +54,84 @@ elements:
         misses: 0
         lastSeen: 2026-12-03T07:32:15.539Z
     lastSeen: 2026-12-03T07:32:15.540Z
+  - intent: 钱包总资产
+    page: my
+    anchors:
+      - kind: text
+        value: 钱包总资产
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 软钱包
+    page: my
+    anchors:
+      - kind: text
+        value: 软钱包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 硬钱包
+    page: my
+    anchors:
+      - kind: text
+        value: 硬钱包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 创建我的数字身份
+    page: my
+    anchors:
+      - kind: text
+        value: 创建我的数字身份
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 开通或添加钱包
+    page: my
+    anchors:
+      - kind: text
+        value: 开通/添加钱包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 支付设置
+    page: my
+    anchors:
+      - kind: text
+        value: 支付设置
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 钱包快付管理
+    page: my
+    anchors:
+      - kind: text
+        value: 钱包快付管理
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 帮助与反馈
+    page: my
+    anchors:
+      - kind: text
+        value: 帮助与反馈
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 头像气泡
+    page: my
+    anchors:
+      - kind: text
+        value: 点击设置您的专属头像吧
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-04T09:20:00.000Z
+    lastSeen: 2026-12-04T09:20:00.000Z

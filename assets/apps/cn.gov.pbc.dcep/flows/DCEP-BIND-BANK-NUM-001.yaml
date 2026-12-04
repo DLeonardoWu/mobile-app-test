@@ -1,0 +1,50 @@
+id: DCEP-BIND-BANK-NUM-001
+app: cn.gov.pbc.dcep
+title: 二类钱包通过卡号绑定浙商银行卡
+intent_steps:
+  - intent: 启动 App 并定位源钱包
+  - intent: 翻转钱包卡片
+  - intent: 进入银行卡管理
+  - intent: 输入钱包支付密码
+  - intent: 输入银行卡号
+  - intent: 勾选协议并确定
+  - intent: 输入验证码
+  - intent: 绑卡成功
+  - intent: 后置复位回首页
+assertions:
+  - fact: text_visible
+    value: 收付钱
+  - fact: text_visible
+    value: 交易记录
+  - fact: text_visible
+    value: 银行卡
+  - fact: text_visible
+    value: 添加银行卡
+  - fact: element_present
+    id: android.widget.EditText
+  - fact: text_visible
+    value: 确定
+  - fact: text_visible
+    value: 验证码
+  - fact: text_visible
+    value: 成功
+  - fact: text_visible
+    value: 收付钱
+preconditions:
+  app:
+    state: keep
+  data:
+    bank: "@dcep-primary-account.bank"
+    bankCardNo: （16/19 位银行卡号）
+    payPwd: "@dcep-primary-account.payPwd"
+    smsCode: 动态码（人工/短信获取）
+  notes: 需二类实名钱包
+observations:
+  - ts: 2026-12-04T09:20:00.000Z
+    result: fail
+    note: 2026-12-04 未执行（run-1796373506829）：缺「二类 + 未绑卡号」组合，李瑜有 3 张未绑卡但钱包是四类
+pages:
+  - home
+  - card_back
+  - bank_cards
+  - bind_card_method
