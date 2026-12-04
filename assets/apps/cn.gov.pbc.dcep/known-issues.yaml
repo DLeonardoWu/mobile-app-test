@@ -168,3 +168,37 @@ issues:
     date: 2026-12-04
     scopes:
       - global
+  - id: register-needs-location
+    category: permission
+    symptom: 注册页点「同意并注册」弹「需要获取您的地理位置信息判断是否位于试点地区」
+    workaround: adb shell pm grant cn.gov.pbc.dcep android.permission.ACCESS_FINE_LOCATION（COARSE 也一起给），再点同意并注册
+    confidence: confirmed
+    date: 2026-12-04
+    scopes:
+      - global
+
+  - id: wallet-id-not-found
+    category: input
+    symptom: 钱包编号转钱输入编号后弹「钱包不存在，请重新输入」
+    workaround: toast 只显示 2~3 秒且盖在页面上，需点完键盘「确定」立刻截图；键盘「确定」本身只收起键盘+提交，不会跳页
+    confidence: confirmed
+    date: 2026-12-04
+    scopes:
+      - page:transfer
+
+  - id: setpwd-readable-by-a11y
+    category: security
+    symptom: 设置登录密码页（SetPwdActivity）虽然 FLAG_SECURE 截不到图，但 uiautomator 能读到两个输入框的明文
+    workaround: 盲点输入后 dump 一次，核对「新密码/确认密码」两框文本，确认无误再点完成——这是唯一能验证密码输对的办法
+    confidence: confirmed
+    date: 2026-12-04
+    scopes:
+      - global
+  - id: pay-pwd-no-sequential
+    category: input
+    symptom: 开通钱包设 6 位支付密码时提示「不能是重复或连续的数字」
+    workaround: 用 147258 这类跳位数字；111111/123456 会被拒
+    confidence: confirmed
+    date: 2026-12-04
+    scopes:
+      - global

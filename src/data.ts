@@ -24,7 +24,7 @@ const REQUIRED_FIELDS: Partial<Record<DataKind, string[]>> = {
   amount: ['amount'],
   keyboard: ['table'],
   device: ['serial'],
-  receiver: ['phone'],
+  receiver: ['walletId'],
 };
 
 export interface DataItem {

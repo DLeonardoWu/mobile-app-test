@@ -5,10 +5,10 @@ app: cn.gov.pbc.dcep
 preconditions:
   app: { state: fresh }
   data:
-    phone: "13800138000"
+    phone: "15129220001"
     smsCode: "@dcep-sms-code.code"
-    loginPwd: "（注册时新设定的密码，勿复用第二账号口令）"
-  notes: 需要一个未注册的新手机号
+    loginPwd: "@dcep-primary-account.loginPwd"
+  notes: 15129220001 为用户提供的未注册号；注册会真实创建账号+匿名钱包。登录密码用统一口令 qwqw1212。
 steps:
   - id: phone
     ai: 在登录页输入未注册手机号

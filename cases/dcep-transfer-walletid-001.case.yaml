@@ -5,7 +5,7 @@ app: cn.gov.pbc.dcep
 preconditions:
   app: { state: keep }
   data:
-    receiverWalletId: "@dcep-accidental-account.walletId"
+    receiverWalletId: "@dcep-receiver-wallet-xingye.walletId"
     amount: "@dcep-amount-small.amount"
     payPwd: "@dcep-primary-account.payPwd"
     keyboard: "@dcep-keyboard-pay.table"
