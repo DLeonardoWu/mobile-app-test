@@ -5,21 +5,31 @@ app: cn.gov.pbc.dcep
 preconditions:
   app: { state: fresh }
   data:
-    phone: "15129227815"
-    smsCode: "666888"
-    loginPwd: "qwqw1212"
-    keyboard: "login@1260x2844"
+    phone: "@dcep-primary-account.phone"
+    smsCode: "@dcep-sms-code.code"
+    loginPwd: "@dcep-primary-account.loginPwd"
+    keyboard: "@dcep-keyboard-login.table"
 steps:
   - id: phone
     ai: 输入手机号
+    expect:
+      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/common_view_decp_account_et" }
   - id: agree
     ai: 勾选用户协议
+    expect:
+      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/cb_pre_chk_agree" }
   - id: login
     ai: 点击验证并登录
+    expect:
+      - { type: textVisible, text: "请输入验证码" }
   - id: captcha
-    ai: 输入验证码666888
+    ai: 输入验证码
+    expect:
+      - { type: textVisible, text: "验证登录密码" }
   - id: pwd
     ai: 盲点输入登录密码
+    expect:
+      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/verifyLoginPwd" }
   - id: submit
     ai: 点击提交
     expect:

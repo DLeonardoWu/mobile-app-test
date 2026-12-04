@@ -1,0 +1,32 @@
+schemaVersion: "1.0"
+id: DCEP-REGISTER-001
+title: 注册新账号（手机号→验证码→同意并注册→设登录密码→同意协议）
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: fresh }
+  data:
+    phone: "13800138000"
+    smsCode: "@dcep-sms-code.code"
+    loginPwd: "（注册时新设定的密码，勿复用第二账号口令）"
+  notes: 需要一个未注册的新手机号
+steps:
+  - id: phone
+    ai: 在登录页输入未注册手机号
+    expect:
+      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/common_view_decp_account_et" }
+  - id: verify
+    ai: 点击验证并登录，输入验证码
+    expect:
+      - { type: textVisible, text: "同意并注册" }
+  - id: agree-register
+    ai: 点击同意并注册
+    expect:
+      - { type: textVisible, text: "设置登录密码" }
+  - id: set-pwd
+    ai: 设置登录密码并完成
+    expect:
+      - { type: textVisible, text: "同意" }
+  - id: agree-home
+    ai: 同意协议并进入首页
+    expect:
+      - { type: activityEquals, activity: "MainActivity" }

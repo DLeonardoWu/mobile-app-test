@@ -1,0 +1,69 @@
+schemaVersion: "1.0"
+id: DCEP-BIND-BANK-001
+title: 二类钱包拉起浙商银行手机银行绑定银行卡
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data:
+    bank: "@dcep-primary-account.bank"
+    payPwd: "@dcep-primary-account.payPwd"
+    bankSmsCode: "动态码（人工/短信获取）"
+    bankPwd: "（银行卡账户密码）"
+  notes: 需二类实名钱包 + 已安装浙商银行手机银行
+steps:
+  - id: start
+    ai: 启动 App 并定位源钱包
+    expect:
+      - { type: textVisible, text: "收付钱" }
+  - id: flip
+    ai: 翻转钱包卡片
+    expect:
+      - { type: textVisible, text: "交易记录" }
+  - id: card-manage
+    ai: 进入银行卡管理
+    expect:
+      - { type: textVisible, text: "银行卡" }
+  - id: pay-pwd
+    ai: 输入钱包支付密码
+    expect:
+      - { type: textVisible, text: "添加银行卡" }
+  - id: select-bank
+    ai: 选择浙商银行
+    expect:
+      - { type: textVisible, text: "浙商银行" }
+  - id: bind-way
+    ai: 选择绑卡方式
+    expect:
+      - { type: textVisible, text: "绑定" }
+  - id: agree
+    ai: 同意服务协议
+    expect:
+      - { type: textVisible, text: "同意" }
+  - id: phone-bank
+    ai: 拉起手机银行
+    expect:
+      - { type: textVisible, text: "浙商银行" }
+  - id: bank-login
+    ai: 检查登录状态
+    expect:
+      - { type: textVisible, text: "登录" }
+  - id: sms
+    ai: 获取短信动态码
+    expect:
+      - { type: textVisible, text: "动态码" }
+  - id: input-sms
+    ai: 输入动态码
+    expect:
+      - { type: textVisible, text: "下一步" }
+  - id: bank-pwd
+    ai: 输入账户密码
+    expect:
+      - { type: textVisible, text: "提交" }
+  - id: submit
+    ai: 提交绑卡
+    expect:
+      - { type: textVisible, text: "成功" }
+  - id: reset
+    ai: 后置复位回首页
+    expect:
+      - { type: textVisible, text: "收付钱" }

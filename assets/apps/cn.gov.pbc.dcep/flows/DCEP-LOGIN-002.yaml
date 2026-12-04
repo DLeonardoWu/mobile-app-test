@@ -5,7 +5,7 @@ intent_steps:
   - intent: 输入手机号
   - intent: 勾选用户协议
   - intent: 点击验证并登录
-  - intent: 输入验证码666888
+  - intent: 输入验证码
   - intent: 盲点输入登录密码
   - intent: 点击提交
 assertions:
@@ -15,8 +15,8 @@ preconditions:
   app:
     state: fresh
   data:
-    phone: "15129227815"
-    smsCode: "666888"
-    loginPwd: qwqw1212
-    keyboard: login@1260x2844
+    phone: "@dcep-primary-account.phone"
+    smsCode: "@dcep-sms-code.code"
+    loginPwd: "@dcep-primary-account.loginPwd"
+    keyboard: "@dcep-keyboard-login.table"
 observations: []

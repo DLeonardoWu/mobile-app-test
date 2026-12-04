@@ -5,28 +5,42 @@ app: cn.gov.pbc.dcep
 preconditions:
   app: { state: keep }
   data:
-    receiverPhone: "15891393786"
-    receiverNameFirstChar: "雷"
-    receiverBank: "浙商银行"
-    amount: "0.01"
-    payPwd: "147258"
-    keyboard: "pwd@1260x2844"
+    receiverPhone: "@dcep-secondary-account.phone"
+    receiverNameFirstChar: "@dcep-secondary-account.nameFirstChar"
+    receiverBank: "@dcep-secondary-account.bank"
+    amount: "@dcep-amount-small.amount"
+    payPwd: "@dcep-primary-account.payPwd"
+    keyboard: "@dcep-keyboard-pay.table"
 steps:
   - id: entry
     ai: 首页点击转钱包
+    expect:
+      - { type: textVisible, text: "手机号转钱" }
   - id: phone
     ai: 输入收款人手机号
+    expect:
+      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/common_view_decp_account_et" }
   - id: bank
     ai: 选择收款人开通钱包的运营机构
+    expect:
+      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/transfer_item_money_editable_amount_et" }
   - id: amount
     ai: 输入转出金额
+    expect:
+      - { type: textVisible, text: "0.01" }
   - id: confirm
     ai: 点击立即转钱
+    expect:
+      - { type: textVisible, text: "收款人身份确认" }
   - id: name
     ai: 输入收款人姓名首字
+    expect:
+      - { type: textVisible, text: "收款人身份确认" }
   - id: pwd
     ai: 盲点输入支付密码
     expect:
-      - { type: textVisible, text: "转钱包成功" }
+      - { type: activityEquals, activity: "CashierResultActivity" }
   - id: finish
     ai: 点击完成回首页
+    expect:
+      - { type: textVisible, text: "钱包资产" }

@@ -29,6 +29,7 @@ const STEP_ALLOWED: Record<string, string[]> = {
 
 const ASSERTION_KEYS: Record<string, string[]> = {
   textVisible: ['type', 'text'],
+  textContains: ['type', 'text'],
   textAbsent: ['type', 'text'],
   valueEquals: ['type', 'value'],
   elementPresent: ['type', 'id', 'text', 'desc', 'enabled'],
@@ -103,7 +104,7 @@ function checkAssertion(a: Assertion | undefined, base: string, declared: Set<st
       errors.push({ severity: 'error', path: `${base}.${k}`, message: `断言 ${a.type} 不允许字段 "${k}"` });
     }
   }
-  if (a.type === 'textVisible' || a.type === 'textAbsent') {
+  if (a.type === 'textVisible' || a.type === 'textAbsent' || a.type === 'textContains') {
     if (typeof a.text !== 'string' || a.text === '') {
       errors.push({ severity: 'error', path: `${base}.text`, message: '需提供非空 text' });
     } else {

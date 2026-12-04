@@ -1,0 +1,49 @@
+schemaVersion: "1.0"
+id: DCEP-BIND-BANK-NUM-001
+title: 二类钱包通过卡号绑定浙商银行卡
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data:
+    bank: "@dcep-primary-account.bank"
+    bankCardNo: "（16/19 位银行卡号）"
+    payPwd: "@dcep-primary-account.payPwd"
+    smsCode: "动态码（人工/短信获取）"
+  notes: 需二类实名钱包
+steps:
+  - id: start
+    ai: 启动 App 并定位源钱包
+    expect:
+      - { type: textVisible, text: "收付钱" }
+  - id: flip
+    ai: 翻转钱包卡片
+    expect:
+      - { type: textVisible, text: "交易记录" }
+  - id: card-manage
+    ai: 进入银行卡管理
+    expect:
+      - { type: textVisible, text: "银行卡" }
+  - id: pay-pwd
+    ai: 输入钱包支付密码
+    expect:
+      - { type: textVisible, text: "添加银行卡" }
+  - id: card-no
+    ai: 输入银行卡号
+    expect:
+      - { type: elementPresent, id: "android.widget.EditText" }
+  - id: agree-confirm
+    ai: 勾选协议并确定
+    expect:
+      - { type: textVisible, text: "确定" }
+  - id: sms
+    ai: 输入验证码
+    expect:
+      - { type: textVisible, text: "验证码" }
+  - id: success
+    ai: 绑卡成功
+    expect:
+      - { type: textVisible, text: "成功" }
+  - id: reset
+    ai: 后置复位回首页
+    expect:
+      - { type: textVisible, text: "收付钱" }

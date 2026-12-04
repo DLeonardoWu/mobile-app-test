@@ -1,0 +1,143 @@
+issues:
+  - id: anonymous-wallet
+    category: precondition
+    symptom: 匿名钱包：转银行卡/充钱包提示「暂无可用银行卡」
+    workaround: 需先升级实名钱包并绑定银行卡
+    confidence: confirmed
+    date: 2026-12-03
+    scopes:
+      - global
+  - id: fast-input-drops
+    category: input
+    symptom: input text 快输入丢键（11位手机号只进4位）
+    workaround: 0.5-1s/字 慢速逐字输入
+    confidence: confirmed
+    date: 2026-12-03
+    scopes:
+      - global
+  - id: flag-secure-pwd
+    category: security
+    symptom: 密码页 FLAG_SECURE（截图全黑），input text / keyevent 被拒
+    workaround: 用坐标盲点 secure-input + 键盘表
+    confidence: confirmed
+    date: 2026-12-03
+    scopes:
+      - kb:pwd
+      - kb:login
+  - id: chinese-input
+    category: input
+    symptom: adb input text 中文抛 NullPointerException
+    workaround: 切小写+中文模式+拼音，从最右点候选
+    confidence: confirmed
+    date: 2026-12-03
+    scopes:
+      - global
+  - id: animated-page-dump
+    category: ui
+    symptom: 主界面动画导致 uiautomator dump 报 could not get idle state
+    workaround: 重试几次，或用截图估算坐标
+    confidence: confirmed
+    date: 2026-12-03
+    scopes:
+      - page:home
+  - id: h5-no-a11y
+    category: ui
+    symptom: H5 页面无障碍树读不到内容（xml 仅几 KB）
+    workaround: 改用视觉 read_image 或 OCR 定位
+    confidence: confirmed
+    date: 2026-12-03
+    scopes:
+      - page:service
+      - page:pay_code
+      - page:result
+  - id: shared-id-tv-title
+    category: ui
+    symptom: 服务页所有卡片共用 resource-id tv_title
+    workaround: 用 text 做锚点，不要用 id
+    confidence: confirmed
+    date: 2026-12-03
+    scopes:
+      - page:service
+  - id: location-permission
+    category: navigation
+    symptom: 位置权限弹窗反复出现（每个页面都请求）
+    workaround: 每次操作前先点「仅使用期间允许」
+    confidence: confirmed
+    date: 2026-12-03
+    scopes:
+      - global
+  - id: guide-overlay
+    category: navigation
+    symptom: 新手引导浮层遮住首页/服务页
+    workaround: 点「跳过引导」或右上角 X 关闭
+    confidence: confirmed
+    date: 2026-12-03
+    scopes:
+      - page:home
+      - page:service
+  - id: name-confirm
+    category: security
+    symptom: 转账需填收款人姓名首字（中文），掩码如「*宇」
+    workaround: 拼音+候选；同一收款人选过一次后候选排第一
+    confidence: confirmed
+    date: 2026-12-03
+    scopes:
+      - flow:DCEP-TRANSFER-WALLET-001
+  - id: bank-list-scroll
+    category: navigation
+    symptom: 运营机构列表需滑动才能看到浙商银行（不在顶部）
+    workaround: 先滑到底部再定位
+    confidence: confirmed
+    date: 2026-12-03
+    scopes:
+      - page:transfer
+  - id: uiautomator-server-blocked
+    category: environment
+    symptom: uiautomator2 服务端 APK 被华为「应用未备案」拦截
+    workaround: 改用纯 adb + 坐标方案
+    confidence: confirmed
+    date: 2026-12-03
+    scopes:
+      - global
+  - id: my-page-scroll
+    category: navigation
+    symptom: 「我的」页需下滑才能看到「更多设置」（在用户保护中心/帮助与反馈之后）
+    workaround: 先 swipe 上滑再定位
+    confidence: confirmed
+    date: 2026-12-04
+    scopes:
+      - page:my
+  - id: h5-result-no-text
+    category: ui
+    symptom: 转账结果页是 H5（CashierResultActivity），层级读不到「转钱包成功」文字
+    workaround: 用 activityEquals 或截图确认
+    confidence: confirmed
+    date: 2026-12-04
+    scopes:
+      - page:result
+  - id: fingerprint-prompt
+    category: ui
+    symptom: 转账成功后弹「指纹支付」推荐框，挡住「完成」按钮
+    workaround: 先点弹框左上角 X 关闭，再点完成
+    confidence: confirmed
+    date: 2026-12-04
+    scopes:
+      - page:result
+
+  - id: wallet-level-misread
+    category: ui
+    symptom: 钱包升级页默认勾选「二类钱包」，容易被当成当前等级
+    workaround: 匿名钱包看「点击了解钱包类型」弹层的高亮列（标题「当前为X类匿名钱包」）；已实名钱包看页面上的「当前等级：X类钱包」
+    confidence: confirmed
+    date: 2026-12-04
+    scopes:
+      - page:home
+
+  - id: first-login-policy-dialog
+    category: navigation
+    symptom: 账号首次在本机登录会弹「APP个人信息保护政策更新提示」，停在 AgreementDialogActivity
+    workaround: 点右下「同意」(873,1881) 才能进首页
+    confidence: confirmed
+    date: 2026-12-04
+    scopes:
+      - global

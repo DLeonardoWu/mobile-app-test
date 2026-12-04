@@ -48,6 +48,21 @@ export interface FlowAsset {
   assertions: Assertion[];
   preconditions: Record<string, unknown>;
   observations: Observation[];
+  // 这个流程会经过的页面（用于按需加载页面锚点 + 页面级坑）
+  pages?: string[];
+}
+
+// 已知坑 / bad cases：某个 app 在真机上踩过的坑（前置条件、输入、安全控件、UI 陷阱、环境等）。
+// 和锚点资产一起共享：下次做同类用例前先看这些，能少走弯路。
+export interface KnownIssue {
+  id: string;
+  category: 'precondition' | 'input' | 'navigation' | 'security' | 'ui' | 'environment' | 'other';
+  symptom: string;
+  workaround: string;
+  confidence?: 'confirmed' | 'observed';
+  date?: string;
+  // 作用域：global / page:<名> / flow:<id> / kb:<名>。测试某流程时只加载 global + flow:<id>（+相关 page）的坑。
+  scopes?: string[];
 }
 
 // ---- 存储 ----
@@ -99,6 +114,32 @@ export function loadFlow(app: string, id: string): FlowAsset | null {
 
 export function saveFlow(flow: FlowAsset): void {
   writeYaml(flowPath(flow.app, flow.id), flow);
+}
+
+function issuePath(app: string): string {
+  return join(appDir(app), 'known-issues.yaml');
+}
+
+export function loadIssues(app: string): KnownIssue[] {
+  const p = issuePath(app);
+  if (!existsSync(p)) return [];
+  try {
+    return (parse(readFileSync(p, 'utf8')) as { issues?: KnownIssue[] }).issues ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveIssues(app: string, issues: KnownIssue[]): void {
+  writeYaml(issuePath(app), { issues });
+}
+
+export function upsertIssue(app: string, issue: KnownIssue): void {
+  const issues = loadIssues(app);
+  const i = issues.findIndex((x) => x.id === issue.id);
+  if (i >= 0) issues[i] = { ...issues[i], ...issue };
+  else issues.push(issue);
+  saveIssues(app, issues);
 }
 
 export function listFlows(app: string): string[] {

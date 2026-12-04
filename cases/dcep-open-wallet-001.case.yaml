@@ -5,11 +5,12 @@ app: cn.gov.pbc.dcep
 preconditions:
   app: { state: fresh }
   data:
-    captcha: "666888"
-    payPwd: "147258"
-    bank: "浙商银行"
+    captcha: "@dcep-sms-code.code"
+    payPwd: "@dcep-primary-account.payPwd"
+    bank: "@dcep-primary-account.bank"
     captchaKeyboard: "captcha"
-    payKeyboard: "pwd@1260x2844"
+    payKeyboard: "@dcep-keyboard-pay.table"
+  notes: captchaKeyboard 指向的 captcha 键盘表尚未校准（assets/kb 下只有 login/pwd 两张），standardize 会拦下；该用例本身也因「已开通钱包」处于 blocked。
 steps:
   - id: entry
     ai: 点击开通或添加数字钱包

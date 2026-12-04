@@ -1,6 +1,11 @@
 id: DCEP-TRANSFER-WALLET-001
 app: cn.gov.pbc.dcep
 title: 浙商银行钱包转钱包（按手机号，含姓名确认+支付密码盲点）
+pages:
+  - home
+  - transfer
+  - transfer_amount
+  - result
 intent_steps:
   - intent: 首页点击转钱包
   - intent: 输入收款人手机号
@@ -17,10 +22,10 @@ preconditions:
   app:
     state: keep
   data:
-    receiverPhone: "15891393786"
-    receiverNameFirstChar: 雷
-    receiverBank: 浙商银行
-    amount: "0.01"
-    payPwd: "147258"
-    keyboard: pwd@1260x2844
+    receiverPhone: "@dcep-secondary-account.phone"
+    receiverNameFirstChar: "@dcep-secondary-account.nameFirstChar"
+    receiverBank: "@dcep-secondary-account.bank"
+    amount: "@dcep-amount-small.amount"
+    payPwd: "@dcep-primary-account.payPwd"
+    keyboard: "@dcep-keyboard-pay.table"
 observations: []

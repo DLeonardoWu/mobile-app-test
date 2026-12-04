@@ -1,23 +1,43 @@
-// report 子命令：list / show
+// report 子命令：list / show（兼容旧证据包 + 新步骤级记录两种结构）
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { EXIT } from '../exit.ts';
-import type { ReportMeta } from '../report.ts';
+import { loadRun } from '../record.ts';
 
 const REPORTS = join(process.cwd(), 'reports');
 
-function listReports(): { runId: string; assetId: string; result: string; time: string }[] {
+interface AnyMeta {
+  runId?: string;
+  assetId?: string;
+  name?: string;
+  result?: string;
+  startedAt?: string;
+  steps?: number;
+}
+
+function readMeta(dir: string): AnyMeta | null {
+  const p = join(dir, 'meta.json');
+  if (!existsSync(p)) return null;
+  try {
+    return JSON.parse(readFileSync(p, 'utf8')) as AnyMeta;
+  } catch {
+    return null;
+  }
+}
+
+function listReports(): { runId: string; name: string; result: string; time: string; steps: number }[] {
   if (!existsSync(REPORTS)) return [];
-  const out: { runId: string; assetId: string; result: string; time: string }[] = [];
+  const out: { runId: string; name: string; result: string; time: string; steps: number }[] = [];
   for (const name of readdirSync(REPORTS)) {
-    const p = join(REPORTS, name, 'meta.json');
-    if (!existsSync(p)) continue;
-    try {
-      const m = JSON.parse(readFileSync(p, 'utf8')) as ReportMeta;
-      out.push({ runId: m.runId ?? name, assetId: m.assetId, result: m.result, time: m.startedAt });
-    } catch {
-      /* 跳过坏 meta */
-    }
+    const m = readMeta(join(REPORTS, name));
+    if (!m) continue;
+    out.push({
+      runId: m.runId ?? name,
+      name: m.name ?? m.assetId ?? name,
+      result: m.result ?? '?',
+      time: m.startedAt ?? '',
+      steps: m.steps ?? 0,
+    });
   }
   return out.sort((a, b) => (a.time < b.time ? 1 : -1));
 }
@@ -26,40 +46,47 @@ export function reportList(json: boolean): number {
   const items = listReports();
   if (json) {
     console.log(JSON.stringify({ ok: true, reports: items }, null, 2));
-  } else {
-    if (!items.length) {
-      console.log('（无报告）');
-      return EXIT.OK;
-    }
-    console.log('result   time                       asset            runId');
-    for (const it of items) {
-      console.log(`${(it.result === 'pass' ? '✓' : '✗').padEnd(8)}${it.time.slice(0, 19).padEnd(28)}${it.assetId.padEnd(17)}${it.runId}`);
-    }
+    return EXIT.OK;
+  }
+  if (!items.length) {
+    console.log('（无报告）');
+    return EXIT.OK;
+  }
+  for (const it of items) {
+    const mark = it.result === 'pass' ? '✓' : it.result === 'fail' ? '✗' : it.result === 'blocked' ? '⛔' : '·';
+    console.log(`${mark} ${it.name}  (${it.steps} 步)  ${it.time.slice(0, 19)}  [${it.runId}]`);
   }
   return EXIT.OK;
 }
 
 export function reportShow(runId: string, json: boolean): number {
   const dir = join(REPORTS, runId);
-  const metaPath = join(dir, 'meta.json');
-  if (!existsSync(metaPath)) {
+  if (!existsSync(join(dir, 'meta.json'))) {
     const msg = `找不到报告 ${runId}`;
     if (json) console.log(JSON.stringify({ ok: false, error: msg }, null, 2));
     else console.error(`✗ ${msg}`);
     return EXIT.USAGE;
   }
-  const meta = JSON.parse(readFileSync(metaPath, 'utf8')) as ReportMeta;
-  const files = existsSync(dir)
-    ? readdirSync(dir).map((f) => ({ name: f, size: statSync(join(dir, f)).size }))
-    : [];
+  const run = loadRun(runId);
   if (json) {
-    console.log(JSON.stringify({ ok: true, meta, dir, files }, null, 2));
-  } else {
-    console.log(`# ${meta.assetId} — ${meta.result === 'pass' ? '✅ 通过' : '❌ 失败'}`);
-    console.log(`runId: ${meta.runId}`);
-    console.log(`时间: ${meta.startedAt}`);
-    console.log(`\n证据文件:`);
-    for (const f of files) console.log(`  ${f.name.padEnd(18)} ${(f.size / 1024).toFixed(1)} KB`);
+    console.log(JSON.stringify({ ok: true, run }, null, 2));
+    return EXIT.OK;
   }
+  if (run && run.steps.length) {
+    console.log(`# ${run.meta.name} — ${run.meta.result === 'pass' ? '✅ 通过' : '❌ 失败'}（${run.steps.length} 步）`);
+    console.log(`runId: ${run.meta.runId}`);
+    console.log(`时间: ${run.meta.startedAt} → ${run.meta.finishedAt ?? '-'}`);
+    for (const s of run.steps) {
+      console.log(`\n${s.seq}. ${s.name} ${s.status === 'pass' ? '✅' : '❌'}`);
+      if (s.note) console.log(`   ${s.note}`);
+      if (s.shot) console.log(`   截图: reports/${runId}/${s.shot}`);
+    }
+    return EXIT.OK;
+  }
+  // 旧证据包
+  const meta = readMeta(dir) as AnyMeta;
+  console.log(`# ${meta.name ?? meta.assetId ?? runId} — ${meta.result === 'pass' ? '✅' : '❌'}`);
+  const files = readdirSync(dir).map((f) => ({ name: f, size: statSync(join(dir, f)).size }));
+  for (const f of files) console.log(`  ${f.name.padEnd(18)} ${(f.size / 1024).toFixed(1)} KB`);
   return EXIT.OK;
 }

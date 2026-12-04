@@ -3,8 +3,11 @@ import { createServer, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { parse } from 'yaml';
-import { listFlows, listPages } from './assetlib.ts';
+import { listFlows, listPages, loadFlow, loadPageMap, loadIssues } from './assetlib.ts';
 import { deviceList, deviceScreenshot } from './device.ts';
+import { kbList } from './kb.ts';
+import { loadRun } from './record.ts';
+import { listData, listTags } from './data.ts';
 
 const ROOT = process.cwd();
 const ASSETS = process.env.MTEST_ASSETS_DIR ?? join(ROOT, 'assets');
@@ -29,7 +32,7 @@ function listCases(): unknown[] {
 function listApps(): unknown[] {
   const dir = join(ASSETS, 'apps');
   if (!existsSync(dir)) return [];
-  return readdirSync(dir).map((app) => ({ app, flows: listFlows(app), pages: listPages(app) }));
+  return readdirSync(dir).map((app) => ({ app, flows: listFlows(app), pages: listPages(app), issues: loadIssues(app) }));
 }
 
 function listReports(): unknown[] {
@@ -40,12 +43,26 @@ function listReports(): unknown[] {
     .map((n) => {
       try {
         const m = JSON.parse(readFileSync(join(dir, n, 'meta.json'), 'utf8'));
-        return { runId: m.runId ?? n, assetId: m.assetId, result: m.result, time: m.startedAt };
+        return { runId: m.runId ?? n, name: m.name ?? m.assetId ?? n, app: m.app ?? '', result: m.result ?? '?', steps: m.steps ?? 0, time: m.startedAt ?? '' };
       } catch {
         return { runId: n, assetId: '', result: '?', time: '' };
       }
     })
     .sort((a: { time?: string }, b: { time?: string }) => ((a.time ?? '') < (b.time ?? '') ? 1 : -1));
+}
+
+// 按流程组装最小上下文包（与 commands/context.ts 同逻辑，供面板复用）
+function buildContext(app: string, flowId?: string): unknown {
+  const flow = flowId ? loadFlow(app, flowId) : null;
+  const pages = (flow && (flow as { pages?: string[] }).pages) ?? listPages(app);
+  const issues = loadIssues(app).filter((i) => {
+    const sc = i.scopes ?? ['global'];
+    if (sc.includes('global')) return true;
+    if (flowId && sc.includes(`flow:${flowId}`)) return true;
+    if (sc.some((s) => s.startsWith('page:') && pages.includes(s.slice(5)))) return true;
+    return sc.some((s) => s.startsWith('kb:'));
+  });
+  return { app, flow, pages, issues };
 }
 
 function sendJson(res: ServerResponse, data: unknown, code = 200): void {
@@ -71,6 +88,48 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
       if (url === '/api/cases') return sendJson(res, listCases());
       if (url === '/api/apps') return sendJson(res, listApps());
       if (url === '/api/reports') return sendJson(res, listReports());
+      if (url === '/api/kb') return sendJson(res, kbList());
+      if (url === '/api/context') {
+        const q = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
+        return sendJson(res, buildContext(q.get('app') ?? '', q.get('flow') ?? undefined));
+      }
+      if (url === '/api/data') {
+        const q = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
+        return sendJson(res, listData({ app: q.get('app') ?? undefined, tag: q.get('tag') ?? undefined, kind: q.get('kind') ?? undefined }));
+      }
+      if (url === '/api/datatags') return sendJson(res, listTags());
+      if (url === '/api/issues') {
+        const q = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
+        return sendJson(res, loadIssues(q.get('app') ?? ''));
+      }
+      if (url === '/api/report') {
+        const q = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
+        const r = loadRun(q.get('runId') ?? '');
+        return r ? sendJson(res, r) : sendJson(res, { error: 'not found' }, 404);
+      }
+      if (url === '/api/case') {
+        const q = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
+        const safe = (q.get('file') ?? '').replace(/[^a-zA-Z0-9._-]/g, '');
+        const p = join(ROOT, 'cases', safe);
+        if (!safe || !existsSync(p)) return sendJson(res, { error: 'not found' }, 404);
+        try {
+          const raw = parse(readFileSync(p, 'utf8')) as Record<string, unknown>;
+          return sendJson(res, { id: raw.id, title: raw.title, raw });
+        } catch {
+          return sendJson(res, { error: 'parse error' }, 500);
+        }
+      }
+      if (url === '/api/page') {
+        const q = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
+        const app = q.get('app') ?? '';
+        const page = q.get('page') ?? '';
+        return sendJson(res, { app, page, elements: loadPageMap(app, page) });
+      }
+      if (url === '/api/flow') {
+        const q = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
+        const f = loadFlow(q.get('app') ?? '', q.get('flow') ?? '');
+        return f ? sendJson(res, f) : sendJson(res, { error: 'not found' }, 404);
+      }
       if (url === '/api/live.png') {
         const dev = deviceList();
         const serial = dev.ok && dev.devices.length > 0 ? dev.devices[0].serial : undefined;

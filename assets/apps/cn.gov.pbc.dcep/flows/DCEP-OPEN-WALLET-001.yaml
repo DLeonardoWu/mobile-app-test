@@ -15,9 +15,9 @@ preconditions:
   app:
     state: fresh
   data:
-    captcha: "666888"
-    payPwd: "147258"
-    bank: 浙商银行
+    captcha: "@dcep-sms-code.code"
+    payPwd: "@dcep-primary-account.payPwd"
+    bank: "@dcep-primary-account.bank"
     captchaKeyboard: captcha
-    payKeyboard: pwd@1260x2844
+    payKeyboard: "@dcep-keyboard-pay.table"
 observations: []

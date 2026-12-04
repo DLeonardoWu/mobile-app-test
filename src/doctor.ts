@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { adbCmd, deviceList } from './device.ts';
+import { loadData, validateData } from './data.ts';
 
 export interface DoctorItem {
   name: string;
@@ -40,6 +41,18 @@ export function runDoctor(): { items: DoctorItem[]; ready: boolean } {
       ? { name: 'assets', status: 'ok', detail: assets }
       : { name: 'assets', status: 'warn', detail: `${assets}（首次沉淀会创建）` },
   );
+
+  // 测试数据自检：库坏了要在这里就看见，别等 standardize/执行时才炸。
+  try {
+    const errs = validateData().filter((i) => i.severity === 'error');
+    items.push(
+      errs.length
+        ? { name: 'testdata', status: 'warn', detail: `${errs.length} 个错误，跑 mtest data lint 看详情` }
+        : { name: 'testdata', status: 'ok', detail: `${loadData().length} 条，自检通过` },
+    );
+  } catch (e) {
+    items.push({ name: 'testdata', status: 'warn', detail: (e as Error).message });
+  }
 
   return { items, ready: adbFound && deviceOk };
 }

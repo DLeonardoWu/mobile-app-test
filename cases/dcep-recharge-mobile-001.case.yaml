@@ -1,0 +1,57 @@
+schemaVersion: "1.0"
+id: DCEP-RECHARGE-MOBILE-001
+title: 拉起浙商银行手机银行充值浙商银行钱包
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data:
+    amount: "1.00"
+    bankApp: "com.czbank.mbank"
+    smsCode: "动态码（人工/短信获取）"
+    bankPwd: "（银行卡账户密码）"
+  notes: 需已安装浙商银行手机银行且已登录
+steps:
+  - id: entry
+    ai: 进入充钱包页面
+    expect:
+      - { type: textVisible, text: "充钱包" }
+  - id: phone-bank
+    ai: 拉起浙商银行手机银行
+    expect:
+      - { type: textVisible, text: "浙商银行" }
+  - id: continue
+    ai: 继续跳转
+    expect:
+      - { type: textVisible, text: "继续" }
+  - id: bank-login
+    ai: 登录手机银行
+    expect:
+      - { type: textVisible, text: "登录" }
+  - id: close-tip
+    ai: 关闭业务提示
+    expect:
+      - { type: textVisible, text: "充值" }
+  - id: amount
+    ai: 输入充值金额
+    expect:
+      - { type: textVisible, text: "确认" }
+  - id: sms
+    ai: 获取并输入动态码
+    expect:
+      - { type: textVisible, text: "动态码" }
+  - id: bank-pwd
+    ai: 输入银行卡账户密码
+    expect:
+      - { type: textVisible, text: "提交" }
+  - id: submit
+    ai: 提交充值
+    expect:
+      - { type: textVisible, text: "成功" }
+  - id: back
+    ai: 返回数币App
+    expect:
+      - { type: textVisible, text: "钱包" }
+  - id: reset
+    ai: 后置复位回首页
+    expect:
+      - { type: textVisible, text: "收付钱" }

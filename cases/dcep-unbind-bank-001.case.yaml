@@ -1,0 +1,43 @@
+schemaVersion: "1.0"
+id: DCEP-UNBIND-BANK-001
+title: 注销二类钱包绑定银行卡
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data:
+    bank: "@dcep-primary-account.bank"
+    payPwd: "@dcep-primary-account.payPwd"
+  notes: 需已绑定浙商银行卡
+steps:
+  - id: start
+    ai: 启动 App 并定位源钱包
+    expect:
+      - { type: textVisible, text: "收付钱" }
+  - id: flip
+    ai: 翻转钱包卡片
+    expect:
+      - { type: textVisible, text: "交易记录" }
+  - id: card-manage
+    ai: 进入银行卡管理
+    expect:
+      - { type: textVisible, text: "银行卡" }
+  - id: verify-card
+    ai: 验证浙商银行卡存在
+    expect:
+      - { type: textVisible, text: "浙商银行" }
+  - id: remove
+    ai: 点击移除银行卡
+    expect:
+      - { type: textVisible, text: "移除" }
+  - id: confirm
+    ai: 确认移除弹框
+    expect:
+      - { type: textVisible, text: "确定" }
+  - id: pay-pwd
+    ai: 输入支付密码
+    expect:
+      - { type: textVisible, text: "成功" }
+  - id: reset
+    ai: 后置复位回首页
+    expect:
+      - { type: textVisible, text: "收付钱" }

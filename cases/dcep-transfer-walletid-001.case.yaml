@@ -1,0 +1,36 @@
+schemaVersion: "1.0"
+id: DCEP-TRANSFER-WALLETID-001
+title: 浙商银行钱包向他行钱包编号转账
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data:
+    receiverWalletId: "@dcep-accidental-account.walletId"
+    amount: "@dcep-amount-small.amount"
+    payPwd: "@dcep-primary-account.payPwd"
+    keyboard: "@dcep-keyboard-pay.table"
+steps:
+  - id: entry
+    ai: 首页点击转钱包
+    expect:
+      - { type: textVisible, text: "手机号转钱" }
+  - id: tab
+    ai: 选择钱包编号转钱
+    expect:
+      - { type: textVisible, text: "钱包编号" }
+  - id: receiver
+    ai: 输入收款人钱包编号
+    expect:
+      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/common_view_decp_account_et" }
+  - id: amount
+    ai: 输入金额
+    expect:
+      - { type: textVisible, text: "立即转钱" }
+  - id: pwd
+    ai: 核对并输入支付密码
+    expect:
+      - { type: activityEquals, activity: "CashierResultActivity" }
+  - id: reset
+    ai: 后置复位回首页
+    expect:
+      - { type: textVisible, text: "收付钱" }

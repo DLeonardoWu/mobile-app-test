@@ -15,7 +15,7 @@ preconditions:
   app:
     state: keep
   data:
-    amount: "0.01"
-    payPwd: "147258"
-    keyboard: pwd@1260x2844
+    amount: "@dcep-amount-small.amount"
+    payPwd: "@dcep-primary-account.payPwd"
+    keyboard: "@dcep-keyboard-pay.table"
 observations: []

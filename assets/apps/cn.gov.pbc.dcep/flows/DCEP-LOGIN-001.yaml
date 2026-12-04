@@ -14,6 +14,6 @@ preconditions:
   app:
     state: fresh
   data:
-    phone: "15129227815"
-    smsCode: "666888"
+    phone: "@dcep-primary-account.phone"
+    smsCode: "@dcep-sms-code.code"
 observations: []

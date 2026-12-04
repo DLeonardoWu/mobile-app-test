@@ -8,10 +8,16 @@ preconditions:
 steps:
   - id: my
     ai: 切换到底部我的
+    expect:
+      - { type: textVisible, text: "钱包总资产" }
   - id: more-settings
     ai: 进入更多设置
+    expect:
+      - { type: textVisible, text: "更多设置" }
   - id: logout
     ai: 点击退出登录
+    expect:
+      - { type: textVisible, text: "退出登录" }
   - id: confirm
     ai: 确认退出登录
     expect:

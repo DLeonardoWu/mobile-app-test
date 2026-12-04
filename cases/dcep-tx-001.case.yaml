@@ -1,6 +1,6 @@
 schemaVersion: "1.0"
 id: DCEP-TX-001
-title: 查看钱包交易记录（翻卡→交易记录→返回）
+title: 查看钱包交易记录（翻卡→交易记录→校验记录列表→返回）
 app: cn.gov.pbc.dcep
 preconditions:
   app: { state: keep }
@@ -11,8 +11,11 @@ steps:
     expect:
       - { type: textVisible, text: "交易记录" }
   - id: open-tx
-    ai: 点击交易记录入口
+    ai: 点击交易记录入口，等待 H5 记录列表加载
     expect:
-      - { type: textVisible, text: "交易记录" }
+      - { type: textContains, text: "余额" }
+      - { type: textVisible, text: "流水打印" }
   - id: back
     ai: 返回并翻回钱包首页正面
+    expect:
+      - { type: textVisible, text: "收付钱" }

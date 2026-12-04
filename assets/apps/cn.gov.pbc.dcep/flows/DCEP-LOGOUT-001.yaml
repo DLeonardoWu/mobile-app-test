@@ -1,6 +1,11 @@
 id: DCEP-LOGOUT-001
 app: cn.gov.pbc.dcep
 title: 数字人民币退出登录（我的-更多设置-退出登录）
+pages:
+  - home
+  - my
+  - settings
+  - login
 intent_steps:
   - intent: 切换到底部我的
   - intent: 进入更多设置

@@ -3,103 +3,322 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>mobile-app-test 面板</title>
+<title>mobile-app-test</title>
 <style>
-  :root { --bg:#0f1420; --panel:#171e2e; --border:#2a3550; --text:#e6eaf2; --dim:#8b96ad; --accent:#4f8cff; --ok:#35c46c; --bad:#e5484d; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); }
-  header { padding:14px 20px; border-bottom:1px solid var(--border); background:var(--panel); }
-  header h1 { font-size:16px; margin:0; }
-  header .sub { color:var(--dim); font-size:12px; }
-  nav { display:flex; gap:4px; padding:0 20px; background:var(--panel); border-bottom:1px solid var(--border); }
-  nav button { background:none; border:none; color:var(--dim); padding:10px 14px; cursor:pointer; font-size:14px; border-bottom:2px solid transparent; }
-  nav button.active { color:var(--text); border-bottom-color:var(--accent); }
-  main { padding:20px; max-width:1000px; margin:0 auto; }
-  .card { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:14px 16px; margin-bottom:12px; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); }
-  th { color:var(--dim); font-weight:500; font-size:12px; }
-  .dim { color:var(--dim); }
-  .empty { color:var(--dim); padding:20px; text-align:center; }
-  button.action { background:var(--accent); color:#fff; border:none; border-radius:5px; padding:5px 12px; cursor:pointer; font-size:13px; }
-  #liveImg { max-width:100%; border:1px solid var(--border); border-radius:8px; margin-top:10px; }
-  .flow { color:var(--accent); }
-  .page { color:var(--dim); }
+  :root {
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --text2: #6e6e73;
+    --line: #d2d2d7;
+    --line2: #e8e8ed;
+    --blue: #0071e3;
+    --green: #34c759;
+    --red: #ff3b30;
+    --orange: #ff9500;
+    --radius: 18px;
+    --shadow: 0 4px 20px rgba(0,0,0,.06);
+  }
+  * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    min-height: 100vh;
+  }
+  aside {
+    width: 220px;
+    flex-shrink: 0;
+    padding: 28px 16px;
+    position: sticky; top: 0; height: 100vh;
+  }
+  .brand { padding: 0 12px 28px; }
+  .brand .t { font-size: 20px; font-weight: 650; letter-spacing: -.02em; }
+  .brand .s { font-size: 12px; color: var(--text2); margin-top: 4px; }
+  nav button {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; border: 0; background: transparent;
+    padding: 10px 14px; border-radius: 12px;
+    font-size: 14px; color: var(--text); font-family: inherit;
+    cursor: pointer; margin-bottom: 2px;
+    transition: background .2s ease, color .2s ease;
+  }
+  nav button:hover { background: rgba(0,0,0,.045); }
+  nav button.active { background: var(--blue); color: #fff; font-weight: 500; }
+  nav button .ic { width: 18px; text-align: center; opacity: .9; }
+  main { flex: 1; padding: 28px 36px 60px; max-width: 1160px; }
+
+  .hero h1 { font-size: 40px; font-weight: 650; letter-spacing: -.03em; margin: 0 0 4px; }
+  .hero p { color: var(--text2); font-size: 15px; margin: 0 0 26px; }
+
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
+  .stat { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 22px; min-width: 130px; }
+  .stat .n { font-size: 30px; font-weight: 650; letter-spacing: -.02em; }
+  .stat .l { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 22px; margin-bottom: 14px; }
+  .card h3 { font-size: 16px; font-weight: 600; margin: 0 0 10px; letter-spacing: -.01em; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; font-weight: 500; color: var(--text2); padding: 8px 10px; border-bottom: 1px solid var(--line2); }
+  td { padding: 12px 10px; border-bottom: 1px solid var(--line2); }
+  tr:last-child td { border-bottom: 0; }
+  tr.click { cursor: pointer; transition: background .15s; }
+  tr.click:hover td { background: #fafafd; }
+
+  .dim { color: var(--text2); }
+  .mono { font-family: "SF Mono", ui-monospace, Consolas, monospace; font-size: 12px; }
+
+  .tag { display: inline-block; padding: 2px 9px; border-radius: 100px; font-size: 11px; font-weight: 500;
+         background: #f0f0f5; color: var(--text2); margin-right: 6px; }
+  .tag.blue { background: rgba(0,113,227,.1); color: var(--blue); }
+  .tag.green { background: rgba(52,199,89,.12); color: #1a8f3e; }
+  .tag.red { background: rgba(255,59,48,.1); color: var(--red); }
+  .tag.orange { background: rgba(255,149,0,.12); color: #b36b00; }
+
+  .pillbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .pill { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 100px; padding: 6px 14px; font-size: 13px; cursor: pointer; font-family: inherit; transition: all .2s; }
+  .pill:hover { border-color: var(--blue); color: var(--blue); }
+  .pill.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+  a.link { color: var(--blue); text-decoration: none; }
+  a.link:hover { text-decoration: underline; }
+
+  .empty { color: var(--text2); padding: 40px; text-align: center; font-size: 14px; }
+  .crumb { color: var(--blue); font-size: 13px; margin-bottom: 14px; cursor: pointer; display: inline-block; }
+  .crumb:hover { text-decoration: underline; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+
+  .issue { padding: 12px 0; border-bottom: 1px solid var(--line2); }
+  .issue:last-child { border-bottom: 0; }
+  .issue .row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .issue .sym { font-size: 13px; color: var(--text); }
+  .issue .fix { font-size: 13px; color: #1a8f3e; margin-top: 3px; }
+
+  .anchor { display: flex; gap: 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line2); font-size: 13px; }
+  .anchor:last-child { border-bottom: 0; }
+  .anchor .i { min-width: 110px; color: var(--text2); }
+  .anchor .k { flex: 1; }
+
+  .step { display: flex; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line2); }
+  .step:last-child { border-bottom: 0; }
+  .step .no { width: 28px; height: 28px; border-radius: 50%; background: var(--blue); color: #fff;
+              display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+  .step .body { flex: 1; }
+  .step .body .n { font-weight: 550; font-size: 14px; }
+  .step .body .note { font-size: 13px; color: var(--text2); margin-top: 3px; }
+  .step .body img { max-width: 240px; width: 100%; border-radius: 12px; border: 1px solid var(--line2); margin-top: 10px; display: block; cursor: zoom-in; transition: opacity .2s; }
+  .step .body img:hover { opacity: .88; }
+  #lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: none; align-items: center; justify-content: center; z-index: 999; cursor: zoom-out; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  #lightbox.show { display: flex; }
+  #lightbox img { max-width: 88vw; max-height: 88vh; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+
+  .btn { border: 0; border-radius: 100px; padding: 10px 22px; font-size: 14px; font-weight: 500;
+         font-family: inherit; background: var(--blue); color: #fff; cursor: pointer; transition: opacity .2s; }
+  .btn:hover { opacity: .85; }
+
+  #liveImg { max-width: 100%; border-radius: 14px; border: 1px solid var(--line2); margin-top: 16px; }
+
+  @media (max-width: 760px) {
+    body { flex-direction: column; }
+    aside { width: auto; height: auto; position: static; padding: 16px; }
+    main { padding: 20px 18px 50px; }
+    .hero h1 { font-size: 30px; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>mobile-app-test</h1>
-  <div class="sub">手机端 AI 测试 · 用例 / 语义资产 / 报告 / 实时屏幕</div>
-</header>
-<nav>
-  <button data-tab="cases" class="active">用例</button>
-  <button data-tab="assets">资产</button>
-  <button data-tab="reports">报告</button>
-  <button data-tab="live">实时屏幕</button>
-</nav>
+<aside>
+  <div class="brand">
+    <div class="t">mobile-app-test</div>
+    <div class="s">语义资产 · 真机测试</div>
+  </div>
+  <nav>
+    <button data-tab="cases" class="active"><span class="ic">▤</span>用例</button>
+    <button data-tab="assets"><span class="ic">◈</span>资产</button>
+    <button data-tab="data"><span class="ic">◫</span>测试数据</button>
+    <button data-tab="kb"><span class="ic">⌘</span>键盘表</button>
+    <button data-tab="reports"><span class="ic">▥</span>报告</button>
+    <button data-tab="live"><span class="ic">◉</span>实时屏幕</button>
+  </nav>
+</aside>
 <main id="main"></main>
-
+<div id="lightbox" onclick="this.classList.remove('show')"><img></div>
 <script>
 const $ = (s) => document.querySelector(s);
 const main = $('#main');
-const api = (p) => fetch(p).then((r) => r.json());
+function openLightbox(src) {
+  const lb = document.getElementById('lightbox');
+  lb.querySelector('img').src = src;
+  lb.classList.add('show');
+}
+const api = (p) => fetch(p).then(r => r.json());
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-function tabCases() {
-  main.innerHTML = '<div class="empty">加载中…</div>';
-  api('/api/cases').then((cases) => {
-    if (!cases.length) { main.innerHTML = '<div class="empty">（无用例）</div>'; return; }
-    main.innerHTML = `<div class="card"><table>
-      <tr><th>ID</th><th>标题</th><th>app</th><th>步骤</th><th>语义步骤</th></tr>
-      ${cases.map((c) => `<tr><td>${esc(c.id)}</td><td>${esc(c.title)}</td><td class="dim">${esc(c.app)}</td><td>${c.steps}</td><td>${c.aiSteps}</td></tr>`).join('')}
-    </table></div>`;
-  });
+function hero(title, sub) { return '<div class="hero"><h1>' + title + '</h1><p>' + sub + '</p></div>'; }
+let appFilter = '';
+let tagFilter = '';
+function pills(apps) {
+  const all = ['', ...apps];
+  return '<div class="pillbar">' + all.map(a =>
+    '<button class="pill' + (appFilter === a ? ' on' : '') + '" onclick="pickApp(\'' + esc(a) + '\')">' + esc(a || '全部') + '</button>'
+  ).join('') + '</div>';
+}
+function pickApp(a) {
+  appFilter = a;
+  const active = document.querySelector('nav button.active');
+  tabs[active ? active.dataset.tab : 'cases']();
+}
+function loading() { main.innerHTML = '<div class="empty">加载中…</div>'; }
+function empty(t) { main.innerHTML = '<div class="empty">' + esc(t) + '</div>'; }
+
+async function tabCases() {
+  loading();
+  const all = await api('/api/cases');
+  if (!all.length) return empty('（无用例）');
+  const apps = [...new Set(all.map(c => c.app))];
+  const cases = appFilter ? all.filter(c => c.app === appFilter) : all;
+  const aiTotal = cases.reduce((a, c) => a + (c.aiSteps || 0), 0);
+  main.innerHTML = hero('用例', '全部测试用例 · 点击查看详情') +
+    pills(apps) +
+    '<div class="stats">' +
+      '<div class="stat"><div class="n">' + cases.length + '</div><div class="l">用例数</div></div>' +
+      '<div class="stat"><div class="n">' + aiTotal + '</div><div class="l">语义步骤合计</div></div>' +
+    '</div>' +
+    '<div class="card"><table><tr><th>ID</th><th>标题</th><th>app</th><th>步骤</th><th>语义步骤</th></tr>' +
+    cases.map(c => '<tr class="click" onclick="showCase(\'' + esc(c.file) + '\')"><td class="mono">' + esc(c.id) + '</td><td>' + esc(c.title) + '</td><td class="dim">' + esc(c.app) + '</td><td>' + c.steps + '</td><td>' + c.aiSteps + '</td></tr>').join('') +
+    '</table></div>';
 }
 
-function tabAssets() {
-  main.innerHTML = '<div class="empty">加载中…</div>';
-  api('/api/apps').then((apps) => {
-    if (!apps.length) { main.innerHTML = '<div class="empty">（暂无资产，先跑 explore 沉淀）</div>'; return; }
-    main.innerHTML = apps.map((a) => `<div class="card">
-      <b>${esc(a.app)}</b>
-      <div class="dim" style="margin:6px 0">流程 ${a.flows.length} 个 · 页面 ${a.pages.length} 个</div>
-      ${a.flows.map((f) => `<div class="flow">flow  ${esc(f)}</div>`).join('')}
-      ${a.pages.map((p) => `<div class="page">page  ${esc(p)}</div>`).join('')}
-    </div>`).join('');
-  });
+async function showCase(file) {
+  loading();
+  const r = await fetch('/api/case?file=' + encodeURIComponent(file)).then(x => x.json());
+  if (r.error) return empty(r.error);
+  main.innerHTML = '<div class="crumb" onclick="tabCases()">‹ 用例</div>' +
+    hero(r.id, r.title || '') +
+    '<div class="card"><pre class="mono" style="white-space:pre-wrap;margin:0">' + esc(JSON.stringify(r.raw, null, 2)) + '</pre></div>';
 }
 
-function tabReports() {
-  main.innerHTML = '<div class="empty">加载中…</div>';
-  api('/api/reports').then((reports) => {
-    if (!reports.length) { main.innerHTML = '<div class="empty">（无报告）</div>'; return; }
-    main.innerHTML = `<div class="card"><table>
-      <tr><th>结果</th><th>资产</th><th>时间</th><th>runId</th></tr>
-      ${reports.map((r) => `<tr><td>${r.result === 'pass' ? '✅' : '❌'}</td><td>${esc(r.assetId)}</td><td class="dim">${esc((r.time || '').slice(0, 19))}</td><td class="dim">${esc(r.runId)}</td></tr>`).join('')}
-    </table></div>`;
-  });
+async function tabAssets() {
+  loading();
+  const all = await api('/api/apps');
+  if (!all.length) return empty('（暂无资产）');
+  const apps = all.map(a => a.app);
+  const list = appFilter ? all.filter(a => a.app === appFilter) : all;
+  main.innerHTML = hero('资产', '流程 · 页面锚点 · 已知坑') + pills(apps) +
+    list.map(a => '<div class="card"><h3>' + esc(a.app) + '</h3>' +
+      '<div class="dim" style="font-size:13px;margin-bottom:10px">流程 ' + a.flows.length + ' · 页面 ' + a.pages.length + ' · 已知坑 ' + (a.issues || []).length + '</div>' +
+      a.flows.map(f => '<div style="padding:3px 0"><span class="tag blue">流程</span><a class="link" href="#" onclick="showFlow(\'' + esc(a.app) + '\',\'' + esc(f) + '\');return false">' + esc(f) + '</a></div>').join('') +
+      a.pages.map(p => '<div style="padding:3px 0"><span class="tag">页面</span><a class="link" href="#" onclick="showPage(\'' + esc(a.app) + '\',\'' + esc(p) + '\');return false">' + esc(p) + '</a></div>').join('') +
+      ((a.issues || []).length ? '<div style="margin-top:16px"><div style="font-weight:600;font-size:14px;margin-bottom:6px">已知坑 / bad cases</div>' +
+        a.issues.map(i => '<div class="issue"><div class="row"><span class="tag ' + (i.category === 'security' ? 'red' : i.category === 'precondition' ? 'orange' : '') + '">' + esc(i.category) + '</span><span class="mono dim">' + esc(i.id) + '</span></div>' +
+          '<div class="sym">' + esc(i.symptom) + '</div><div class="fix">→ ' + esc(i.workaround) + '</div></div>').join('') + '</div>' : '') +
+      '</div>').join('');
+}
+
+async function showPage(app, page) {
+  loading();
+  const r = await api('/api/page?app=' + encodeURIComponent(app) + '&page=' + encodeURIComponent(page));
+  main.innerHTML = '<div class="crumb" onclick="tabAssets()">‹ 资产</div>' +
+    hero(page, app + ' · ' + (r.elements || []).length + ' 个元素') +
+    '<div class="card">' + ((r.elements || []).map(e =>
+      '<div style="margin-bottom:14px"><div style="font-weight:600;margin-bottom:6px">' + esc(e.intent) + '</div>' +
+      (e.anchors || []).map(an => '<div class="anchor"><span class="i mono">' + esc(an.kind) + '</span><span class="k mono">' + esc(an.value) + '</span><span class="tag green">命中 ' + an.hits + '</span><span class="tag red">失效 ' + an.misses + '</span></div>').join('') +
+      '</div>').join('') || '<div class="empty">该页面无元素</div>') + '</div>';
+}
+
+async function showFlow(app, flow) {
+  loading();
+  const r = await api('/api/flow?app=' + encodeURIComponent(app) + '&flow=' + encodeURIComponent(flow));
+  if (r.error) return empty(r.error);
+  const ctx = await api('/api/context?app=' + encodeURIComponent(app) + '&flow=' + encodeURIComponent(flow)).catch(() => null);
+  main.innerHTML = '<div class="crumb" onclick="tabAssets()">‹ 资产</div>' +
+    hero(r.id, r.title || '') +
+    '<div class="card"><h3>意图步骤</h3>' +
+    (r.intent_steps || []).map((s, i) => '<div class="step"><div class="no">' + (i + 1) + '</div><div class="body"><div class="n">' + esc(s.intent) + '</div></div></div>').join('') +
+    '</div>' +
+    ((r.assertions || []).length ? '<div class="card"><h3>断言</h3>' + r.assertions.map(a => '<span class="tag green">' + esc(a.fact) + (a.value ? ' = ' + esc(a.value) : '') + '</span>').join('') + '</div>' : '') +
+    ((ctx && ctx.issues || []).length ? '<div class="card"><h3>该流程相关坑（按需加载）</h3>' +
+      ctx.issues.map(i => '<div class="issue"><div class="row"><span class="tag ' + (i.category === 'security' ? 'red' : i.category === 'precondition' ? 'orange' : '') + '">' + esc(i.category) + '</span><span class="mono dim">' + esc(i.id) + '</span></div><div class="sym">' + esc(i.symptom) + '</div><div class="fix">→ ' + esc(i.workaround) + '</div></div>').join('') + '</div>' : '');
+}
+
+async function tabData() {
+  loading();
+  const [items, tags] = await Promise.all([api('/api/data'), api('/api/datatags')]);
+  if (!items.length) return empty('（暂无测试数据）');
+  const list = tagFilter ? items.filter(d => d.tags.includes(tagFilter)) : items;
+  main.innerHTML = hero('测试数据', '带标签的账号 / 钱包 / 收款人 / 金额 / 键盘 / 设备') +
+    '<div class="pillbar">' +
+      '<button class="pill' + (tagFilter === '' ? ' on' : '') + '" onclick="pickTag(\'\')">全部 ' + items.length + '</button>' +
+      tags.map(t => '<button class="pill' + (tagFilter === t.tag ? ' on' : '') + '" onclick="pickTag(\'' + esc(t.tag) + '\')" title="' + esc(t.desc || '') + '">' + esc(t.tag) + ' <span style="opacity:.6">' + t.count + '</span></button>').join('') +
+    '</div>' +
+    '<div class="dim" style="font-size:12px;margin:-6px 0 18px;line-height:1.8">' +
+      tags.filter(t => t.desc).map(t => '<b>' + esc(t.tag) + '</b>：' + esc(t.desc)).join(' &nbsp;·&nbsp; ') +
+    '</div>' +
+    list.map(d => '<div class="card"><h3><span class="tag blue">' + esc(d.kind) + '</span> ' + esc(d.id) +
+      ' ' + (d.verified === true ? '<span class="tag">已核实</span>' : '<span class="tag orange">未核实</span>') + '</h3>' +
+      (d.note ? '<div class="dim" style="font-size:13px;margin-bottom:8px">' + esc(d.note) + '</div>' : '') +
+      '<table>' + Object.entries(d.fields).map(([k, v]) => '<tr><td class="dim" style="width:130px">' + esc(k) + '</td><td class="mono">' + esc(v) + '</td></tr>').join('') + '</table>' +
+      '<div style="margin-top:8px">' + d.tags.map(t => '<span class="tag">' + esc(t) + '</span>').join('') + '</div>' +
+      '</div>').join('');
+}
+function pickTag(t) { tagFilter = t; tabData(); }
+
+async function tabKb() {
+  loading();
+  const list = await api('/api/kb');
+  if (!list.length) return empty('（暂无键盘表）');
+  main.innerHTML = hero('键盘表', 'FLAG_SECURE 密码框的坐标盲点表') +
+    '<div class="card"><table><tr><th>app</th><th>键盘</th><th>分辨率</th><th>键数</th></tr>' +
+    list.map(k => '<tr><td class="dim">' + esc(k.app) + '</td><td>' + esc(k.name) + '</td><td class="mono dim">' + esc(k.screen) + '</td><td>' + k.keys + '</td></tr>').join('') +
+    '</table></div>';
+}
+
+async function tabReports() {
+  loading();
+  const all = await api('/api/reports');
+  if (!all.length) return empty('（无报告）');
+  const apps = [...new Set(all.map(r => r.app).filter(Boolean))];
+  const reports = appFilter ? all.filter(r => r.app === appFilter) : all;
+  main.innerHTML = hero('报告', '步骤级记录 · 点开看每步截图') + pills(apps) +
+    '<div class="card"><table><tr><th>结果</th><th>名称</th><th>app</th><th>步骤</th><th>时间</th></tr>' +
+    reports.map(r => '<tr class="click" onclick="showReport(\'' + esc(r.runId) + '\')"><td>' + (r.result === 'pass' ? '✅' : r.result === 'fail' ? '❌' : r.result === 'blocked' ? '⛔' : '⏳') + '</td><td>' + esc(r.name) + '</td><td class="dim">' + esc(r.app || '-') + '</td><td>' + (r.steps || 0) + '</td><td class="dim">' + esc((r.time || '').slice(0, 19)) + '</td></tr>').join('') +
+    '</table></div>';
+}
+
+async function showReport(runId) {
+  loading();
+  const r = await api('/api/report?runId=' + encodeURIComponent(runId));
+  if (r.error) return empty(r.error);
+  const steps = r.steps || [];
+  main.innerHTML = '<div class="crumb" onclick="tabReports()">‹ 报告</div>' +
+    hero(r.meta.name, (r.meta.result === 'pass' ? '✅ 通过' : r.meta.result === 'fail' ? '❌ 失败' : '⏳ 进行中') + ' · ' + steps.length + ' 步') +
+    '<div class="card">' + steps.map(s => '<div class="step"><div class="no">' + s.seq + '</div><div class="body"><div class="n">' + esc(s.name) + ' ' + (s.status === 'pass' ? '✅' : '❌') + '</div>' +
+      (s.note ? '<div class="note">' + esc(s.note) + '</div>' : '') +
+      (s.shot ? '<img src="/reports/' + encodeURIComponent(runId) + '/' + esc(s.shot) + '" onclick="openLightbox(this.src)">' : '') +
+      '</div></div>').join('') + '</div>';
 }
 
 function tabLive() {
-  main.innerHTML = `<div class="card">
-    <button class="action" id="snap">抓取最新画面</button>
-    <div id="liveWrap"></div>
-  </div>`;
+  main.innerHTML = hero('实时屏幕', '抓取手机当前画面') +
+    '<div class="card"><button class="btn" id="snap">抓取画面</button><div id="liveWrap"></div></div>';
   $('#snap').onclick = () => {
-    $('#liveWrap').innerHTML = '<div class="dim">抓取中…</div>';
-    fetch('/api/live.png?' + Date.now())
-      .then((r) => (r.ok ? r.blob() : Promise.reject()))
-      .then((blob) => { $('#liveWrap').innerHTML = `<img id="liveImg" src="${URL.createObjectURL(blob)}">`; })
-      .catch(() => { $('#liveWrap').innerHTML = '<div class="empty">抓取失败（设备离线？）</div>'; });
+    $('#liveWrap').innerHTML = '<div class="dim" style="margin-top:12px">抓取中…</div>';
+    fetch('/api/live.png?' + Date.now()).then(r => r.ok ? r.blob() : Promise.reject()).then(b => {
+      $('#liveWrap').innerHTML = '<img id="liveImg" src="' + URL.createObjectURL(b) + '">';
+    }).catch(() => { $('#liveWrap').innerHTML = '<div class="empty">抓取失败（设备离线？）</div>'; });
   };
   $('#snap').onclick();
 }
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const tabs = { cases: tabCases, assets: tabAssets, reports: tabReports, live: tabLive };
-document.querySelectorAll('nav button').forEach((b) => {
+const tabs = { cases: tabCases, assets: tabAssets, data: tabData, kb: tabKb, reports: tabReports, live: tabLive };
+document.querySelectorAll('nav button').forEach(b => {
   b.onclick = () => {
-    document.querySelectorAll('nav button').forEach((x) => x.classList.remove('active'));
+    document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
     b.classList.add('active');
     tabs[b.dataset.tab]();
   };
