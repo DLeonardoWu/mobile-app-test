@@ -27,6 +27,8 @@ const USAGE = `mtest — 手机端 AI 测试（DSH 原生 + 语义资产）
   device shot <serial> --out <png>    截图（agent 用 read_image 看）
   device tap <serial> --x <n> --y <n> 点击
   device input <serial> --text <s>    输入文本
+  device find <serial> --kind <text|id|desc> --value <v>  按锚点找元素 → 输出 x y
+  device props <serial>               读系统 props
   device dump <serial> [--out <xml>]  读界面层级
   device reset <serial> --pkg <pkg>   清 app 数据（新会话）
   standardize <case.yaml>             执行前预检：缺前置/断言/匹配不到资产就停下
@@ -34,6 +36,7 @@ const USAGE = `mtest — 手机端 AI 测试（DSH 原生 + 语义资产）
   sediment anchor --app <pkg> --page <p> --intent <语义> --kind <k> --value <v> [--miss]
   replay plan --app <pkg> --flow <id> 从资产库生成重放计划
   asset list --app <pkg>              列资产（流程/页面）
+  asset import --case <case.yaml>     用例登记为流程资产
   asset show --app <pkg> --flow <id> | --page <p>
   report list | report cases          证据包（cases 按用例归纳）
   report show <runId>                 单次执行的步骤级详情
