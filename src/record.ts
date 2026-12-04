@@ -11,6 +11,8 @@ function reportsDir(): string {
 export interface RunMeta {
   runId: string;
   name: string;
+  /** 归属的用例 id（如 DCEP-TRANSFER-BANK-001）；面板按它把执行记录归到用例下。 */
+  caseId?: string;
   app?: string;
   startedAt: string;
   finishedAt?: string;
@@ -39,11 +41,25 @@ function readJson<T>(p: string, fallback: T): T {
   }
 }
 
-export function startRun(name: string, app?: string): string {
+/** 从 run 名称里猜用例 id：开头的大写短横线标识，如 "DCEP-RECHARGE-001 银行卡充值"。 */
+export function inferCaseId(name: string): string | undefined {
+  const m = /^([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)\b/.exec(name.trim());
+  return m ? m[1] : undefined;
+}
+
+export function startRun(name: string, app?: string, caseId?: string): string {
   const runId = `run-${Date.now()}`;
   const dir = join(reportsDir(), runId);
   mkdirSync(join(dir, 'steps'), { recursive: true });
-  const meta: RunMeta = { runId, name, app, startedAt: new Date().toISOString(), result: 'running', steps: 0 };
+  const meta: RunMeta = {
+    runId,
+    name,
+    caseId: caseId ?? inferCaseId(name),
+    app,
+    startedAt: new Date().toISOString(),
+    result: 'running',
+    steps: 0,
+  };
   writeFileSync(join(dir, 'meta.json'), JSON.stringify(meta, null, 2), 'utf8');
   writeFileSync(join(dir, 'steps.json'), '[]', 'utf8');
   return runId;

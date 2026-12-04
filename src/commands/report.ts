@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { EXIT } from '../exit.ts';
 import { loadRun } from '../record.ts';
+import { buildCaseReports } from '../caseReports.ts';
 
 const REPORTS = join(process.cwd(), 'reports');
 
@@ -40,6 +41,32 @@ function listReports(): { runId: string; name: string; result: string; time: str
     });
   }
   return out.sort((a, b) => (a.time < b.time ? 1 : -1));
+}
+
+export function reportCases(json: boolean): number {
+  const bundle = buildCaseReports();
+  if (json) {
+    console.log(JSON.stringify({ ok: true, ...bundle }, null, 2));
+    return EXIT.OK;
+  }
+  const s = bundle.summary;
+  console.log(`用例 ${s.cases} 个（未执行 ${s.notRun}） 执行记录 ${s.run} 条：通过 ${s.passed} / 阻塞 ${s.blocked} / 失败 ${s.failed}`);
+  const mark = (r: string | null) => (r === 'pass' ? '✅' : r === 'fail' ? '❌' : r === 'blocked' ? '⛔' : '·');
+  for (const c of bundle.cases) {
+    if (!c.runs.length) {
+      console.log(`  · ${c.caseId.padEnd(30)} 未执行   ${c.title}`);
+      continue;
+    }
+    console.log(`  ${mark(c.lastResult)} ${c.caseId.padEnd(30)} ${String(c.runs.length).padStart(2)} 次  最近 ${(c.lastTime ?? '').slice(0, 19).replace('T', ' ')}`);
+    for (const r of c.runs) {
+      console.log(`      ${mark(r.result)} ${(r.time ?? '').slice(0, 19).replace('T', ' ')}  ${r.steps} 步  ${r.runId}`);
+    }
+  }
+  if (bundle.unlinked.length) {
+    console.log('\n未关联到用例：');
+    for (const r of bundle.unlinked) console.log(`  ${mark(r.result)} ${r.name}  [${r.runId}]`);
+  }
+  return EXIT.OK;
 }
 
 export function reportList(json: boolean): number {

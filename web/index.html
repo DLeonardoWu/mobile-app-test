@@ -280,24 +280,60 @@ async function tabKb() {
 
 async function tabReports() {
   loading();
-  const all = await api('/api/reports');
-  if (!all.length) return empty('（无报告）');
-  const apps = [...new Set(all.map(r => r.app).filter(Boolean))];
-  const reports = appFilter ? all.filter(r => r.app === appFilter) : all;
-  main.innerHTML = hero('报告', '步骤级记录 · 点开看每步截图') + pills(apps) +
-    '<div class="card"><table><tr><th>结果</th><th>名称</th><th>app</th><th>步骤</th><th>时间</th></tr>' +
-    reports.map(r => '<tr class="click" onclick="showReport(\'' + esc(r.runId) + '\')"><td>' + (r.result === 'pass' ? '✅' : r.result === 'fail' ? '❌' : r.result === 'blocked' ? '⛔' : '⏳') + '</td><td>' + esc(r.name) + '</td><td class="dim">' + esc(r.app || '-') + '</td><td>' + (r.steps || 0) + '</td><td class="dim">' + esc((r.time || '').slice(0, 19)) + '</td></tr>').join('') +
-    '</table></div>';
+  const bundle = await api('/api/case-reports');
+  const s = bundle.summary || {};
+  const apps = [...new Set(bundle.cases.map(c => c.app).filter(Boolean))];
+  const cases = appFilter ? bundle.cases.filter(c => c.app === appFilter) : bundle.cases;
+  const badge = r => r === 'pass' ? '✅' : r === 'fail' ? '❌' : r === 'blocked' ? '⛔' : r === 'running' ? '⏳' : '·';
+  main.innerHTML = hero('报告', '按用例归纳 · 点进去看每次执行记录') +
+    '<div class="stats">' +
+      stat('用例', s.cases || 0) + stat('已执行', (s.cases || 0) - (s.notRun || 0)) +
+      stat('未执行', s.notRun || 0) + stat('通过', s.passed || 0) +
+      stat('失败', s.failed || 0) + stat('阻塞', s.blocked || 0) +
+    '</div>' + pills(apps) +
+    '<div class="card"><table><tr><th>最近结果</th><th>用例</th><th>app</th><th>执行次数</th><th>最近执行</th></tr>' +
+    cases.map(c => '<tr class="click" onclick="showCase(\'' + esc(c.caseId) + '\')"><td>' + (c.runs.length ? badge(c.lastResult) : '<span class="dim">—</span>') + '</td>' +
+      '<td><div>' + esc(c.caseId) + '</div><div class="dim" style="font-size:12px">' + esc(c.title) + '</div></td>' +
+      '<td class="dim">' + esc(c.app || '-') + '</td>' +
+      '<td>' + (c.runs.length ? c.runs.length : '<span class="dim">未执行</span>') + '</td>' +
+      '<td class="dim">' + esc((c.lastTime || '').slice(0, 19).replace('T', ' ')) + '</td></tr>').join('') +
+    '</table></div>' +
+    (bundle.unlinked && bundle.unlinked.length
+      ? '<div class="dim" style="margin:18px 0 8px;font-size:13px">未关联到用例的执行记录（名字里没带用例 id）</div><div class="card"><table><tr><th>结果</th><th>名称</th><th>步数</th><th>时间</th></tr>' +
+        bundle.unlinked.map(r => '<tr class="click" onclick="showReport(\'' + esc(r.runId) + '\',\'\')"><td>' + badge(r.result) + '</td><td>' + esc(r.name) + '</td><td>' + (r.steps || 0) + '</td><td class="dim">' + esc((r.time || '').slice(0, 19).replace('T', ' ')) + '</td></tr>').join('') +
+        '</table></div>'
+      : '');
 }
 
-async function showReport(runId) {
+function stat(label, n) {
+  return '<div class="stat"><div class="n">' + n + '</div><div class="l">' + esc(label) + '</div></div>';
+}
+
+async function showCase(caseId) {
+  loading();
+  const bundle = await api('/api/case-reports');
+  const c = bundle.cases.find(x => x.caseId === caseId);
+  if (!c) return empty('找不到用例 ' + caseId);
+  const badge = r => r === 'pass' ? '✅ 通过' : r === 'fail' ? '❌ 失败' : r === 'blocked' ? '⛔ 阻塞' : r === 'running' ? '⏳ 进行中' : '—';
+  main.innerHTML = '<div class="crumb" onclick="tabReports()">‹ 报告</div>' +
+    hero(esc(c.caseId), esc(c.title) + ' · ' + esc(c.app || '')) +
+    '<div class="stats">' + stat('执行次数', c.runs.length) + stat('通过', c.passCount) + stat('阻塞', c.blockedCount) + stat('失败', c.failCount) + '</div>' +
+    (c.runs.length
+      ? '<div class="card"><table><tr><th>结果</th><th>执行时间</th><th>步骤</th><th>runId</th></tr>' +
+        c.runs.map(r => '<tr class="click" onclick="showReport(\'' + esc(r.runId) + '\',\'' + esc(c.caseId) + '\')"><td>' + badge(r.result) + '</td>' +
+          '<td class="dim">' + esc((r.time || '').slice(0, 19).replace('T', ' ')) + '</td><td>' + (r.steps || 0) + '</td><td class="dim mono" style="font-size:12px">' + esc(r.runId) + '</td></tr>').join('') +
+        '</table></div>'
+      : '<div class="empty">这个用例还没执行过</div>');
+}
+
+async function showReport(runId, caseId) {
   loading();
   const r = await api('/api/report?runId=' + encodeURIComponent(runId));
   if (r.error) return empty(r.error);
   const steps = r.steps || [];
-  main.innerHTML = '<div class="crumb" onclick="tabReports()">‹ 报告</div>' +
-    hero(r.meta.name, (r.meta.result === 'pass' ? '✅ 通过' : r.meta.result === 'fail' ? '❌ 失败' : '⏳ 进行中') + ' · ' + steps.length + ' 步') +
-    '<div class="card">' + steps.map(s => '<div class="step"><div class="no">' + s.seq + '</div><div class="body"><div class="n">' + esc(s.name) + ' ' + (s.status === 'pass' ? '✅' : '❌') + '</div>' +
+  main.innerHTML = '<div class="crumb" onclick="' + (caseId ? 'showCase(\'' + esc(caseId) + '\')' : 'tabReports()') + '">‹ ' + esc(caseId || '报告') + '</div>' +
+    hero(r.meta.name, (r.meta.result === 'pass' ? '✅ 通过' : r.meta.result === 'fail' ? '❌ 失败' : r.meta.result === 'blocked' ? '⛔ 阻塞' : '⏳ 进行中') + ' · ' + steps.length + ' 步 · ' + esc((r.meta.startedAt || '').slice(0, 19).replace('T', ' '))) +
+    '<div class="card">' + steps.map(s => '<div class="step"><div class="no">' + s.seq + '</div><div class="body"><div class="n">' + esc(s.name) + ' ' + (s.status === 'pass' ? '✅' : s.status === 'blocked' ? '⛔' : '❌') + '</div>' +
       (s.note ? '<div class="note">' + esc(s.note) + '</div>' : '') +
       (s.shot ? '<img src="/reports/' + encodeURIComponent(runId) + '/' + esc(s.shot) + '" onclick="openLightbox(this.src)">' : '') +
       '</div></div>').join('') + '</div>';

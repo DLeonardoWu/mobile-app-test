@@ -8,7 +8,7 @@ import { standardizeCmd } from './commands/standardize.ts';
 import { sedimentCmd } from './commands/sediment.ts';
 import { replayCmd } from './commands/replay.ts';
 import { assetCmd } from './commands/asset.ts';
-import { reportList, reportShow } from './commands/report.ts';
+import { reportCases, reportList, reportShow } from './commands/report.ts';
 import { webCmd } from './commands/web.ts';
 import { kbCmd } from './commands/kb.ts';
 import { secureInputCmd } from './commands/secure-input.ts';
@@ -35,7 +35,8 @@ const USAGE = `mtest — 手机端 AI 测试（DSH 原生 + 语义资产）
   replay plan --app <pkg> --flow <id> 从资产库生成重放计划
   asset list --app <pkg>              列资产（流程/页面）
   asset show --app <pkg> --flow <id> | --page <p>
-  report list | report show <runId>   证据包
+  report list | report cases          证据包（cases 按用例归纳）
+  report show <runId>                 单次执行的步骤级详情
   kb list|show|set                    安全键盘坐标表（FLAG_SECURE 密码框校准）
   secure-input --app --keyboard --text 安全键盘坐标盲点输入（绕过防注入）
   record start|step|finish             步骤级测试记录（每步截图+状态）
@@ -81,11 +82,12 @@ async function main(): Promise<number> {
       case 'report': {
         const sub = args[1];
         if (sub === 'list') return reportList(json);
+        if (sub === 'cases') return reportCases(json);
         if (sub === 'show') {
           if (!args[2]) { console.error('用法: mtest report show <runId>'); return EXIT.USAGE; }
           return reportShow(args[2], json);
         }
-        console.error('用法: mtest report <list|show> ...');
+        console.error('用法: mtest report <list|cases|show> ...');
         return EXIT.USAGE;
       }
       case 'web':

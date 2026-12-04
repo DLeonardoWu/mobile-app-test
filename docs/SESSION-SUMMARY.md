@@ -57,6 +57,7 @@ D:\workplace\mobile_ai_test\
 | `sediment anchor/obs/...` | 沉淀锚点/观测 |
 | `replay plan/run` | 按资产生成重放计划 |
 | `report list/show` | 报告列表 / 步骤级详情 |
+| `report cases` | 按用例归纳：每个用例 + 它的历史执行记录（未执行的也列出来） |
 | `web --port 8090` | 启动管理面板 |
 | `kb list/show/set` | 安全键盘坐标表 |
 | `secure-input --app --keyboard --text` | 坐标盲点输入（绕过防注入） |
@@ -225,7 +226,7 @@ mtest.cmd web --port 8090
 | 资产 | 按 app 分组，流程/页面/已知坑；流程详情含「该流程相关坑（按需加载）」 |
 | 测试数据 | 钱包等级标签筛选 + 数据卡片 |
 | 键盘表 | 坐标表列表 |
-| 报告 | app 筛选 + 点开看步骤级截图（缩略图 240px，点击灯箱放大） |
+| 报告 | **按用例归纳**：一行一个用例（最近结果/执行次数/最近时间），点进去看该用例的历史执行记录，再点某次看步骤级截图（未执行过的用例显示「未执行」） |
 | 实时屏幕 | 抓取手机画面 |
 
 后端接口：`/api/cases /api/apps /api/data /api/datatags /api/kb /api/reports /api/report /api/page /api/flow /api/context /api/issues /api/case /api/live.png`

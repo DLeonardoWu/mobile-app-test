@@ -8,8 +8,9 @@ export function recordCmd(args: string[], json: boolean): number {
   if (sub === 'start') {
     const name = getOpt(args, '--name') ?? 'run';
     const app = getOpt(args, '--app');
-    const runId = startRun(name, app);
-    if (json) console.log(JSON.stringify({ ok: true, runId, name, app }));
+    const caseId = getOpt(args, '--case');
+    const runId = startRun(name, app, caseId);
+    if (json) console.log(JSON.stringify({ ok: true, runId, name, app, caseId }));
     else console.log(runId);
     return EXIT.OK;
   }

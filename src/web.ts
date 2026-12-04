@@ -8,6 +8,7 @@ import { deviceList, deviceScreenshot } from './device.ts';
 import { kbList } from './kb.ts';
 import { loadRun } from './record.ts';
 import { listData, listTags } from './data.ts';
+import { buildCaseReports } from './caseReports.ts';
 
 const ROOT = process.cwd();
 const ASSETS = process.env.MTEST_ASSETS_DIR ?? join(ROOT, 'assets');
@@ -88,6 +89,7 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
       if (url === '/api/cases') return sendJson(res, listCases());
       if (url === '/api/apps') return sendJson(res, listApps());
       if (url === '/api/reports') return sendJson(res, listReports());
+      if (url === '/api/case-reports') return sendJson(res, buildCaseReports());
       if (url === '/api/kb') return sendJson(res, kbList());
       if (url === '/api/context') {
         const q = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
