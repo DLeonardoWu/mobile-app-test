@@ -11,15 +11,25 @@ preconditions:
 steps:
   - id: entry
     ai: 首页点击充钱包
+    expect:
+      - { type: activityEquals, activity: "RechargeWalletActivity" }
   - id: amount
     ai: 输入充值金额
+    expect:
+      - { type: textVisible, text: "本次最多可充" }
   - id: next
     ai: 点击下一步
+    expect:
+      - { type: textVisible, text: "浙商银行储蓄卡" }
   - id: confirm
     ai: 确认充值信息并确定
+    expect:
+      - { type: activityEquals, activity: "RechargePwdActivity" }
   - id: pwd
     ai: 盲点输入支付密码
     expect:
       - { type: textVisible, text: "充钱包成功" }
   - id: finish
     ai: 点击完成回首页
+    expect:
+      - { type: textVisible, text: "钱包资产" }

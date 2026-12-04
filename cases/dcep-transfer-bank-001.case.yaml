@@ -11,11 +11,17 @@ preconditions:
 steps:
   - id: entry
     ai: 首页点击转银行卡
+    expect:
+      - { type: activityEquals, activity: "DepositActivity" }
   - id: amount
     ai: 输入金额
+    expect:
+      - { type: textVisible, text: "浙商银行储蓄卡" }
   - id: pwd
     ai: 盲点输入支付密码
     expect:
       - { type: textVisible, text: "转银行卡成功" }
   - id: finish
     ai: 点击完成回首页
+    expect:
+      - { type: textVisible, text: "钱包资产" }

@@ -141,3 +141,30 @@ issues:
     date: 2026-12-04
     scopes:
       - global
+  - id: pay-result-activities
+    category: ui
+    symptom: 充值/转银行卡/转钱包的结果页 activity 各不相同，用文字断言容易误判
+    workaround: 充值=RechargeResultActivity、转银行卡=DepositResultActivity、转钱包=CashierResultActivity；先看 activity 再看文字
+    confidence: confirmed
+    date: 2026-12-04
+    scopes:
+      - page:result
+      - global
+
+  - id: unbind-no-success-page
+    category: ui
+    symptom: 解绑银行卡没有成功页，输完支付密码直接回卡列表
+    workaround: 以「该卡从银行卡管理列表消失」为成功判据，不要等「成功」字样
+    confidence: confirmed
+    date: 2026-12-04
+    scopes:
+      - page:card_back
+
+  - id: bank-app-test-build
+    category: environment
+    symptom: 浙商手机银行是测试版，启动即 TestActivity 要求选「服务地址」；未登录时 DCEP 拉起后 MarsH5Container 白屏
+    workaround: 需先在 com.czbank.mbank 里选服务地址并登录，再回来做绑卡/手机银行充值；否则流程只能走到「拉起成功」
+    confidence: confirmed
+    date: 2026-12-04
+    scopes:
+      - global

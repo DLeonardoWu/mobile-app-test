@@ -7,7 +7,7 @@ preconditions:
   data:
     bank: "@dcep-primary-account.bank"
     payPwd: "@dcep-primary-account.payPwd"
-  notes: 需已绑定浙商银行卡
+  notes: 需已绑定浙商银行卡。实测建议移除虚拟运营机构卡、保住浙商主卡（重绑要手机银行登录，不一定能恢复）。
 steps:
   - id: start
     ai: 启动 App 并定位源钱包
@@ -20,23 +20,27 @@ steps:
   - id: card-manage
     ai: 进入银行卡管理
     expect:
-      - { type: textVisible, text: "银行卡" }
+      - { type: textVisible, text: "银行卡管理" }
   - id: verify-card
-    ai: 验证浙商银行卡存在
+    ai: 验证已绑卡存在
     expect:
       - { type: textVisible, text: "浙商银行" }
+  - id: open-card
+    ai: 点开要移除的那张卡
+    expect:
+      - { type: textVisible, text: "移除银行卡" }
   - id: remove
     ai: 点击移除银行卡
     expect:
-      - { type: textVisible, text: "移除" }
+      - { type: textVisible, text: "移除尾号" }
   - id: confirm
     ai: 确认移除弹框
     expect:
-      - { type: textVisible, text: "确定" }
+      - { type: activityEquals, activity: "H5Activity" }
   - id: pay-pwd
     ai: 输入支付密码
     expect:
-      - { type: textVisible, text: "成功" }
+      - { type: textVisible, text: "绑定银行卡" }
   - id: reset
     ai: 后置复位回首页
     expect:
