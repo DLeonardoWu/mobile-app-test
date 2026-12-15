@@ -1,0 +1,64 @@
+id: CASE-006
+app: cn.gov.pbc.dcep
+title: 匿名钱包账号挂失及登录拦截
+intent_steps:
+  - stepId: baseline
+    intent: 核对首页与本地专用钱包资料，记录名称和余额
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+      - fact: manual_check
+        value: 机构、钱包编号尾号、手机号掩码均匹配，只有该钱包是本次操作对象
+  - stepId: protect
+    intent: 我的 → 用户保护中心 → 账号/钱包挂失，核对手机号后选择挂失账号和钱包
+    assertions:
+      - fact: text_contains
+        value: 挂失账号和钱包
+      - fact: manual_check
+        value: 所选范围同时包含账号和钱包，选中的为隔离测试号
+  - stepId: method
+    intent: 分别记录所选登录密码或钱包支付密码路径
+    assertions:
+      - fact: manual_check
+        value: 登录分支核对账号，钱包分支核对浙商银行与该钱包的预填号码。不同分支分别判定
+  - stepId: suspend
+    intent: 在确认页按本次选定的验证方式完成核验并确认挂失
+    assertions:
+      - fact: text_contains
+        value: 账号已挂失
+      - fact: manual_check
+        value: 出现账号已挂失提示，客户端自动退出。若提示钱包信息或密码有误，记录本分支失败并停止
+  - stepId: intercept
+    intent: 关闭提示，以同一手机号重新登录
+    assertions:
+      - fact: text_contains
+        value: 当前账号已挂失
+      - fact: manual_check
+        value: 登录被拦截，未到达首页，可从提示进入解除挂失
+  - stepId: recover
+    intent: 从登录拦截提示点解除挂失，核对同号短信及所选凭证完成核验，再次登录
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/nav_my_item
+      - fact: manual_check
+        value: 同一账号允许登录。单独记录钱包是否仍归入未在首页展示，不以账号解挂推断钱包已恢复
+  - stepId: restore
+    intent: 在已挂失分组核对钱包，选择解除挂失并完成同号短信验证
+    assertions:
+      - fact: text_contains
+        value: 已在首页展示
+      - fact: manual_check
+        value: 对应尾号回到已在首页展示分组，挂失标识消失，回首页复核名称和原余额
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
+    - 仅用隔离新号的浙商银行四类钱包，已核对手机号、钱包编号和可用余额
+    - 仅在已核对的测试账号使用项目数据引用，验证异常立即停止，不试错
+  data:
+    phone: "@sit-round6-01.phone"
+    wallet: "@sit-round6-01.walletId"
+observations: []
+schemaVersion: 2

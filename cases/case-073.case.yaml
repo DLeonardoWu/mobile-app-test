@@ -1,0 +1,43 @@
+schemaVersion: "1.0"
+id: CASE-073
+title: 重置支付密码-匿名钱包
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - manual
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
+    - 仅在已核对的测试账号使用项目数据引用，验证异常立即停止，不试错
+    - 可独立升级的四类测试钱包及该账号专属核验资料
+    - 需独立新口令及验证支付的专门授权
+steps:
+  - id: open
+    ai: 钱包管理 → 支付密码 → 修改支付密码
+    expect:
+      - type: manualCheck
+        text: 首页钱包及支付密码页面显示同一对象，存在忘记密码入口
+  - id: forget
+    ai: 修改支付密码页点忘记密码
+    expect:
+      - type: textVisible
+        text: 请输入验证码
+  - id: upgrade
+    ai: 核对短信验证后的升级提示及原钱包身份
+    expect:
+      - type: manualCheck
+        text: 若出现验证并升级钱包，只能使用该专用账号的核身资料。无匹配材料时停止，不改动钱包
+  - id: reset
+    ai: 在完成本账号核验后，按重置页面设置独立测试口令并确认
+    expect:
+      - type: textVisible
+        text: 设置
+      - type: manualCheck
+        text: 出现设置或重置成功提示，未变更登录凭据
+  - id: verify
+    ai: 仅在已批准的隔离支付场景下核验新口令，按恢复方案完成收尾
+    expect:
+      - type: manualCheck
+        text: 支付实际成功且可对账，钱包状态与预期一致。无独立口令或授权不提交

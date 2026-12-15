@@ -1,0 +1,82 @@
+schemaVersion: "1.0"
+id: CASE-093
+title: 从交易详情发起问题反馈并核对反馈结果
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - manual
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 有可识别历史流水的已登录钱包
+    - 提交环节需可回查的隔离工单系统和提交授权
+steps:
+  - id: detail
+    ai: 卡背打开交易记录，选择可见流水并核对凭证
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        target:
+          id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+      - type: tap
+        guard:
+          text: 更多功能
+        target:
+          text: 交易记录
+      - type: wait
+        target:
+          text: 流水打印
+        timeoutMs: 22000
+      - type: tap
+        guard:
+          text: 筛选
+        target:
+          className: android.widget.Button
+          textContains: 余额
+          index: 1
+      - type: wait
+        target:
+          text: 当前状态
+        timeoutMs: 22000
+    expect:
+      - type: textVisible
+        text: 凭证号
+  - id: entry
+    ai: 滚动至对此订单有疑问并打开反馈表单
+    actions:
+      - type: scrollUntil
+        direction: up
+        maxSwipes: 3
+        guard:
+          text: 交易详情
+          index: 0
+        target:
+          text: 对此订单有疑问
+          className: android.widget.Button
+      - type: tap
+        guard:
+          text: 凭证号
+        target:
+          text: 对此订单有疑问
+          className: android.widget.Button
+      - type: wait
+        target:
+          text: 问题反馈
+        timeoutMs: 22000
+    expect:
+      - type: textVisible
+        text: 问题反馈
+      - type: textContains
+        text: 问题类别
+  - id: check
+    ai: 核对机构、问题类别和说明，记录对应交易的标识
+    expect:
+      - type: manualCheck
+        text: 工单对象与交易详情一致，未获提交授权时退出，仅记录入口可达
+  - id: submit
+    ai: 按授权提交一次，并在隔离工单系统核对反馈记录
+    expect:
+      - type: manualCheck
+        text: 反馈成功，交易归属、分类和内容与工单一致，无重复工单

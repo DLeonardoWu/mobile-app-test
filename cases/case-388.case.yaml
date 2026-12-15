@@ -1,0 +1,17 @@
+schemaVersion: "1.0"
+id: CASE-388
+title: 输入错误验证码应报错
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data:
+    phone: "@sit-tongdong.phone"
+steps:
+  - id: request
+    ai: 手机号登录并请求验证码
+    expect:
+      - { type: textVisible, text: "请输入验证码" }
+  - id: wrong
+    ai: 输入错误验证码并触发提交
+    expect:
+      - { type: textVisible, text: "验证码输入有误" }

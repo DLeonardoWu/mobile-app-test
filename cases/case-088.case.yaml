@@ -1,0 +1,38 @@
+# 收款记录也进入交易记录页，但返回到收钱页，不能复用从卡背进入时的返回路径。
+schemaVersion: "1.0"
+id: CASE-088
+title: 钱包首页下拉查看收款码和收款记录
+app: cn.gov.pbc.dcep
+tags: [batch-web]
+preconditions:
+  app: { state: keep }
+steps:
+  - id: pull
+    ai: 首页下拉展示收款码
+    actions:
+      - type: swipe
+        direction: down
+        guard: { id: "cn.gov.pbc.dcep:id/main_front_iv_top_org_bg" }
+      - { type: wait, target: { id: "cn.gov.pbc.dcep:id/main_cv_qr_code" } }
+    expect:
+      - { type: textContains, text: 向我付钱 }
+      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/main_cv_qr_code" }
+      - { type: textVisible, text: 收款记录 }
+  - id: records
+    ai: 点收款记录查看列表和收款流水
+    actions:
+      - { type: tap, guard: { text: 设置金额 }, target: { text: 收款记录 } }
+      - { type: wait, target: { text: 流水打印 }, timeoutMs: 25000 }
+    expect:
+      - { type: textVisible, text: 交易记录 }
+      - { type: textContains, text: 转钱包-来自 }
+  - id: home
+    ai: 经收钱页返回首页
+    actions:
+      - { type: back, guard: { text: 流水打印 } }
+      - type: tap
+        guard: { id: "cn.gov.pbc.dcep:id/main_cv_qr_code" }
+        target: { id: "cn.gov.pbc.dcep:id/title_left_ly" }
+      - { type: wait, target: { id: "cn.gov.pbc.dcep:id/ll_pay_and_collect" } }
+    expect:
+      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/main_front_iv_top_org_bg" }

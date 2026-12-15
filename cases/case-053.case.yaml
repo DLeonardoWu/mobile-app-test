@@ -1,0 +1,15 @@
+schemaVersion: "1.0"
+id: CASE-053
+title: 银行卡详情里的两份服务协议
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+steps:
+  - id: open-card
+    ai: 银行卡管理点开已绑定的浙商卡
+    expect:
+      - { type: textVisible, text: "移除银行卡" }
+  - id: protocol
+    ai: 点开卡详情里的服务协议
+    expect:
+      - { type: activityEquals, activity: "DcepWebActivity" }

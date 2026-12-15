@@ -1,0 +1,31 @@
+id: CASE-079
+app: cn.gov.pbc.dcep
+title: 钱包开通日期页面检查
+intent_steps:
+  - stepId: date
+    intent: 查看钱包管理的开通日期
+    toPage: wallet_info
+    assertions:
+      - fact: text_visible
+        value: 协议与隐私政策
+      - fact: field_format
+        value: 钱包开通日期
+        format: date
+  - stepId: home
+    intent: 返回钱包首页
+    toPage: home
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+assertions: []
+preconditions:
+  app:
+    state: keep
+  startPage: home
+observations: []
+pages:
+  - home
+  - card_back
+  - wallet_top
+  - wallet_info
+schemaVersion: 2

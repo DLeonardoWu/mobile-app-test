@@ -1,0 +1,15 @@
+schemaVersion: "1.0"
+id: CASE-124
+title: 实名手机号转钱-收款方实名（本行付他行收）
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+steps:
+  - id: phone
+    ai: 转钱包输入他行实名收款人手机号
+    expect:
+      - { type: textVisible, text: "手机号转钱" }
+  - id: name
+    ai: 填写收款人姓名首字并转账
+    expect:
+      - { type: textVisible, text: "转钱包成功" }

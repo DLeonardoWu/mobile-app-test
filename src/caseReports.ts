@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { inferCaseId } from './record.ts';
+import { inferCaseId, reportsDir } from './record.ts';
 
 const ROOT = process.cwd();
 
@@ -16,7 +16,11 @@ export interface CaseRef {
   steps: number;
 }
 
+export type RunSource = 'manual' | 'replay' | 'unknown';
+
 export interface RunRef {
+  source: RunSource;
+  batchId?: string;
   runId: string;
   name: string;
   caseId: string | null;
@@ -58,7 +62,7 @@ export function listCaseRefs(): CaseRef[] {
 }
 
 export function listRuns(): RunRef[] {
-  const dir = join(ROOT, 'reports');
+  const dir = reportsDir();
   if (!existsSync(dir)) return [];
   const out: RunRef[] = [];
   for (const n of readdirSync(dir)) {
@@ -69,6 +73,8 @@ export function listRuns(): RunRef[] {
       const name = String(m.name ?? m.assetId ?? n);
       out.push({
         runId: String(m.runId ?? n),
+        source: m.source === 'replay' || m.source === 'manual' ? m.source : 'unknown',
+        batchId: typeof m.batchId === 'string' ? m.batchId : undefined,
         name,
         // 老记录没有 caseId：读的时候按名字推，避免历史数据全掉进「未关联」
         caseId: (m.caseId as string | undefined) ?? inferCaseId(name) ?? null,
@@ -85,11 +91,23 @@ export function listRuns(): RunRef[] {
   return out.sort((a, b) => (a.time < b.time ? 1 : -1));
 }
 
+// 按单次记录统计，分母包含阻塞，不包含尚未完成的 run。
+export function sourceStats(runs: RunRef[]) {
+  return (['manual', 'replay', 'unknown'] as const).map(source => {
+    const subset = runs.filter(r => r.source === source);
+    const count = (result: string) => subset.filter(r => r.result === result).length;
+    const pass = count('pass'), fail = count('fail'), blocked = count('blocked');
+    const total = pass + fail + blocked;
+    return { source, total, pass, fail, blocked, running: count('running'), rate: total ? Math.round(100 * pass / total) : null };
+  });
+}
+
 export interface CaseReportBundle {
+  bySource: ReturnType<typeof sourceStats>;
   cases: CaseReport[];
   /** 找不到对应用例文件的 run（比如名字没带 id） */
   unlinked: RunRef[];
-  summary: { cases: number; run: number; passed: number; failed: number; blocked: number; notRun: number };
+  summary: { cases: number; run: number; passed: number; failed: number; blocked: number; running: number; notRun: number };
 }
 
 export function buildCaseReports(): CaseReportBundle {
@@ -115,11 +133,13 @@ export function buildCaseReports(): CaseReportBundle {
   });
   const unlinked = runs.filter((r) => !r.caseId || !known.has(r.caseId));
   return {
+    bySource: sourceStats(runs),
     cases: reports,
     unlinked,
     summary: {
       cases: reports.length,
       run: runs.length,
+      running: runs.filter(r => r.result === 'running').length,
       passed: runs.filter((r) => r.result === 'pass').length,
       failed: runs.filter((r) => r.result === 'fail').length,
       blocked: runs.filter((r) => r.result === 'blocked').length,

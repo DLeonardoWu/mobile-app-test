@@ -1,0 +1,158 @@
+schemaVersion: "1.0"
+id: CASE-095
+title: 筛选充钱包记录并检查指定订单的疑问入口
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - batch-web
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 已登录的同一测试钱包同时有转入和充钱包收入
+    - 只查看反馈入口，禁止提交工单
+steps:
+  - id: open
+    ai: 从首页进入交易记录并确认混合流水
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        target:
+          id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+      - type: tap
+        guard:
+          text: 更多功能
+        target:
+          text: 交易记录
+      - type: wait
+        target:
+          text: 流水打印
+        timeoutMs: 25000
+    expect:
+      - type: textVisible
+        text: 筛选
+      - type: textContains
+        text: 转钱包-来自
+      - type: textContains
+        text: 充钱包-
+  - id: filter
+    ai: 筛选充钱包并核对所有可见交易行
+    actions:
+      - type: tap
+        guard:
+          text: 流水打印
+        target:
+          text: 筛选
+      - type: tap
+        guard:
+          text: 快捷筛选
+        target:
+          text: 充钱包
+      - type: tap
+        guard:
+          text: 充钱包已选定
+        target:
+          text: 确认
+      - type: wait
+        target:
+          text: 快捷筛选
+        absent: true
+      - type: wait
+        target:
+          className: android.widget.Button
+          textContains: 余额
+        timeoutMs: 25000
+    expect:
+      - type: rowsStartWith
+        className: android.widget.Button
+        contains: 余额
+        prefix: 充钱包-
+      - type: textAbsent
+        text: 转钱包-来自
+  - id: detail
+    ai: 选择一笔充钱包收入，核对成功状态、时间和凭证号
+    actions:
+      - type: tap
+        guard:
+          text: 流水打印
+        target:
+          className: android.widget.Button
+          textContains: 充钱包-
+          index: 0
+      - type: wait
+        target:
+          text: 当前状态
+        timeoutMs: 22000
+    expect:
+      - type: textContains
+        text: 充钱包
+      - type: textContains
+        text: 收入
+      - type: textVisible
+        text: 交易时间
+      - type: textVisible
+        text: 凭证号
+      - type: textVisible
+        text: 交易成功
+  - id: question
+    ai: 定位该笔订单的疑问入口并打开反馈页面
+    actions:
+      - type: scrollUntil
+        guard:
+          text: 交易详情
+          index: 0
+        target:
+          text: 对此订单有疑问
+          className: android.widget.Button
+        direction: up
+        maxSwipes: 3
+      - type: tap
+        guard:
+          text: 交易详情
+          index: 0
+        target:
+          text: 对此订单有疑问
+          className: android.widget.Button
+      - type: wait
+        target:
+          text: 问题反馈
+        timeoutMs: 22000
+    expect:
+      - type: textVisible
+        text: 问题反馈
+      - type: textContains
+        text: 问题类别
+  - id: exit
+    ai: 只查看表单，依次返回详情、列表及钱包首页
+    actions:
+      - type: back
+        guard:
+          text: 问题反馈
+      - type: wait
+        target:
+          text: 当前状态
+        timeoutMs: 22000
+      - type: back
+        guard:
+          text: 当前状态
+      - type: wait
+        target:
+          text: 流水打印
+        timeoutMs: 22000
+      - type: back
+        guard:
+          text: 流水打印
+      - type: tap
+        guard:
+          text: 更多功能
+        target:
+          id: cn.gov.pbc.dcep:id/main_back_bottom_tv_return_front
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+    expect:
+      - type: elementPresent
+        id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+      - type: elementPresent
+        id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg

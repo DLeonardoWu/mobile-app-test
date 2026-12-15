@@ -1,0 +1,36 @@
+﻿schemaVersion: "1.0"
+id: CASE-122
+title: 实名钱包手机号转钱给匿名收款方
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data:
+    amount: "@dcep-amount-small.amount"
+    payPwd: "@dcep-primary-account.payPwd"
+    receiverPhone: "@dcep-register-account.phone"
+    keyboard: "@dcep-keyboard-pay.table"
+steps:
+  - id: entry
+    ai: 首页点击转钱包
+    expect:
+      - { type: textVisible, text: "手机号转钱" }
+  - id: phone
+    ai: 输入收款人手机号并等自动检索
+    expect:
+      - { type: textVisible, text: "当前为收款人默认钱包" }
+  - id: bank
+    ai: 选运营机构并点页面底部确定
+    expect:
+      - { type: textVisible, text: "收款钱包" }
+  - id: amount
+    ai: 输入金额并点立即转钱
+    expect:
+      - { type: textVisible, text: "立即转钱" }
+  - id: confirm
+    ai: 未实名收款方的二次核对，点继续转钱
+    expect:
+      - { type: textVisible, text: "对方未实名" }
+  - id: pwd
+    ai: 支付密码完成转钱
+    expect:
+      - { type: textVisible, text: "转钱包成功" }

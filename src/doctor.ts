@@ -26,7 +26,7 @@ export function runDoctor(): { items: DoctorItem[]; ready: boolean } {
   if (adbFound) {
     const d = deviceList();
     if (!d.ok) items.push({ name: 'device', status: 'warn', detail: d.message ?? '查询失败' });
-    else if (!d.devices.length) items.push({ name: 'device', status: 'missing', detail: '无已连接设备（USB 调试 + 授权？）' });
+    else if (!d.devices.some(x => x.state === 'device')) items.push({ name: 'device', status: 'missing', detail: '无已连接设备（USB 调试 + 授权？）' });
     else {
       items.push({ name: 'device', status: 'ok', detail: d.devices.map((x) => `${x.serial}(${x.model ?? '-'})`).join(', ') });
       deviceOk = true;

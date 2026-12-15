@@ -1,0 +1,40 @@
+schemaVersion: "1.0"
+id: CASE-051
+title: 从手机银行导入本人卡并核对绑卡结果
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - manual
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
+    - 未绑定的同名测试卡、已登录的隔离手机银行和有效导入授权
+steps:
+  - id: open
+    ai: 翻卡进入银行卡管理，记录卡列表后点绑定银行卡
+    expect:
+      - type: textContains
+        text: 支付密码
+      - type: manualCheck
+        text: 目标卡原先未绑定，能进入绑卡验证
+  - id: verify
+    ai: 输入绑定流程的支付密码，选择浙商银行 → 从手机银行导入
+    expect:
+      - type: textContains
+        text: 协议
+      - type: manualCheck
+        text: 出现绑定银行卡与兑换数字人民币业务两份协议。未核实账户归属时原路退出
+  - id: import
+    ai: 经手机银行确认导入的账户和卡片后返回数字人民币
+    expect:
+      - type: manualCheck
+        text: 两端机构和卡尾一致，导入成功仅新增一条绑定记录
+  - id: confirm
+    ai: 重进银行卡管理
+    expect:
+      - type: textContains
+        text: 储蓄卡
+      - type: manualCheck
+        text: 储蓄卡名称、银行及尾号与测试卡资料一致，没有重卡

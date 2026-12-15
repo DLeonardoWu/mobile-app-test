@@ -1,6 +1,6 @@
 // record 子命令：步骤级测试记录（start / step / finish）
 import { EXIT } from '../exit.ts';
-import { addStep, finishRun, startRun } from '../record.ts';
+import { addStep, finishRun, resultLabel, startRun } from '../record.ts';
 import { getOpt } from './args.ts';
 
 export function recordCmd(args: string[], json: boolean): number {
@@ -27,7 +27,7 @@ export function recordCmd(args: string[], json: boolean): number {
     try {
       const seq = addStep(runId, name, status, shot, note);
       if (json) console.log(JSON.stringify({ ok: true, runId, seq, name, status, shot: !!shot, note }));
-      else console.log(`✓ 步骤 ${seq}: ${name} ${status === 'pass' ? '✅' : '❌'}${shot ? '（含截图）' : ''}`);
+      else console.log(`✓ 步骤 ${seq}: ${name} ${resultLabel[status]}${shot ? '（含截图）' : ''}`);
       return EXIT.OK;
     } catch (e) {
       console.error(`✗ ${(e as Error).message}`);
@@ -42,10 +42,10 @@ export function recordCmd(args: string[], json: boolean): number {
       return EXIT.USAGE;
     }
     try {
-      finishRun(runId, result);
-      if (json) console.log(JSON.stringify({ ok: true, runId, result }));
-      else console.log(`✓ 报告已生成: reports/${runId}/report.md`);
-      return EXIT.OK;
+      const actual = finishRun(runId, result);
+      if (json) console.log(JSON.stringify({ ok: actual === 'pass', runId, result: actual }));
+      else console.log(`${resultLabel[actual]} 报告已生成: reports/${runId}/report.md`);
+      return actual === 'pass' ? EXIT.OK : actual === 'blocked' ? EXIT.ENV : EXIT.FAIL;
     } catch (e) {
       console.error(`✗ ${(e as Error).message}`);
       return EXIT.USAGE;

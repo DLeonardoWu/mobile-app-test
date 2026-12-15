@@ -1,0 +1,49 @@
+schemaVersion: "1.0"
+id: CASE-112
+title: 境内存银行-四类绑卡存银行
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - manual
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 四类专用新号，拥有该身份独立的实名和本人可绑卡资料，已允许升级
+    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
+    - 需另核实当前卡种及变更范围对应的操作授权
+  data:
+    amount: "@dcep-amount-small.amount"
+steps:
+  - id: baseline
+    ai: 核对钱包和银行卡的基线资料
+    expect:
+      - type: manualCheck
+        text: 记录钱包编号、当前等级、余额及各卡状态。仅在已获许可的测试范围内操作
+  - id: upgrade
+    ai: 四类钱包发起升级并绑定银行卡
+    expect:
+      - type: textVisible
+        text: 实名
+  - id: bound
+    ai: 在专用新号按指引完成核身及绑卡，重进银行卡管理
+    expect:
+      - type: manualCheck
+        text: 同一钱包升级成功，新卡尾号与资料相符，其他测试钱包无变更
+  - id: confirm
+    ai: 选择新绑的卡，填写授权金额，核对确认页
+    expect:
+      - type: manualCheck
+        text: 金额、付款钱包、收款对象以及卡尾均与该测试计划一致，无额外扣费
+  - id: pay
+    ai: 验证一次支付密码并检查结果页
+    expect:
+      - type: textVisible
+        text: 转银行卡成功
+      - type: manualCheck
+        text: 本次转银行卡显示成功且金额正确
+  - id: reconcile
+    ai: 退出重进原钱包，核对余额、交易列表和对应卡账
+    expect:
+      - type: manualCheck
+        text: 钱包余额减少恰好等于获准金额，目标卡只有对应一笔变动，非目标卡无变动

@@ -17,30 +17,38 @@ description: >-
 ## 前置
 
 - `adb devices` 能看到设备（真机开「USB 调试」+「USB 安装」；小米/vivo/OPPO 还要「USB 调试(安全设置)」）。
-- Node ≥ 22，入口 `D:/workplace/mobile_ai_test/mtest.cmd`。
+- Node ≥ 22.15.0，入口 `D:/workplace/mobile_ai_test/mtest.cmd`。
 
 ## 命令
 
 | 命令 | 作用 |
 |---|---|
-| `doctor` | 环境自检（adb / 设备 / 模型） |
-| `device list <serial>` | 列设备 |
-| `device shot <serial> --out <png>` | 截图（给 agent `read_image` 看） |
-| `device tap <serial> --x <n> --y <n>` | 点击 |
-| `device input <serial> --text <s>` | 输入文本 |
-| `device find <serial> --kind text\|id\|desc --value <v>` | 按锚点找元素 → 输出 `x y` |
-| `device dump <serial> [--out <xml>]` | 读界面层级 |
-| `device reset <serial> --pkg <pkg>` | 清 app 数据（新会话） |
-| `standardize <case.yaml>` | **执行前预检**：缺前置/断言/匹配不到资产就停 |
-| `asset import --case <case.yaml>` | 用例 → 流程资产 |
+| `doctor` | 环境自检（node / adb / 设备 / 资产 / 测试数据） |
+| `device list [serial]` | 列设备 |
+| `device shot [serial] --out <png>` | 截图（给 agent `read_image` 看；serial 可省略） |
+| `device tap [serial] --x <n> --y <n>` | 点击 |
+| `device input [serial] --text <s>` | 输入文本 |
+| `device find [serial] --kind text\|id\|desc --value <v>` | 按锚点找元素 → 输出 `x y` |
+| `device dump [serial] [--out <xml>]` | 读界面层级 |
+| `device reset [serial] --pkg <pkg>` | 清 app 数据（新会话） |
+| `standardize <case.yaml> [--replay]` | 默认探索预检，自动回放前加 `--replay` 检查整条计划。退出码 4 表示条件不满足 |
+| `asset import --case <case.yaml>` | 用例 → 流程资产（步骤级断言 + 输入绑定） |
 | `asset list/show --app <pkg>` | 查看资产库 |
+| `asset sync --case <case> \| --app <pkg>` | 用用例重建流程，保留观测/页面/已绑定锚点 |
+| `asset bind --app <pkg> [--flow <id>] [--force]` | 把解析出的锚点固化到步骤（回放不再依赖意图匹配） |
 | `sediment observation --app --flow --result pass\|fail [--note]` | 沉淀观测 |
 | `sediment anchor --app --page --intent --kind --value [--miss]` | 沉淀锚点命中/失效 |
-| `replay plan --app <pkg> --flow <id>` | 从资产库生成重放计划 |
+| `replay plan --app <pkg> --flow <id>` | 从资产库生成重放计划（标出 bound/scoped、vision-only、输入类型） |
+| `replay run --app <pkg> --flow <id> [--timeout ms] [--skip-unanchored] [--no-sediment] [--no-input]` | 真回放：锚点 + 输入 + 步骤级断言 + 失败留证 |
 | `report list/show <runId>` | 证据包 |
+| `record start/step/finish` | 步骤级测试记录（每步截图+状态+备注） |
+| `context --app <pkg> --flow <id>` | 组装最小上下文包（流程+页面锚点+键盘+相关坑+已解析数据） |
+| `data list/get/tags/lint` | 测试数据按标签取用 / 整库自检（含键盘表存在性） |
+| `issue add/list --app <pkg>` | 已知坑（带 scopes） |
 | `kb list/show/set` | 安全键盘坐标表（校准 FLAG_SECURE 密码框） |
 | `secure-input --app --keyboard --text` | 安全键盘坐标盲点输入（绕过防注入） |
-| `web --port 8090` | 本地面板（用例/资产/报告/实时屏幕） |
+| `batch plan`、`batch run` | 通过 `--app <pkg> --cases ID1,ID2` 选定顺序，先预检再执行，见 [批量回归](docs/batch.md) |
+| `web --port 8090` | 本地面板（总览/用例/批量回归/资产/数据/报告） |
 
 退出码：`0` 通过 / `1` 用例失败 / `2` 输入错误 / `3` 环境问题 / `4` 策略阻止 / `5` 内部异常。
 
@@ -52,27 +60,35 @@ description: >-
 mtest standardize cases/<ID>.case.yaml
 ```
 
-缺前置 / 缺断言 / 意图在资产库匹配不到 → 报 `missing`。**停下问人，不脑补。**
-（资产库越丰富，这一步能自动补的默认项越多。）
+缺前置、缺断言、数据不可用或键盘表不存在时先补齐。没有可用锚点时只允许探索，直接回放会阻塞。
+（`matched` 现在看的是「这一步在页面资产里有没有锚点」，不再是比较意图字符串；同名锚点/未绑定输入会给 warning。）
+
+### 目标用例维护
+
+数字人民币项目以「目标用例」目录为准。每批探索后同步编写或更新对应的工程用例和流程，并复核管理台。涉及人工核对的断言写为 `manualCheck`，自动回放在操作前停止。按真机结果更新核查记录，保留原编号的历史证据。用 `npm run targets:check` 核对映射、步骤和断言，再运行 `npm run coverage:report`。新增脚本和复核过的目标分开登记，见[维护说明](docs/targets.md)。
 
 ### 1. 登记流程资产
 
 ```
-mtest asset import --case cases/<ID>.case.yaml
+mtest asset import --case cases/<ID>.case.yaml   # 首次
+mtest asset sync  --case cases/<ID>.case.yaml    # 已有流程：重建并保留观测/页面/锚点
+mtest asset bind  --app <pkg> --flow <ID> --force  # 把锚点固化到步骤
 ```
 
-生成 `assets/apps/<pkg>/flows/<ID>.yaml`（意图步骤 + 断言 + 前置）。
+生成 `assets/apps/<pkg>/flows/<ID>.yaml`：`intent_steps[]`，每步带自己的 `assertions`、`anchors`、`input`。
 
 ### 2. 探索（agent 驱动）
 
 对每个意图步骤，重复：
 
-1. `mtest device shot <serial> --out dumps/s1.png`
+1. `mtest device shot <serial> --out dumps/s1.png`（serial 可省略，自动取测试数据/在线设备）
 2. **`read_image dumps/s1.png`** ← 你（agent）看图，决定点哪里
 3. `mtest device tap <serial> --x <x> --y <y>`
 4. 记下这一步用的锚点（截图里的文字 / id / 描述）：
    `mtest sediment anchor --app <pkg> --page <page> --intent "<语义>" --kind text --value "<值>"`
 5. 校验断言（`device dump` 或再截图 + `read_image` 确认）
+6. 该步要输入就补 `input`：`{type: text|secure|keypad|ime, ref: <data键>, keyboard: <表名>, before: tap|none}`
+   —— **没有 input 绑定的输入步骤回放会 blocked，不会假装输入过**
 
 ### 3. 沉淀
 
@@ -86,19 +102,28 @@ mtest sediment observation --app <pkg> --flow <ID> --result pass
 mtest replay plan --app <pkg> --flow <ID>
 ```
 
-每个意图给出**锚点候选（按稳定性排序）**。对每步：
+有共用路径时，先核对 `preconditions.startPage` 与 `replay inspect` 的结果，按 `toPage` 展开的路径执行。遇到不明确的页面或网络错误时停止，详见 [共用路径](docs/routes.md)。计划包含有序导航动作或锚点候选。复合导航优先用已核实的 `actions`。保留业务断言，滚动前用 `guard` 核对页面，遇到未知弹窗应停止。`--no-capture` 保留结构化报告并关闭设备取证。详见 [导航说明](docs/navigation.md)。
+
+先执行 `mtest standardize cases/<ID>.case.yaml --replay`。通过后核对设备、环境、前台应用与账号状态，再执行 `replay run`。
+
+- 有锚点 → 每轮获取新层级匹配 → 算中心 → tap；失败留证据（截图/层级/heal-proposal）
+- 有 `input` → text 逐字慢输并回读 / secure 坐标盲点 / keypad 按键盘表 / ime 暂 blocked
+- 每步点完立刻核对步骤级断言；不再等末屏
+- 锚点失效 → 记 miss + 出 `heal-proposal.json`；agent 截图看新锚点后 `sediment anchor` 写回（**自愈**）
+- 全部失败 → **停下报告，不猜**
+
+手工兜底（没有 `replay run` 或需要人判断时）：
 
 - 有锚点 → `mtest device find --kind text --value "..."` → 拿到坐标 → `device tap`
 - 锚点失效（find 失败）→ `device shot` + `read_image` 看图兜底 → tap →
   `sediment anchor --miss` 记旧锚点失效，`sediment anchor` 记新锚点（**自愈**）
-- 全部失败 → **停下报告，不猜**
 
 ### 5. 自愈边界（重要）
 
 - 只允许**换锚点**（资产库已有候选，或 VLM 重定位出的新锚点）；
 - **绝不允许改断言**；
 - 每次自愈**留痕**（`--note` 记"为什么失效、换成什么、谁确认"）；
-- 连续失效的锚点降权，连续命中的升权——资产自己会"长大"。
+- 连续失效的锚点降权，连续命中的升权（类型权重 + 3 次试用期）——资产自己会"长大"。
 
 ## 安全键盘（FLAG_SECURE 密码框）—— 密码也能自动化
 
@@ -126,10 +151,11 @@ mtest secure-input --serial <S> --app cn.gov.pbc.dcep --keyboard login --text 12
 
 ```
 assets/                          # 独立目录，可单独 git 仓库、团队共享
-├── library/elements.yaml        # 全局通用元素词典（跨 app）
-└── apps/<pkg>/
-    ├── pages/<page>.yaml        # 元素锚点：intent → [{kind,value,hits,misses}]
-    └── flows/<ID>.yaml          # 意图步骤 + 断言 + 前置 + 观测
+├── apps/<pkg>/
+│   ├── pages/<page>.yaml        # 元素锚点：intent → [{kind,value,hits,misses}]
+│   ├── flows/<ID>.yaml          # 意图步骤（步骤级断言/锚点/输入）+ 前置 + pages + 观测
+│   └── known-issues.yaml        # 已知坑（带 scopes）
+└── kb/<pkg>/<name>@<WxH>.yaml   # 安全键盘坐标表
 ```
 
 可用 `MTEST_ASSETS_DIR` 指向别处（如单独的资产仓库）。
@@ -138,11 +164,15 @@ assets/                          # 独立目录，可单独 git 仓库、团队�
 
 - **缺前置/断言：停下问人，不脑补。**
 - **断言落在设备事实**（截图 / 层级 / activity），不落"模型说好了"。
+- **断言挂在步骤上**：点完/输入完就核对，别等末屏（末屏只看得到最后一页）。
+- **输入必须绑定**：没有 `input` 的输入步骤回放 blocked，不许"点一下输入框"算过。
 - **自愈只换锚点、不改断言**，且必须留痕。
-- **重放优先锚点，失效才看图**；连续失效降权。
+- **重放优先锚点，失效才看图**；连续失效降权，新锚点有试用期。
+- **失败留证据**：截屏/层级/run 目录，跑不通也写清原因。
+- **数据只登记一次、用例只引用**，别抄值。
 - **资产分开存、可共享**：`assets/` 独立目录，可单独版本管理。
 
 ## 更多
 
 - 设计文档：`docs/mobile-ai-test-route.md`
-- 自测：`node scripts/selftest.mjs` + `node scripts/selftest-assets.mjs`
+- 自测：`npm test`、`npm run typecheck`、`npm run e2e:mock`

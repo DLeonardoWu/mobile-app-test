@@ -27,19 +27,29 @@ export function standardizeCmd(args: string[], json: boolean): number {
     return EXIT.USAGE;
   }
   const result = standardizeCase(raw as CaseFile);
+  const strict = args.includes('--replay');
+  if (strict) {
+    result.ok = result.replayReady;
+    result.missing = result.replayErrors;
+  }
   if (json) {
     console.log(JSON.stringify(result, null, 2));
   } else {
-    console.log(`标准化: ${result.app} ${result.ok ? '✅ 可执行' : '❌ 需补齐'}`);
+    console.log(`标准化: ${result.app} ${result.ok ? (strict ? '✓ 回放预检通过' : '✓ 可探索') : '✗ 需补齐'}`);
+    if (!strict) console.log(result.replayReady ? '  ✓ 回放静态检查通过' : '  ⚠ 暂不可直接回放，使用 --replay 查看原因');
     if (!result.hasAssets) console.log(`  ⚠ app "${result.app}" 尚无资产库（首次探索）`);
     for (const st of result.steps) {
       const flags = [];
-      if (st.matched) flags.push('已匹配资产');
+      if (st.actionCount) flags.push(`导航动作 ${st.actionCount}`);
+      else if (st.matched) flags.push(`锚点 ${st.knownAnchors}${st.page ? `@${st.page}` : ''}`);
+      if (st.visionOnly) flags.push('vision-only');
       if (st.hasAssertion) flags.push('有断言');
+      if (st.needsInput) flags.push(st.inputBound ? '已绑定输入' : '未绑定输入');
       console.log(`  [${st.id}] ${st.intent}${flags.length ? '  (' + flags.join(', ') + ')' : ''}`);
     }
     for (const m of result.missing) console.log(`  ✗ ${m}`);
     for (const w of result.warnings) console.log(`  ⚠ ${w}`);
   }
-  return result.ok ? EXIT.OK : EXIT.USAGE;
+  // 预检不通过 = 策略阻止（不是命令行用法错误），便于 CI 区分。
+  return result.ok ? EXIT.OK : EXIT.POLICY;
 }

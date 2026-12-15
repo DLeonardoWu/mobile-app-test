@@ -1,0 +1,15 @@
+schemaVersion: "1.0"
+id: CASE-121
+title: C2C兑出余额不足更换银行卡
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+steps:
+  - id: scan
+    ai: 扫商户码进入兑出支付
+    expect:
+      - { type: textVisible, text: "付款" }
+  - id: switch
+    ai: 余额不足后更换银行卡兑出
+    expect:
+      - { type: textVisible, text: "选择银行卡" }

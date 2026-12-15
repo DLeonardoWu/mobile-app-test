@@ -2,10 +2,10 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { EXIT } from '../exit.ts';
-import { loadRun } from '../record.ts';
+import { loadRun, reportsDir, resultLabel } from '../record.ts';
 import { buildCaseReports } from '../caseReports.ts';
 
-const REPORTS = join(process.cwd(), 'reports');
+const REPORTS = reportsDir();
 
 interface AnyMeta {
   runId?: string;
@@ -45,12 +45,18 @@ function listReports(): { runId: string; name: string; result: string; time: str
 
 export function reportCases(json: boolean): number {
   const bundle = buildCaseReports();
+  // 最近一次结果是 fail 就用 1 退出，便于 CI 直接卡门禁；blocked 不算失败。
+  const latestFailed = bundle.cases.some((c) => c.lastResult === 'fail');
   if (json) {
-    console.log(JSON.stringify({ ok: true, ...bundle }, null, 2));
-    return EXIT.OK;
+    console.log(JSON.stringify({ ok: !latestFailed, ...bundle }, null, 2));
+    return latestFailed ? EXIT.FAIL : EXIT.OK;
   }
   const s = bundle.summary;
-  console.log(`用例 ${s.cases} 个（未执行 ${s.notRun}） 执行记录 ${s.run} 条：通过 ${s.passed} / 阻塞 ${s.blocked} / 失败 ${s.failed}`);
+  console.log(`用例 ${s.cases} 个（未执行 ${s.notRun}） 执行记录 ${s.run} 条：通过 ${s.passed} / 阻塞 ${s.blocked} / 失败 ${s.failed} / 进行中 ${s.running}`);
+  for (const s of bundle.bySource) {
+    const label = { manual: '手工记录', replay: '自动回放', unknown: '来源未知' }[s.source];
+    console.log(`  ${label}：通过 ${s.pass}/${s.total}，通过率 ${s.rate == null ? '—' : s.rate + '%'}`);
+  }
   const mark = (r: string | null) => (r === 'pass' ? '✅' : r === 'fail' ? '❌' : r === 'blocked' ? '⛔' : '·');
   for (const c of bundle.cases) {
     if (!c.runs.length) {
@@ -66,7 +72,7 @@ export function reportCases(json: boolean): number {
     console.log('\n未关联到用例：');
     for (const r of bundle.unlinked) console.log(`  ${mark(r.result)} ${r.name}  [${r.runId}]`);
   }
-  return EXIT.OK;
+  return latestFailed ? EXIT.FAIL : EXIT.OK;
 }
 
 export function reportList(json: boolean): number {
@@ -99,12 +105,13 @@ export function reportShow(runId: string, json: boolean): number {
     console.log(JSON.stringify({ ok: true, run }, null, 2));
     return EXIT.OK;
   }
-  if (run && run.steps.length) {
-    console.log(`# ${run.meta.name} — ${run.meta.result === 'pass' ? '✅ 通过' : '❌ 失败'}（${run.steps.length} 步）`);
+  if (run && (run.steps.length || run.meta.source)) {
+    console.log(`# ${run.meta.name} — ${resultLabel[run.meta.result]}（${run.steps.length} 步）`);
     console.log(`runId: ${run.meta.runId}`);
     console.log(`时间: ${run.meta.startedAt} → ${run.meta.finishedAt ?? '-'}`);
+    if (run.meta.reason) console.log(run.meta.reason);
     for (const s of run.steps) {
-      console.log(`\n${s.seq}. ${s.name} ${s.status === 'pass' ? '✅' : '❌'}`);
+      console.log(`\n${s.seq}. ${s.name} ${resultLabel[s.status]}`);
       if (s.note) console.log(`   ${s.note}`);
       if (s.shot) console.log(`   截图: reports/${runId}/${s.shot}`);
     }

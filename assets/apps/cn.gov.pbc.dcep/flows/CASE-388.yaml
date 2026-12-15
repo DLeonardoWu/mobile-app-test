@@ -1,0 +1,22 @@
+id: CASE-388
+app: cn.gov.pbc.dcep
+title: 输入错误验证码应报错
+intent_steps:
+  - intent: 手机号登录并请求验证码
+    assertions:
+      - fact: text_visible
+        value: 请输入验证码
+  - intent: 输入错误验证码并触发提交
+    assertions:
+      - fact: text_visible
+        value: 验证码输入有误
+    input:
+      type: text
+assertions: []
+preconditions:
+  app:
+    state: keep
+  data:
+    phone: "@sit-tongdong.phone"
+observations: []
+schemaVersion: 2

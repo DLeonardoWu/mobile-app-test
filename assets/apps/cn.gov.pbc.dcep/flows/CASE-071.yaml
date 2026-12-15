@@ -1,0 +1,115 @@
+id: CASE-071
+app: cn.gov.pbc.dcep
+title: 小额免密服务协议及风险提示正文与返回
+intent_steps:
+  - stepId: wallet
+    intent: 从首页翻至卡背，打开更多功能并滚动到协议区
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        target:
+          id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+      - type: tap
+        guard:
+          text: 交易记录
+        target:
+          text: 更多功能
+      - type: wait
+        target:
+          text: 硬钱包管理
+        timeoutMs: 22000
+      - type: scrollUntil
+        guard:
+          text: 钱包管理
+          index: 0
+        target:
+          text: 协议与隐私政策
+          className: android.widget.Button
+        direction: up
+        maxSwipes: 3
+        timeoutMs: 16000
+    assertions:
+      - fact: text_visible
+        value: 协议与隐私政策
+      - fact: text_visible
+        value: 小额免密
+  - stepId: page
+    intent: 查看小额免密设置及协议入口
+    actions:
+      - type: tap
+        guard:
+          text: 协议与隐私政策
+        target:
+          text: 小额免密
+          className: android.widget.Button
+      - type: wait
+        target:
+          text: 小额免密服务协议
+        timeoutMs: 22000
+    assertions:
+      - fact: text_contains
+        value: 免密限额
+      - fact: text_visible
+        value: 小额免密服务协议
+  - stepId: agreement
+    intent: 打开指定文档，校验标题和可阅读的正文
+    actions:
+      - type: tap
+        guard:
+          text: 小额免密服务协议
+        target:
+          text: 小额免密服务协议
+          className: android.widget.Button
+    assertions:
+      - fact: activity_equals
+        value: DcepWebActivity
+      - fact: document_body
+        value: 小额免密
+  - stepId: close
+    intent: 关闭文档并返回钱包管理
+    actions:
+      - type: back
+        guard:
+          id: cn.gov.pbc.dcep:id/title_left_ly
+      - type: wait
+        target:
+          text: 小额免密服务协议
+        timeoutMs: 22000
+      - type: back
+        guard:
+          text: 小额免密服务协议
+      - type: wait
+        target:
+          text: 协议与隐私政策
+        timeoutMs: 22000
+    assertions:
+      - fact: text_visible
+        value: 协议与隐私政策
+  - stepId: home
+    intent: 退出钱包管理，翻回首页
+    actions:
+      - type: back
+        guard:
+          text: 协议与隐私政策
+      - type: tap
+        guard:
+          text: 更多功能
+        target:
+          id: cn.gov.pbc.dcep:id/main_back_bottom_tv_return_front
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        timeoutMs: 22000
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 已登录浙商银行二类钱包并停在首页
+    - 仅查看文档，不确认签约或修改设置
+observations: []
+schemaVersion: 2

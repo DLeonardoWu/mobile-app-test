@@ -1,0 +1,93 @@
+id: CASE-136
+app: cn.gov.pbc.dcep
+title: 转钱附言-字段边界值检查
+intent_steps:
+  - stepId: entry
+    intent: 从钱包首页打开转钱包
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        target:
+          id: cn.gov.pbc.dcep:id/ll_transfer
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/common_view_decp_account_et
+        timeoutMs: 22000
+    assertions:
+      - fact: text_visible
+        value: 手机号转钱
+      - fact: text_visible
+        value: 钱包编号转钱
+  - stepId: recipient
+    intent: 选择已核实的往来对象或逐位录入收款手机号，回读完整号码并核对机构后进入金额页
+    assertions:
+      - fact: text_visible
+        value: 收款钱包
+      - fact: manual_check
+        value: 完整号码和预期一致，到账钱包类型和机构符合前置，金额初始为空。如返回查询错误立即停止
+  - stepId: amount
+    intent: 核对剩余授权和可用余额，按测试数据填入金额并回读
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/transfer_item_money_editable_amount_et
+      - fact: text_visible
+        value: 立即转钱
+      - fact: manual_check
+        value: 与授权金额精确相等且未选择其他资金来源
+  - stepId: open
+    intent: 展开添加附言
+    actions:
+      - type: tap
+        guard:
+          text: 收款钱包
+        target:
+          id: cn.gov.pbc.dcep:id/transfer_item_enter_postscript_iv
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/et_transfer_money_postscript
+        timeoutMs: 22000
+    assertions:
+      - fact: text_contains
+        value: 附言最多20个字
+      - fact: text_visible
+        value: 0/20
+  - stepId: boundary
+    intent: 依次录入 19、20、21 位数字，逐次回读内容和计数
+    assertions:
+      - fact: text_visible
+        value: 20/20
+      - fact: manual_check
+        value: 20 位时显示 20/20，追加第 21 位后原文和计数不变。确认回填完整 20 位
+  - stepId: debit
+    intent: 核对付款钱包、接收对象与获准金额后验密一次
+    assertions:
+      - fact: text_visible
+        value: 转钱包成功
+      - fact: manual_check
+        value: 金额、对象均正确，结果页显示转钱包成功。结果不明停止提交，核对付款侧流水
+  - stepId: both
+    intent: 双方分别打开对应交易详情 → 查看更多 → 转钱包附言
+    assertions:
+      - fact: text_visible
+        value: 转钱包附言
+      - fact: manual_check
+        value: 两端流水号相同，附言与确认前原文逐字一致，无截断或额外符号
+  - stepId: receipt
+    intent: 回读双方余额，分别打开交易详情，对照交易时间和流水号
+    assertions:
+      - fact: manual_check
+        value: 付款侧减少和收款侧增加均等于获准金额，两端同一笔流水仅入账一次。按本次授权完成回转和余额核对
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 双方均为项目已核实的 SIT 测试钱包，按登记资料核对完整收款标识
+    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
+    - 付款端为二类或以上，双方可核对受控交易流水和余额
+    - 准备不含真实身份或口令的合成附言，数字边界测试使用 20 位样本
+  data:
+    amount: "@dcep-amount-small.amount"
+observations: []
+schemaVersion: 2

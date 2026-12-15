@@ -1,0 +1,23 @@
+id: CASE-389
+app: cn.gov.pbc.dcep
+title: 输入错误登录密码（匿名）应报错
+intent_steps:
+  - intent: 切到密码登录并输入手机号
+    assertions:
+      - fact: text_visible
+        value: 密码登录
+    input:
+      type: text
+      ref: phone
+  - intent: 输入错误密码并点登录
+    assertions:
+      - fact: text_visible
+        value: 账号或密码输入错误
+assertions: []
+preconditions:
+  app:
+    state: keep
+  data:
+    phone: "@sit-tongdong.phone"
+observations: []
+schemaVersion: 2

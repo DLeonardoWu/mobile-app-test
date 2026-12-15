@@ -65,6 +65,24 @@ export function typeText(serial: string, text: string): { ok: boolean; message?:
   return { ok: r.ok, message: r.ok ? undefined : r.stderr };
 }
 
-export function sleepSync(ms: number): void {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+/**
+ * 慢速逐字输入。known-issue `fast-input-drops`：一次性 input text 11 位手机号只进 4 位，
+ * 必须 0.3~1s/字 并且输完回读校验。慢是特性，不是缺陷。
+ */
+export async function typeTextSlow(
+  serial: string, text: string, delayMs = 350,
+): Promise<{ ok: boolean; typed: number; message?: string }> {
+  let typed = 0;
+  for (const ch of text) {
+    const r = typeText(serial, ch);
+    if (!r.ok) return { ok: false, typed, message: r.message ?? `输入 "${ch}" 失败` };
+    typed += 1;
+    if (delayMs > 0) await sleep(delayMs);
+  }
+  return { ok: true, typed };
+}
+
+/** 异步等待。回放里所有轮询都用它，别再阻塞主线程。 */
+export function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }

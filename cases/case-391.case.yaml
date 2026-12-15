@@ -1,0 +1,22 @@
+schemaVersion: "1.0"
+id: CASE-391
+title: 输入错误支付密码应报错
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data:
+    payPwd: "@sit-zhengkun.payPwd"
+    receiverPhone: "@sit-linrui.phone"
+steps:
+  - id: transfer
+    ai: 转钱包并输入收款人手机号
+    expect:
+      - { type: textVisible, text: "手机号转钱" }
+  - id: amount
+    ai: 输入金额并点立即转钱
+    expect:
+      - { type: textVisible, text: "请再次核对转钱信息" }
+  - id: wrong-pwd
+    ai: 输入错误支付密码
+    expect:
+      - { type: textVisible, text: "支付密码输入有误" }

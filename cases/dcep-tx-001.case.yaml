@@ -2,20 +2,25 @@ schemaVersion: "1.0"
 id: DCEP-TX-001
 title: 查看钱包交易记录（翻卡→交易记录→校验记录列表→返回）
 app: cn.gov.pbc.dcep
+tags: [batch-web]
 preconditions:
+  startPage: home
   app: { state: keep }
   data: {}
 steps:
   - id: flip
     ai: 点击钱包卡片上半部分翻转到背面
+    toPage: card_back
     expect:
       - { type: textVisible, text: "交易记录" }
   - id: open-tx
     ai: 点击交易记录入口，等待 H5 记录列表加载
+    toPage: transactions
     expect:
       - { type: textContains, text: "余额" }
       - { type: textVisible, text: "流水打印" }
   - id: back
     ai: 返回并翻回钱包首页正面
+    toPage: home
     expect:
       - { type: textVisible, text: "收付钱" }

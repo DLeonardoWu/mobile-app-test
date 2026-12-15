@@ -1,0 +1,42 @@
+schemaVersion: "1.0"
+id: CASE-022
+title: 支付设置中的转钱包单笔、日、年限额
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - manual
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 有权修改且能恢复的二类测试钱包
+    - 具备单笔额度与日、年累计余额可独立控制的样本
+    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
+steps:
+  - id: open
+    ai: 我的 → 支付设置 → 支付限额 → 选择钱包 → 转钱包限额
+    expect:
+      - type: textContains
+        text: 限额
+      - type: manualCheck
+        text: 核对钱包和业务类别，分别记录原单笔、日、年限额及已使用额度
+  - id: edit
+    ai: 分别修改单笔、日、年限额，核对输入范围与额度关系
+    expect:
+      - type: manualCheck
+        text: 回读三个拟提交值，任一不符先取消
+  - id: readback
+    ai: 保存并退出，再次打开同一钱包的设置页
+    expect:
+      - type: manualCheck
+        text: 当前值与提交值逐项一致，其他配置未改变
+  - id: threshold
+    ai: 逐项固定其他额度，在边界内外核对转钱包结果
+    expect:
+      - type: manualCheck
+        text: 超过有效限额时拦截且无新增扣款，未超过时按预期完成。无对应订单仅记部分验证
+  - id: restore
+    ai: 按本次开始前的快照恢复全部变更项并退出重进
+    expect:
+      - type: manualCheck
+        text: 回读每个原始开关、额度或顺序。若恢复失败，记录差异并停止后续用例

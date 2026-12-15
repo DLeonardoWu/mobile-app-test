@@ -1,0 +1,57 @@
+id: CASE-126
+app: cn.gov.pbc.dcep
+title: 实名钱包编号转钱-收款方实名（他行付，本行收）
+intent_steps:
+  - stepId: entry
+    intent: 从首页进入转钱包
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        target:
+          id: cn.gov.pbc.dcep:id/ll_transfer
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/common_view_decp_account_et
+        timeoutMs: 22000
+    assertions:
+      - fact: text_visible
+        value: 手机号转钱
+      - fact: text_visible
+        value: 钱包编号转钱
+  - stepId: id
+    intent: 选钱包编号转钱，逐位回读登记的完整收款钱包编号
+    assertions:
+      - fact: text_visible
+        value: 收款钱包
+      - fact: manual_check
+        value: 完整编号与登记信息匹配。核对收款方已实名、浙商银行且付款机构不同，掩码不能替代完整编号
+  - stepId: amount
+    intent: 核对金额和收款信息，按页面提示核验收款人姓名
+    assertions:
+      - fact: manual_check
+        value: 收款方完整姓名与登记一致，验密页金额与计划一致
+  - stepId: pay
+    intent: 完成单次验密并核对结果页
+    assertions:
+      - fact: text_visible
+        value: 转钱包成功
+      - fact: manual_check
+        value: 转钱包成功，回显金额和两端机构正确
+  - stepId: both
+    intent: 核对收付双方交易详情、余额及流水号
+    assertions:
+      - fact: manual_check
+        value: 资金来源的实际扣款与获准金额一致，对方只入账一次，收付两端可对应同一笔交易
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 双方均为项目已核实的 SIT 测试钱包，按登记资料核对完整收款标识
+    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
+    - 付款为已核实的他行实名钱包，收款为本行实名钱包。需完整登记编号和姓名
+  data:
+    amount: "@dcep-amount-small.amount"
+observations: []
+schemaVersion: 2

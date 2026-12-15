@@ -1,0 +1,130 @@
+schemaVersion: "1.0"
+id: CASE-092
+title: 交易记录快捷时间范围及可见流水日期
+app: cn.gov.pbc.dcep
+tags:
+  - target
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 测试机日期与香港时区一致，钱包在上月、近三月、近一年均有流水
+    - 从钱包首页进入，按自然月和当天校验，不核对未加载的历史明细
+steps:
+  - id: records
+    ai: 从卡背打开交易记录，确认存在带日期的流水
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        target:
+          id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+      - type: tap
+        guard:
+          text: 更多功能
+        target:
+          text: 交易记录
+      - type: wait
+        target: &a1
+          textContains: 可切换日期
+          className: android.widget.Button
+          index: 0
+        timeoutMs: 22000
+    expect:
+      - type: textVisible
+        text: 流水打印
+      - type: textContains
+        text: 可切换日期
+  - id: last-month
+    ai: 选择上月并核对返回的日期区间与全部可见交易日期
+    actions:
+      - type: tap
+        guard:
+          text: 流水打印
+        target: *a1
+      - type: tap
+        guard:
+          text: 选择年月
+        target:
+          text: 自定义
+          className: android.view.View
+      - type: tap
+        guard:
+          text: 交易时间
+        target:
+          text: 上月
+          className: android.widget.Button
+      - type: wait
+        target:
+          text: 流水打印
+        timeoutMs: 22000
+    expect:
+      - type: textVisible
+        text: 流水打印
+      - type: transactionPeriod
+        text: 上月
+  - id: quarter
+    ai: 选择近三月并核对返回的日期区间与全部可见交易日期
+    actions:
+      - type: tap
+        guard:
+          text: 流水打印
+        target: &a2
+          textContains: 年
+          className: android.widget.Button
+          index: 0
+      - type: tap
+        guard:
+          text: 交易时间
+        target:
+          text: 近三月
+          className: android.widget.Button
+      - type: wait
+        target:
+          text: 流水打印
+        timeoutMs: 22000
+    expect:
+      - type: textVisible
+        text: 流水打印
+      - type: transactionPeriod
+        text: 近三月
+  - id: year
+    ai: 选择近一年并核对返回的日期区间与全部可见交易日期
+    actions:
+      - type: tap
+        guard:
+          text: 流水打印
+        target: *a2
+      - type: tap
+        guard:
+          text: 交易时间
+        target:
+          text: 近一年
+          className: android.widget.Button
+      - type: wait
+        target:
+          text: 流水打印
+        timeoutMs: 22000
+    expect:
+      - type: textVisible
+        text: 流水打印
+      - type: transactionPeriod
+        text: 近一年
+  - id: home
+    ai: 退出交易记录，回到首页
+    actions:
+      - type: back
+        guard:
+          text: 流水打印
+      - type: tap
+        guard:
+          text: 更多功能
+        target:
+          id: cn.gov.pbc.dcep:id/main_back_bottom_tv_return_front
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        timeoutMs: 22000
+    expect:
+      - type: elementPresent
+        id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg

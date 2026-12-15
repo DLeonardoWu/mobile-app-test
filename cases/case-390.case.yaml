@@ -1,0 +1,17 @@
+schemaVersion: "1.0"
+id: CASE-390
+title: 输入错误登录密码（实名）应报错
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data:
+    phone: "@sit-liyu.phone"
+steps:
+  - id: pwd-login
+    ai: 切到密码登录并输入手机号
+    expect:
+      - { type: textVisible, text: "密码登录" }
+  - id: wrong
+    ai: 输入错误密码并点登录
+    expect:
+      - { type: textVisible, text: "账号或密码输入错误" }

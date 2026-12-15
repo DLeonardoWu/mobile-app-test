@@ -4,8 +4,15 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { basename, join } from 'node:path';
 
 const ROOT = process.cwd();
-function reportsDir(): string {
-  return join(ROOT, 'reports');
+export function reportsDir(): string {
+  // 测试/CI 可重定向，避免污染真实报告目录。
+  return process.env.MTEST_REPORTS_DIR ?? join(ROOT, 'reports');
+}
+
+/** run 的证据目录（面板/回放共用同一套路径规则）。 */
+export function runDir(runId: string): string {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(runId)) throw new Error('无效的 runId');
+  return join(reportsDir(), runId);
 }
 
 export interface RunMeta {
@@ -18,9 +25,15 @@ export interface RunMeta {
   finishedAt?: string;
   result: 'running' | 'pass' | 'fail' | 'blocked';
   steps: number;
+  reason?: string;
+  source?: 'manual' | 'replay';
+  batchId?: string;
+  assertions?: CheckRecord[];
 }
 
-export interface StepRec {
+export type CheckRecord = { fact: string; value: string; ok: boolean };
+export type StepEvidence = { operations?: import('./navigation.ts').ActionResult[]; ms?: number; anchor?: string; assertions?: CheckRecord[]; action?: string };
+export interface StepRec extends StepEvidence {
   seq: number;
   name: string;
   status: 'pass' | 'fail' | 'blocked';
@@ -47,13 +60,16 @@ export function inferCaseId(name: string): string | undefined {
   return m ? m[1] : undefined;
 }
 
-export function startRun(name: string, app?: string, caseId?: string): string {
-  const runId = `run-${Date.now()}`;
-  const dir = join(reportsDir(), runId);
+let sequence = 0;
+export function startRun(name: string, app?: string, caseId?: string, source: RunMeta['source'] = 'manual', batchId?: string): string {
+  const runId = `run-${Date.now()}-${process.pid}-${++sequence}`;
+  const dir = runDir(runId);
   mkdirSync(join(dir, 'steps'), { recursive: true });
   const meta: RunMeta = {
     runId,
     name,
+    source,
+    batchId,
     caseId: caseId ?? inferCaseId(name),
     app,
     startedAt: new Date().toISOString(),
@@ -65,10 +81,12 @@ export function startRun(name: string, app?: string, caseId?: string): string {
   return runId;
 }
 
-export function addStep(runId: string, name: string, status: 'pass' | 'fail' | 'blocked', shotPath?: string, note?: string): number {
-  const dir = join(reportsDir(), runId);
+export function addStep(runId: string, name: string, status: 'pass' | 'fail' | 'blocked', shotPath?: string, note?: string, evidence: StepEvidence = {}): number {
+  const dir = runDir(runId);
   if (!existsSync(dir)) throw new Error(`run 不存在: ${runId}`);
-  const steps = readJson<StepRec[]>(join(dir, 'steps.json'), []);
+  if (!['pass','fail','blocked'].includes(status)) throw new Error('步骤状态无效');
+  if (JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')).result !== 'running') throw new Error('记录不存在或已结束');
+  const steps = JSON.parse(readFileSync(join(dir, 'steps.json'), 'utf8')) as StepRec[];
   const seq = steps.length + 1;
   let rel: string | undefined;
   if (shotPath && existsSync(shotPath)) {
@@ -76,32 +94,43 @@ export function addStep(runId: string, name: string, status: 'pass' | 'fail' | '
     copyFileSync(shotPath, dest);
     rel = `steps/${basename(dest)}`;
   }
-  steps.push({ seq, name, status, note, shot: rel, ts: new Date().toISOString() });
+  steps.push({ ...evidence, seq, name, status, note, shot: rel, ts: new Date().toISOString() });
   writeFileSync(join(dir, 'steps.json'), JSON.stringify(steps, null, 2), 'utf8');
   return seq;
 }
 
-export function finishRun(runId: string, result: 'pass' | 'fail' | 'blocked'): void {
-  const dir = join(reportsDir(), runId);
-  if (!existsSync(dir)) throw new Error(`run 不存在: ${runId}`);
-  const meta = readJson<RunMeta>(join(dir, 'meta.json'), { runId, name: runId, startedAt: '', result: 'running', steps: 0 });
-  const steps = readJson<StepRec[]>(join(dir, 'steps.json'), []);
+export type Finished = Exclude<RunMeta['result'], 'running'>;
+export const resultLabel = { pass: '✅ 通过', fail: '❌ 失败', blocked: '⛔ 阻塞', running: '进行中' };
+
+export function finishRun(runId: string, result: Finished, reason?: string, assertions?: CheckRecord[]): Finished {
+  const dir = runDir(runId);
+  const meta = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')) as RunMeta;
+  const steps = JSON.parse(readFileSync(join(dir, 'steps.json'), 'utf8')) as StepRec[];
+  if (meta.result !== 'running') throw new Error('记录已结束');
+  if (!['pass','fail','blocked'].includes(result)) throw new Error('结果无效');
+  if (steps.some(s => s.status === 'fail') || assertions?.some(a => !a.ok)) result = 'fail';
+  else if (result === 'pass' && (!steps.length || steps.some(s => s.status !== 'pass'))) result = 'blocked';
   meta.result = result;
+  meta.reason = reason ?? (!steps.length ? '无执行步骤' : undefined);
+  meta.assertions = assertions;
   meta.finishedAt = new Date().toISOString();
   meta.steps = steps.length;
   writeFileSync(join(dir, 'meta.json'), JSON.stringify(meta, null, 2), 'utf8');
   writeMarkdown(runId);
+  return result;
 }
 
 function writeMarkdown(runId: string): void {
-  const dir = join(reportsDir(), runId);
+  const dir = runDir(runId);
   const meta = readJson<RunMeta>(join(dir, 'meta.json'), { runId, name: runId, startedAt: '', result: 'running', steps: 0 });
   const steps = readJson<StepRec[]>(join(dir, 'steps.json'), []);
   const lines = [
     `# 测试报告 — ${meta.name}`,
     '',
     `- runId: \`${runId}\``,
-    `- 结果: ${meta.result === 'pass' ? '✅ 通过' : '❌ 失败'}`,
+    ...(meta.batchId ? [`- 批次 [${meta.batchId}](../batches/${meta.batchId}/report.md)`] : []),
+    `- 结果: ${resultLabel[meta.result]}`,
+    ...(meta.reason ? [`- 原因: ${meta.reason}`] : []),
     `- 步骤: ${steps.length}`,
     `- 开始: ${meta.startedAt}`,
     `- 结束: ${meta.finishedAt ?? '-'}`,
@@ -112,9 +141,17 @@ function writeMarkdown(runId: string): void {
   for (const s of steps) {
     const mark = s.status === 'pass' ? '✅' : s.status === 'blocked' ? '⛔' : '❌';
     lines.push(`### ${s.seq}. ${s.name} ${mark}`);
+    if (s.ms !== undefined) lines.push(`耗时 ${s.ms} ms`);
+    for (const op of s.operations ?? []) lines.push(`- ${op.ok ? '✓' : '✗'} ${op.route ? op.route + ' · ' : ''}${op.target} · ${op.ms} ms`);
+    if (s.anchor) lines.push(`定位 ${s.anchor}`);
+    for (const a of s.assertions ?? []) lines.push(`- ${a.ok ? '✅' : '❌'} ${a.fact} ${a.value}`);
     if (s.note) lines.push('', `> ${s.note}`);
     if (s.shot) lines.push('', `![${s.name}](${s.shot})`);
     lines.push('');
+  }
+  if (meta.assertions?.length) {
+    lines.push('## 末态断言', '');
+    for (const a of meta.assertions) lines.push(`- ${a.ok ? '✅' : '❌'} ${a.fact} ${a.value}`);
   }
   writeFileSync(join(dir, 'report.md'), lines.join('\n'), 'utf8');
 }
@@ -125,7 +162,7 @@ export interface RunDetail {
 }
 
 export function loadRun(runId: string): RunDetail | null {
-  const dir = join(reportsDir(), runId);
+  const dir = runDir(runId);
   if (!existsSync(join(dir, 'meta.json'))) return null;
   const meta = readJson<RunMeta>(join(dir, 'meta.json'), { runId, name: runId, startedAt: '', result: 'running', steps: 0 });
   const steps = readJson<StepRec[]>(join(dir, 'steps.json'), []);

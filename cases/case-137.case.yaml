@@ -1,0 +1,58 @@
+schemaVersion: "1.0"
+id: CASE-137
+title: 通知收款人-保存图片
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - manual
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 双方均为项目已核实的 SIT 测试钱包，按登记资料核对完整收款标识
+    - 复用已核对的成功交易结果页，记录金额和收款对象。无结果页时需先独立完成已授权的转账用例，不自动交易
+steps:
+  - id: open
+    ai: 从转钱包成功页进入通知收款人
+    actions:
+      - type: tap
+        guard:
+          text: 转钱包成功
+        target:
+          id: cn.gov.pbc.dcep:id/cashier_tv_result_notify
+      - type: wait
+        target:
+          text: 通知收款人
+        timeoutMs: 22000
+    expect:
+      - type: activityEquals
+        activity: TransferMoneyShareActivity
+      - type: textVisible
+        text: 保存
+      - type: textVisible
+        text: 转钱包详情
+  - id: preview
+    ai: 选择幸福美满，核对预览及本地图片基线
+    expect:
+      - type: textVisible
+        text: 保存
+      - type: manualCheck
+        text: 金额和收款钱包与已核实的成功交易一致，保存入口存在
+  - id: save
+    ai: 在允许保存的测试机本地保存一张，按时间和应用归属比对媒体库
+    expect:
+      - type: manualCheck
+        text: 新增一张非空图片，宽高有效，预览对应所选模板。不得点击外部分享渠道
+  - id: return
+    ai: 从通知页回到转账结果
+    actions:
+      - type: back
+        guard:
+          text: 通知收款人
+      - type: wait
+        target:
+          text: 转钱包成功
+        timeoutMs: 22000
+    expect:
+      - type: elementPresent
+        id: cn.gov.pbc.dcep:id/cashier_result_finish

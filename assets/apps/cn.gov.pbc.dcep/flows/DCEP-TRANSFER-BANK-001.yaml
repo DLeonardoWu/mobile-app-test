@@ -3,12 +3,37 @@ app: cn.gov.pbc.dcep
 title: 浙商银行钱包转银行卡
 intent_steps:
   - intent: 首页点击转银行卡
+    assertions:
+      - fact: activity_equals
+        value: DepositActivity
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/ll_to_bank
+        hits: 1
+        misses: 0
   - intent: 输入金额
+    assertions:
+      - fact: text_visible
+        value: 浙商银行储蓄卡
+    input:
+      type: keypad
+      ref: amount
+      keyboard: amount
   - intent: 盲点输入支付密码
+    assertions:
+      - fact: text_visible
+        value: 转银行卡成功
+    input:
+      type: secure
+      ref: payPwd
+      keyboard: pwd
+      before: none
   - intent: 点击完成回首页
-assertions:
-  - fact: text_visible
-    value: 转银行卡成功
+    assertions:
+      - fact: text_visible
+        value: 钱包资产
+assertions: []
 preconditions:
   app:
     state: keep
@@ -19,9 +44,10 @@ preconditions:
 observations:
   - ts: 2026-12-04T09:20:00.000Z
     result: pass
-    note: 2026-12-04 蒋兰真机执行通过（run-1796372627178）：转出 0.01，余额 352.66→352.65；结果页
+    note: 2026-12-04 测试账户真机执行通过（run-1796372627178）：转出 0.01，余额变动与金额相符；结果页
       DepositResultActivity
 pages:
   - home
   - deposit
   - result_deposit
+schemaVersion: 2

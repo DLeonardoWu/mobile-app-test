@@ -1,0 +1,19 @@
+schemaVersion: "1.0"
+id: CASE-010
+title: 开通钱包时的协议弹窗
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+steps:
+  - id: open
+    ai: 首页点开通或添加数字钱包
+    expect:
+      - { type: textVisible, text: "开通钱包" }
+  - id: pick
+    ai: 选择运营机构（如兴业银行）
+    expect:
+      - { type: textVisible, text: "同意并开通" }
+  - id: protocol
+    ai: 点开钱包用户服务协议
+    expect:
+      - { type: activityEquals, activity: "DcepWebActivity" }

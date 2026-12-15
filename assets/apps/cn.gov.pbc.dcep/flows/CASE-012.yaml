@@ -1,0 +1,73 @@
+id: CASE-012
+app: cn.gov.pbc.dcep
+title: 境内新号正向开立匿名钱包
+intent_steps:
+  - stepId: baseline
+    intent: 登录后核对手机号与机构列表，检查首页
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/cl_main_no_wallet
+      - fact: text_visible
+        value: 开通或添加数字钱包
+      - fact: manual_check
+        value: 目标机构没有已开通钱包
+  - stepId: open
+    intent: 首页点开通或添加数字钱包
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/tv_home_default_title
+        target:
+          id: cn.gov.pbc.dcep:id/cl_main_no_wallet
+      - type: wait
+        target:
+          text: 开通钱包
+        timeoutMs: 22000
+    assertions:
+      - fact: text_visible
+        value: 开通钱包
+      - fact: text_visible
+        value: 软钱包
+  - stepId: pick
+    intent: 在软钱包列表滚动到全部运营机构，再选择浙商银行并核对协议页
+    assertions:
+      - fact: text_visible
+        value: 同意并开通
+      - fact: text_contains
+        value: 浙商银行数字人民币钱包用户服务协议
+      - fact: text_contains
+        value: 浙商银行数字人民币钱包个人信息保护政策
+      - fact: manual_check
+        value: 同意前核对掩码手机号与本次隔离测试号一致
+  - stepId: verify
+    intent: 点击同意并开通，确认验证码发送对象，完成验证
+    assertions:
+      - fact: manual_check
+        value: 目标为所选机构，验证后进入支付密码设置。不得重复提交开立请求
+      - fact: text_contains
+        value: 请设置6位支付密码
+  - stepId: pwd
+    intent: 设置并再次确认统一测试支付密码，核对开立结果
+    assertions:
+      - fact: text_visible
+        value: 开通成功
+      - fact: text_contains
+        value: 浙商银行匿名钱包已开通成功
+  - stepId: home
+    intent: 关闭成功提示，核对首页和软钱包列表
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/main_front_ll_org_info
+      - fact: text_visible
+        value: 匿名钱包
+      - fact: manual_check
+        value: 列表仅新增一个对应机构的匿名钱包，编号一致，初始余额为零
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 全新境内 SIT 测试号，首次开立浙商银行匿名钱包。只能在可隔离的测试环境执行
+    - 当前为无钱包首页，退出新手引导。第一次提交结果不明时先查询机构状态，不重复开立。
+observations: []
+schemaVersion: 2

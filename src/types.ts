@@ -1,6 +1,8 @@
 // 用例 DSL 的类型定义（schemaVersion 1.0）
-// 说明：确定性步骤（action）与语义步骤（ai）在同一条用例里混写。
-// ai 步骤需要先 explore 产出轨迹、编译成确定性步骤后，才能进 Maestro flow。
+// 语义步骤（ai）与确定性步骤（action）可以混写：ai 步骤由 Agent 看屏执行，
+// 执行事实沉淀到 assets/（flow 的步骤级断言/锚点/输入），之后按资产重放；不编译成脚本。
+
+import type { NavigationAction } from './navigation.ts';
 
 export type VarType = 'string' | 'integer' | 'boolean';
 
@@ -21,7 +23,10 @@ export interface Selector {
   above?: string; // 位于某文本上方
   childOf?: string; // 是某元素的子元素
   enabled?: boolean;
+  textContains?: string;
+  className?: string;
   checked?: boolean;
+  selected?: boolean;
 }
 
 export interface WaitAfter {
@@ -31,7 +36,13 @@ export interface WaitAfter {
 }
 
 export type Assertion =
+  | { type: 'manualCheck'; text: string }
+  | { type: 'transactionPeriod'; text: string }
+  | { type: 'documentBody'; text: string }
+  | { type: 'rowsStartWith'; className: string; contains: string; prefix: string }
+  | { type: 'fieldFormat'; text: string; format: import('./fields.ts').FieldFormat }
   | { type: 'textVisible'; text: string }
+  | { type: 'textContains'; text: string }
   | { type: 'textAbsent'; text: string }
   | { type: 'valueEquals'; value: string }
   | { type: 'elementPresent'; id?: string; text?: string; desc?: string; enabled?: boolean }
@@ -51,7 +62,7 @@ export type Step =
   | (StepBase & { action: 'back' })
   | (StepBase & { action: 'pressKey'; key: string })
   | (StepBase & { action: 'assert'; assertion: Assertion })
-  | (StepBase & { ai: string | string[] }); // string[] = 多步语义子步骤
+  | (StepBase & { ai: string | string[]; toPage?: string; actions?: NavigationAction[] }); // string[] = 多步语义子步骤
 
 export interface CaseFile {
   schemaVersion: string;
@@ -61,6 +72,8 @@ export interface CaseFile {
   tags?: string[];
   variables?: Record<string, VariableDef>;
   preconditions?: {
+    requirements?: string[];
+    startPage?: string;
     device?: Record<string, string>;
     app?: { state?: 'fresh' | 'keep'; version?: string };
     data?: Record<string, string>;

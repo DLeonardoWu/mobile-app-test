@@ -1,0 +1,34 @@
+id: CASE-035
+app: cn.gov.pbc.dcep
+title: 开启-转钱收款检查
+intent_steps:
+  - stepId: settings
+    intent: 我的 → 支付设置 → 转钱收钱设置，记录原开关
+    assertions:
+      - fact: manual_check
+        value: 可见转钱收款检查。仅有手机号收款设置时停止，不切换其他功能
+  - stepId: toggle
+    intent: 开启转钱收款检查并重新进入
+    assertions:
+      - fact: manual_check
+        value: 回读同一收款钱包的目标状态
+  - stepId: receive
+    intent: 使用另一个已核实测试号发起受控转入并核对双方流水
+    assertions:
+      - fact: manual_check
+        value: 记录收款前是否要求确认，按开启规则核对确认前后状态
+  - stepId: restore
+    intent: 按本次开始前的快照恢复全部变更项并退出重进
+    assertions:
+      - fact: manual_check
+        value: 回读每个原始开关、额度或顺序。若恢复失败，记录差异并停止后续用例
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 双方均为项目已核实的 SIT 测试钱包，按登记资料核对完整收款标识
+    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
+    - 具备转钱收款检查配置，须与允许手机号收款开关区分
+observations: []
+schemaVersion: 2

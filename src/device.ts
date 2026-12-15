@@ -1,7 +1,7 @@
-// 设备面：adb 薄封装。职责写死（设计文档 §3.2）：连接/复位/快照/录屏/日志/属性/输入法/解锁。
+// 设备面：adb 薄封装。职责写死：连接/复位/快照/日志/属性（输入法在 kb.ts）。
 // adb 路径可用环境变量 MTEST_ADB 覆盖（多版本 adb / 自测）。
 // 解析逻辑全部是纯函数，可脱离 adb 直接单测。
-import { spawn } from 'node:child_process';
+
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { runCmd, runCmdRaw, which } from './util.ts';
@@ -88,38 +88,18 @@ export function deviceReset(serial: string, pkg: string): { ok: boolean; message
 }
 
 export function deviceSnapshot(serial: string): { ok: boolean; hierarchy?: string; message?: string } {
-  // 新版 Android 上 `uiautomator dump /dev/tty` 不再把 XML 打到 stdout，只回 banner。
-  // 可靠做法：dump 到设备文件 → cat 读回 → 清理。
-  const remote = '/sdcard/mtest-window.xml';
-  const dump = runCmd(adbCmd(), ['-s', serial, 'shell', 'uiautomator', 'dump', remote]);
-  if (dump.error) return { ok: false, message: `adb 不可用: ${dump.error}` };
-  if (!dump.ok) return { ok: false, message: dump.stderr || 'uiautomator dump 失败' };
-  const cat = runCmd(adbCmd(), ['-s', serial, 'shell', 'cat', remote]);
-  if (cat.error) return { ok: false, message: `adb 不可用: ${cat.error}` };
-  if (!cat.ok) return { ok: false, message: cat.stderr || '读取层级失败' };
-  runCmd(adbCmd(), ['-s', serial, 'shell', 'rm', remote]);
-  return { ok: true, hierarchy: stripDumpBanner(cat.stdout) };
-}
-
-// 开始录屏（后台，不阻塞；最多 180s 自动停）
-export function startScreenRecord(serial: string): void {
-  try {
-    spawn(adbCmd(), ['-s', serial, 'shell', 'screenrecord', '--time-limit', '180', '/sdcard/mtest.mp4'], {
-      stdio: 'ignore',
-      detached: true,
-    }).unref();
-  } catch {
-    /* 录屏失败不影响主流程 */
-  }
-}
-
-// 停止录屏并取回 mp4
-export function stopScreenRecord(serial: string): { ok: boolean; mp4?: Buffer } {
-  runCmd(adbCmd(), ['-s', serial, 'shell', 'pkill', '-INT', 'screenrecord']);
-  runCmd(adbCmd(), ['-s', serial, 'shell', 'sleep', '1']);
-  const r = runCmdRaw(adbCmd(), ['-s', serial, 'exec-out', 'cat', '/sdcard/mtest.mp4']);
-  if (r.ok && r.buffer.length > 0) return { ok: true, mp4: r.buffer };
-  return { ok: false };
+  // 回放要快：层级获取是回放的主要开销（uiautomator 自身要等界面 idle，约 2s），
+  // 所以把 dump + cat + 清理压成一次 adb 往返（原来 3 次往返约 2.5s → 2.3s）。
+  const remote = `/sdcard/mtest-${process.pid}-${Date.now()}.xml`;
+  const r = runCmd(adbCmd(), [
+    '-s', serial, 'shell',
+    `uiautomator dump ${remote} >/dev/null 2>&1 && cat ${remote}; rm -f ${remote} >/dev/null 2>&1`,
+  ]);
+  if (r.error) return { ok: false, message: `adb 不可用: ${r.error}` };
+  if (!r.ok) return { ok: false, message: r.stderr || 'uiautomator dump 失败' };
+  const xml = stripDumpBanner(r.stdout ?? '');
+  if (!xml.includes('<hierarchy') || !xml.includes('</hierarchy>')) return { ok: false, message: '层级为空（界面可能已息屏或被遮挡）' };
+  return { ok: true, hierarchy: xml };
 }
 
 export function deviceScreenshot(serial: string): { ok: boolean; png?: Buffer; message?: string } {
@@ -134,12 +114,6 @@ export function deviceProps(serial: string): { ok: boolean; props?: Record<strin
   if (r.error) return { ok: false, message: `adb 不可用: ${r.error}` };
   if (!r.ok) return { ok: false, message: r.stderr || 'getprop 失败' };
   return { ok: true, props: parseProps(r.stdout) };
-}
-
-export function deviceUnlock(serial: string): { ok: boolean; message?: string } {
-  const r = runCmd(adbCmd(), ['-s', serial, 'shell', 'input', 'keyevent', '82']);
-  if (r.error) return { ok: false, message: `adb 不可用: ${r.error}` };
-  return { ok: true, message: '已发送解锁 keyevent 82' };
 }
 
 export function deviceLogcat(serial: string): { ok: boolean; log?: string; message?: string } {

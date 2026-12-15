@@ -1,18 +1,26 @@
 {
   "name": "mobile-ai-test",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "手机端 AI 测试 skill 的 CLI：自然语言用例 → 确定性 Maestro 脚本 → 多轮独立回放晋级",
+  "description": "手机端 AI 测试 CLI：自然语言用例 + Agent 看屏执行 + 语义资产重放（不编译脚本）",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.15.0"
   },
   "scripts": {
-    "doctor": "node src/cli.ts doctor",
-    "lint": "node src/cli.ts case lint",
-    "compile": "node src/cli.ts case compile"
+    "targets:check": "node --experimental-strip-types scripts/check-targets.mjs",
+    "coverage:report": "node --experimental-strip-types scripts/report-coverage.mjs",
+    "doctor": "node --experimental-strip-types src/cli.ts doctor",
+    "test": "node --experimental-strip-types scripts/test.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "npm run typecheck",
+    "e2e:mock": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e-mock.ps1"
   },
   "dependencies": {
     "yaml": "^2.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
   }
 }

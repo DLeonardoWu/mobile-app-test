@@ -1,0 +1,41 @@
+id: CASE-089
+app: cn.gov.pbc.dcep
+title: 交易详情字段核对
+intent_steps:
+  - stepId: list
+    intent: 翻转卡片进入交易记录
+    toPage: transactions
+    assertions:
+      - fact: text_visible
+        value: 交易记录
+  - stepId: detail
+    intent: 点开一笔交易查看详情
+    toPage: transaction_detail
+    assertions:
+      - fact: text_visible
+        value: 当前状态
+      - fact: field_format
+        value: 当前状态
+        format: status
+      - fact: text_visible
+        value: 交易时间
+      - fact: text_visible
+        value: 凭证号
+  - stepId: home
+    intent: 返回钱包首页
+    toPage: home
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+assertions: []
+preconditions:
+  app:
+    state: keep
+  startPage: home
+observations: []
+pages:
+  - home
+  - card_back
+  - transactions
+  - transaction_detail
+schemaVersion: 2

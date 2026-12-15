@@ -1,0 +1,47 @@
+id: CASE-067
+app: cn.gov.pbc.dcep
+title: 匿名钱包挂失后的首页与软钱包分组
+intent_steps:
+  - stepId: baseline
+    intent: 核对首页与本地专用钱包资料，记录名称和余额
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+      - fact: manual_check
+        value: 机构、钱包编号尾号、手机号掩码均匹配，只有该钱包是本次操作对象
+  - stepId: suspend
+    intent: 卡背 → 更多功能 → 钱包挂失，核对目标后按页面验密确认
+    assertions:
+      - fact: text_contains
+        value: 挂失
+      - fact: manual_check
+        value: 成功页显示该四类钱包。退出并重进列表后核对状态
+  - stepId: hidden
+    intent: 核对首页，进入我的 → 软钱包，按记录的尾号定位钱包
+    assertions:
+      - fact: text_contains
+        value: 未在首页展示
+      - fact: text_contains
+        value: 已挂失
+      - fact: manual_check
+        value: 首页没有该钱包，列表中同一钱包在未在首页展示分组内且有已挂失标识
+  - stepId: restore
+    intent: 在已挂失分组核对钱包，选择解除挂失并完成同号短信验证
+    assertions:
+      - fact: text_contains
+        value: 已在首页展示
+      - fact: manual_check
+        value: 对应尾号回到已在首页展示分组，挂失标识消失，回首页复核名称和原余额
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
+    - 仅用隔离新号的浙商银行四类钱包，已核对手机号、钱包编号和可用余额
+    - 仅在已核对的测试账号使用项目数据引用，验证异常立即停止，不试错
+  data:
+    phone: "@sit-round6-01.phone"
+    wallet: "@sit-round6-01.walletId"
+observations: []
+schemaVersion: 2

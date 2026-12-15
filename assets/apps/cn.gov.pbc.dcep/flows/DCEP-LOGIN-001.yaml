@@ -1,15 +1,41 @@
 id: DCEP-LOGIN-001
 app: cn.gov.pbc.dcep
-title: 数字人民币 手机号登录
+title: 数字人民币 手机号登录（到验证码页）
 intent_steps:
   - intent: 输入手机号
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/common_view_decp_account_et
+    input:
+      type: text
+      ref: phone
+    page: login
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/common_view_decp_account_et
+        hits: 1
+        misses: 0
   - intent: 勾选用户协议
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/cb_pre_chk_agree
+    page: login
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/cb_pre_chk_agree
+        hits: 1
+        misses: 0
   - intent: 点击验证并登录按钮
-assertions:
-  - fact: text_visible
-    value: 请输入
-  - fact: activity_equals
-    value: PreLoginActivity
+    assertions:
+      - fact: text_visible
+        value: 请输入验证码
+    page: login
+    anchors:
+      - kind: text
+        value: 验证并登录
+        hits: 1
+        misses: 0
+assertions: []
 preconditions:
   app:
     state: fresh
@@ -22,3 +48,4 @@ observations:
     note: 2026-12-04 真机复跑通过（run-1796345969969）
 pages:
   - login
+schemaVersion: 2

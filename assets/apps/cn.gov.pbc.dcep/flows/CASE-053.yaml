@@ -1,0 +1,31 @@
+id: CASE-053
+app: cn.gov.pbc.dcep
+title: 银行卡详情里的两份服务协议
+intent_steps:
+  - intent: 银行卡管理点开已绑定的浙商卡
+    assertions:
+      - fact: text_visible
+        value: 移除银行卡
+    page: card_back
+    anchors:
+      - kind: text
+        value: 银行卡管理
+        hits: 1
+        misses: 0
+  - intent: 点开卡详情里的服务协议
+    assertions:
+      - fact: activity_equals
+        value: DcepWebActivity
+assertions: []
+preconditions:
+  app:
+    state: keep
+observations:
+  - ts: 2026-12-08T02:30:00.000Z
+    result: pass
+    note: 2026-12-08 真机通过：卡详情底部两份协议可点开
+pages:
+  - home
+  - card_back
+  - bank_cards
+schemaVersion: 2

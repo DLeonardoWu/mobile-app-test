@@ -1,0 +1,38 @@
+id: CASE-072-PAY
+app: cn.gov.pbc.dcep
+title: 通过原支付密码修改钱包支付密码
+intent_steps:
+  - stepId: entry
+    intent: 从钱包管理 → 支付密码 → 修改支付密码进入
+    assertions:
+      - fact: text_contains
+        value: 支付密码
+      - fact: manual_check
+        value: 验密对象为该钱包，当前要求原支付密码
+  - stepId: current
+    intent: 验证当前支付密码
+    assertions:
+      - fact: text_contains
+        value: 设置
+      - fact: manual_check
+        value: 通过后进入设置新支付密码页，仍为原钱包
+  - stepId: update
+    intent: 核对新测试口令后设置并再次确认
+    assertions:
+      - fact: manual_check
+        value: 客户端确认修改成功。不得把登录密码变更计入此用例
+  - stepId: restore
+    intent: 按授权验证新口令生效并恢复原配置
+    assertions:
+      - fact: manual_check
+        value: 记录两次验密结果，核实最终状态。不能恢复时停止复用该样本
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
+    - 仅在已核对的测试账号使用项目数据引用，验证异常立即停止，不试错
+    - 需独立的新支付口令和批准的恢复方案。只有一套支付口令时止于设置页
+observations: []
+schemaVersion: 2

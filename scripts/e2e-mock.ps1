@@ -1,29 +1,37 @@
-# Offline end-to-end test using mock adb.
-# Flow: standardize -> asset import -> device find -> sediment anchor -> replay plan -> observation
-# Usage: pwsh scripts/e2e-mock.ps1
+# Offline integration test. All writes are confined to a new test directory.
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
-Set-Location $root
-
+Set-Location (Split-Path $PSScriptRoot -Parent)
+$tempRoot = Join-Path $env:TEMP ("mtest-e2e-" + [guid]::NewGuid())
 $env:MTEST_ADB = Join-Path $PSScriptRoot 'mock-adb.cmd'
-$env:MTEST_ASSETS_DIR = Join-Path $env:TEMP ("mtest-e2e-" + (Get-Random))
+$env:MTEST_ASSETS_DIR = Join-Path $tempRoot 'assets'
+$env:MTEST_REPORTS_DIR = Join-Path $tempRoot 'reports'
+$env:MTEST_MOCK_STATE = Join-Path $tempRoot 'state.json'
+$env:MTEST_DATA_FILE = Join-Path $tempRoot 'data.yaml'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
-Write-Host "== 1. standardize ==" -ForegroundColor Cyan
-node src/cli.ts standardize fixtures/mock-001.case.yaml
+function Invoke-MtestJson {
+  $output = & node --experimental-strip-types src/cli.ts --json @args
+  if ($LASTEXITCODE -ne 0) { throw "CLI failed ($LASTEXITCODE): $args" }
+  $result = ($output -join [Environment]::NewLine) | ConvertFrom-Json
+  if ($result.ok -ne $true) { throw "Unexpected result: $args" }
+  return $result
+}
 
-Write-Host "== 2. asset import ==" -ForegroundColor Cyan
-node src/cli.ts asset import --case fixtures/mock-001.case.yaml
-
-Write-Host "== 3. device find (mock) ==" -ForegroundColor Cyan
-node src/cli.ts device find mock-1 --kind text --value "Connected devices"
-
-Write-Host "== 4. sediment anchor ==" -ForegroundColor Cyan
-node src/cli.ts sediment anchor --app com.android.settings --page home --intent "tap the Connected devices item" --kind text --value "Connected devices"
-
-Write-Host "== 5. replay plan (expect match) ==" -ForegroundColor Cyan
-node src/cli.ts replay plan --app com.android.settings --flow MOCK-001
-
-Write-Host "== 6. sediment observation ==" -ForegroundColor Cyan
-node src/cli.ts sediment observation --app com.android.settings --flow MOCK-001 --result pass
-
-Write-Host "e2e-mock OK" -ForegroundColor Green
+$case = 'fixtures/mock-001.case.yaml'
+$app = 'com.example'
+$flow = 'MOCK-001'
+$initial = Invoke-MtestJson standardize $case
+if ($initial.replayReady) { throw 'New case must require exploration' }
+$null = Invoke-MtestJson asset import --case $case
+$target = Invoke-MtestJson device find mock-1 --kind id --value btn_go
+if ($target.x -ne 200 -or $target.y -ne 250) { throw 'Unexpected coordinates' }
+$null = Invoke-MtestJson sediment anchor --app $app --page home --intent 'go to detail' --kind resource-id --value btn_go
+$null = Invoke-MtestJson standardize $case --replay
+$plan = Invoke-MtestJson replay plan --app $app --flow $flow
+if (!$plan.replayReady -or !$plan.steps[0].matched) { throw 'Unbound step' }
+$run = Invoke-MtestJson replay run --app $app --flow $flow --serial mock-1
+if ($run.steps.Count -ne 1 -or !$run.steps[0].assertions[0].ok) { throw 'Missing assertion' }
+$report = Invoke-MtestJson report show $run.runId
+if ($report.run.meta.result -ne 'pass' -or !$report.run.steps[0].assertions[0].ok) { throw 'Report mismatch' }
+$null = Invoke-MtestJson sediment observation --app $app --flow $flow --result $report.run.meta.result
+Write-Host "e2e-mock OK ($tempRoot)" -ForegroundColor Green

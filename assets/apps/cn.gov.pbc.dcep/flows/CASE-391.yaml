@@ -1,0 +1,36 @@
+id: CASE-391
+app: cn.gov.pbc.dcep
+title: 输入错误支付密码应报错
+intent_steps:
+  - intent: 转钱包并输入收款人手机号
+    assertions:
+      - fact: text_visible
+        value: 手机号转钱
+    input:
+      type: text
+      ref: receiverPhone
+  - intent: 输入金额并点立即转钱
+    assertions:
+      - fact: text_visible
+        value: 请再次核对转钱信息
+    input:
+      type: keypad
+      keyboard: amount
+  - intent: 输入错误支付密码
+    assertions:
+      - fact: text_visible
+        value: 支付密码输入有误
+    input:
+      type: secure
+      ref: payPwd
+      keyboard: pwd
+      before: tap
+assertions: []
+preconditions:
+  app:
+    state: keep
+  data:
+    payPwd: "@sit-zhengkun.payPwd"
+    receiverPhone: "@sit-linrui.phone"
+observations: []
+schemaVersion: 2

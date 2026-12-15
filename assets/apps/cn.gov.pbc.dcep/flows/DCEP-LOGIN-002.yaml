@@ -3,14 +3,65 @@ app: cn.gov.pbc.dcep
 title: 数字人民币登录（含安全键盘盲点密码）
 intent_steps:
   - intent: 输入手机号
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/common_view_decp_account_et
+    input:
+      type: text
+      ref: phone
+    page: login
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/common_view_decp_account_et
+        hits: 1
+        misses: 0
   - intent: 勾选用户协议
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/cb_pre_chk_agree
+    page: login
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/cb_pre_chk_agree
+        hits: 1
+        misses: 0
   - intent: 点击验证并登录
+    assertions:
+      - fact: text_visible
+        value: 请输入验证码
+    page: login
+    anchors:
+      - kind: text
+        value: 验证并登录
+        hits: 1
+        misses: 0
   - intent: 输入验证码
+    assertions:
+      - fact: text_visible
+        value: 验证登录密码
+    input:
+      type: text
+      ref: smsCode
   - intent: 盲点输入登录密码
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/verifyLoginPwd
+    input:
+      type: secure
+      ref: loginPwd
+      keyboard: login
+      before: tap
   - intent: 点击提交
-assertions:
-  - fact: activity_equals
-    value: MainActivity
+    assertions:
+      - fact: activity_equals
+        value: MainActivity
+    page: login_pwd
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/common_view_layout_action_btn_tv
+        hits: 1
+        misses: 0
+assertions: []
 preconditions:
   app:
     state: fresh
@@ -22,8 +73,9 @@ preconditions:
 observations:
   - ts: 2026-12-04T09:20:00.000Z
     result: pass
-    note: 2026-12-04 用 15129227815/15575663112/13064420343/13836050047 多次登录通过
+    note: 2026-12-04 用多个 SIT 账号登录通过。
 pages:
   - login
   - login_pwd
   - home
+schemaVersion: 2

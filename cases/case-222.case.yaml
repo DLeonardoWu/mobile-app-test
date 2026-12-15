@@ -1,0 +1,47 @@
+schemaVersion: "1.0"
+id: CASE-222
+title: 钱包快付服务协议
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - manual
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 已核实存在已开通快付的商户，可用同一钱包核对商户侧授权或流水
+    - 只读验证，不代为开通、支付或解除签约
+steps:
+  - id: manage
+    ai: 从首页翻卡进入钱包快付管理
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        target:
+          id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+      - type: tap
+        guard:
+          text: 更多功能
+        target:
+          text: 钱包快付管理
+    expect:
+      - type: activityEquals
+        activity: SubWalletManagerHomeActivity
+  - id: merchant
+    ai: 核对已开通分组，进入已签约的目标商户
+    expect:
+      - type: manualCheck
+        text: 核对商户及签约钱包。已开通显示暂无时记录阻塞，可开通数量不能作为签约证据
+  - id: agreement
+    ai: 查看该商户快付服务协议及对应授权
+    expect:
+      - type: manualCheck
+        text: 协议标题与正文可读，适用商户、授权范围及限额与签约端一致，能返回
+  - id: return
+    ai: 返回快付管理，再回钱包首页
+    expect:
+      - type: elementPresent
+        id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+      - type: manualCheck
+        text: 已开通列表、签约配置和原钱包保持不变

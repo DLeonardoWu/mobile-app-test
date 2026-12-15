@@ -3,48 +3,93 @@ app: cn.gov.pbc.dcep
 title: 二类钱包拉起浙商银行手机银行绑定银行卡
 intent_steps:
   - intent: 启动 App 并定位源钱包
+    assertions:
+      - fact: text_visible
+        value: 收付钱
   - intent: 翻转钱包卡片
+    assertions:
+      - fact: text_visible
+        value: 交易记录
   - intent: 进入银行卡管理
+    assertions:
+      - fact: text_visible
+        value: 银行卡
+    page: card_back
+    anchors:
+      - kind: text
+        value: 银行卡管理
+        hits: 1
+        misses: 0
   - intent: 输入钱包支付密码
+    assertions:
+      - fact: text_visible
+        value: 添加银行卡
+    input:
+      type: secure
+      ref: payPwd
+      keyboard: pwd
+      before: tap
+    page: card_back
+    anchors:
+      - kind: text
+        value: 支付密码
+        hits: 1
+        misses: 0
   - intent: 选择浙商银行
+    assertions:
+      - fact: text_visible
+        value: 浙商银行
+    page: bank_cards
+    anchors:
+      - kind: text
+        value: 浙商银行
+        hits: 1
+        misses: 0
   - intent: 选择绑卡方式
+    assertions:
+      - fact: text_visible
+        value: 绑定
   - intent: 同意服务协议
+    assertions:
+      - fact: text_visible
+        value: 同意
   - intent: 拉起手机银行
+    assertions:
+      - fact: text_visible
+        value: 浙商银行
   - intent: 检查登录状态
+    assertions:
+      - fact: text_visible
+        value: 登录
   - intent: 获取短信动态码
+    assertions:
+      - fact: text_visible
+        value: 动态码
   - intent: 输入动态码
+    assertions:
+      - fact: text_visible
+        value: 下一步
+    input:
+      type: text
+      ref: bankSmsCode
   - intent: 输入账户密码
+    assertions:
+      - fact: text_visible
+        value: 提交
+    input:
+      type: text
+      ref: payPwd
+      keyboard: pwd
+      before: tap
   - intent: 提交绑卡
+    assertions:
+      - fact: text_visible
+        value: 成功
   - intent: 后置复位回首页
-assertions:
-  - fact: text_visible
-    value: 收付钱
-  - fact: text_visible
-    value: 交易记录
-  - fact: text_visible
-    value: 银行卡
-  - fact: text_visible
-    value: 添加银行卡
-  - fact: text_visible
-    value: 浙商银行
-  - fact: text_visible
-    value: 绑定
-  - fact: text_visible
-    value: 同意
-  - fact: text_visible
-    value: 浙商银行
-  - fact: text_visible
-    value: 登录
-  - fact: text_visible
-    value: 动态码
-  - fact: text_visible
-    value: 下一步
-  - fact: text_visible
-    value: 提交
-  - fact: text_visible
-    value: 成功
-  - fact: text_visible
-    value: 收付钱
+    assertions:
+      - fact: text_visible
+        value: 收付钱
+assertions: []
 preconditions:
   app:
     state: keep
@@ -65,3 +110,4 @@ pages:
   - card_back
   - bank_cards
   - bind_card_method
+schemaVersion: 2

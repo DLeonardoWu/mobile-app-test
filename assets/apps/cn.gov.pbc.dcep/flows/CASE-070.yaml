@@ -1,0 +1,36 @@
+id: CASE-070
+app: cn.gov.pbc.dcep
+title: 卡背调整小额免密限额并复原
+intent_steps:
+  - stepId: open
+    intent: 首页翻卡，从小额免密进入
+    assertions:
+      - fact: text_contains
+        value: 小额免密
+      - fact: manual_check
+        value: 记录原开关和额度，核对当前钱包
+  - stepId: limit
+    intent: 记录小额免密开关和限额，再将滑杆调至不同的合法值
+    assertions:
+      - fact: text_contains
+        value: 免密限额
+      - fact: manual_check
+        value: 滑杆显示预选数值，未修改其他限额
+  - stepId: readback
+    intent: 保存并退出，再次打开同一钱包的设置页
+    assertions:
+      - fact: manual_check
+        value: 当前值与提交值逐项一致，其他配置未改变
+  - stepId: restore
+    intent: 按本次开始前的快照恢复全部变更项并退出重进
+    assertions:
+      - fact: manual_check
+        value: 回读每个原始开关、额度或顺序。若恢复失败，记录差异并停止后续用例
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 已登录可恢复设置的二类钱包，记录开关和限额
+observations: []
+schemaVersion: 2

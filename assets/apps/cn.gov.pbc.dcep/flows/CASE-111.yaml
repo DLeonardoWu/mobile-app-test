@@ -1,0 +1,57 @@
+id: CASE-111
+app: cn.gov.pbc.dcep
+title: 转银行卡时添加新卡并转出
+intent_steps:
+  - stepId: entry
+    intent: 从首页打开转银行卡并展开卡片选择器
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        target:
+          id: cn.gov.pbc.dcep:id/ll_to_bank
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/deposit_et_amount
+        timeoutMs: 22000
+      - type: tap
+        guard:
+          text: 转银行卡
+        target:
+          id: cn.gov.pbc.dcep:id/deposit_ll_card_name_group
+    assertions:
+      - fact: text_visible
+        value: 请选择银行卡
+      - fact: text_visible
+        value: 添加新卡
+  - stepId: add
+    intent: 点添加新卡，核对绑卡验密入口及持卡人
+    assertions:
+      - fact: text_contains
+        value: 支付密码
+      - fact: manual_check
+        value: 可进入绑定银行卡流程，已核对本人测试身份、卡片未绑定
+  - stepId: bound
+    intent: 在专用号完成绑卡并回到转出页
+    assertions:
+      - fact: manual_check
+        value: 选择器新增目标卡，回显机构与卡尾相符，未误选原卡
+  - stepId: deposit
+    intent: 回读金额与新卡后验密一次，完成后回首页
+    assertions:
+      - fact: text_visible
+        value: 转银行卡成功
+      - fact: manual_check
+        value: 转银行卡成功，钱包减少对应金额，新卡端可回查到账记录
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
+    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
+    - 本人同名、未绑定的可用本行测试卡，具备新增绑卡授权
+  data:
+    amount: "@dcep-amount-small.amount"
+observations: []
+schemaVersion: 2

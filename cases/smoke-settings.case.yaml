@@ -1,0 +1,26 @@
+schemaVersion: "1.0"
+id: SMOKE-SETTINGS
+title: 已有钱包首页进入更多设置并返回首页
+app: cn.gov.pbc.dcep
+tags: [batch-web]
+preconditions:
+  startPage: home
+  app: { state: keep }
+steps:
+  - id: my
+    ai: 从钱包首页进入我的
+    toPage: my
+    expect:
+      - { type: textVisible, text: 钱包总资产 }
+  - id: settings
+    ai: 在我的页面向上滚动找到更多设置并进入
+    toPage: settings
+    expect:
+      - { type: textVisible, text: 更多设置 }
+      - { type: textVisible, text: 账号与安全 }
+  - id: home
+    ai: 从设置返回我的再切换至首页
+    toPage: home
+    expect:
+      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/ll_pay_and_collect" }
+      - { type: textVisible, text: 收付钱 }

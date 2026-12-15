@@ -1,0 +1,46 @@
+id: CASE-223
+app: cn.gov.pbc.dcep
+title: 钱包快付交易记录
+intent_steps:
+  - stepId: manage
+    intent: 从首页翻卡进入钱包快付管理
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        target:
+          id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+      - type: tap
+        guard:
+          text: 更多功能
+        target:
+          text: 钱包快付管理
+    assertions:
+      - fact: activity_equals
+        value: SubWalletManagerHomeActivity
+  - stepId: merchant
+    intent: 核对已开通分组，进入已签约的目标商户
+    assertions:
+      - fact: manual_check
+        value: 核对商户及签约钱包。已开通显示暂无时记录阻塞，可开通数量不能作为签约证据
+  - stepId: history
+    intent: 打开商户快付交易记录，与预置商户订单逐笔核对
+    assertions:
+      - fact: manual_check
+        value: 商户、时间、金额和交易状态与商户侧相符，相关权限及限额一致
+  - stepId: return
+    intent: 返回快付管理，再回钱包首页
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+      - fact: manual_check
+        value: 已开通列表、签约配置和原钱包保持不变
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 已核实存在已开通快付的商户，可用同一钱包核对商户侧授权或流水
+    - 只读验证，不代为开通、支付或解除签约
+observations: []
+schemaVersion: 2

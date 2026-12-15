@@ -1,0 +1,29 @@
+id: CASE-072
+app: cn.gov.pbc.dcep
+title: 修改登录密码（跑完需改回）
+intent_steps:
+  - intent: 我的→更多设置→账号与安全
+    assertions:
+      - fact: text_visible
+        value: 登录密码
+  - intent: 点登录密码并输入旧密码
+    assertions:
+      - fact: text_visible
+        value: 设置新登录密码
+    input:
+      type: secure
+      ref: loginPwd
+      keyboard: login
+      before: tap
+  - intent: 设置新密码两次并提交
+    assertions:
+      - fact: activity_equals
+        value: PreLoginActivity
+assertions: []
+preconditions:
+  app:
+    state: keep
+  data:
+    loginPwd: "@sit-tongdong.loginPwd"
+observations: []
+schemaVersion: 2

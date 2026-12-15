@@ -44,7 +44,7 @@ export function contextCmd(args: string[], json: boolean): number {
   const rawData = (flow?.preconditions as { data?: Record<string, unknown> } | undefined)?.data;
   if (rawData) {
     try {
-      const r = resolveDataRefs(rawData);
+      const r = resolveDataRefs(rawData, app);
       resolvedData = r.resolved;
       dataErrors = r.errors;
     } catch (e) {
@@ -53,11 +53,11 @@ export function contextCmd(args: string[], json: boolean): number {
     }
   }
 
-  const pack = { app, flow: flow ?? null, pages: pageData, kb, issues, data: resolvedData };
+  const pack = { app, flow: flow ?? null, pages: pageData, kb, issues, data: resolvedData, dataErrors };
 
   if (json) {
     console.log(JSON.stringify(pack, null, 2));
-    return EXIT.OK;
+    return dataErrors.length ? EXIT.ENV : EXIT.OK;
   }
 
   console.log(`上下文包: ${app}${flow ? ' / ' + flow.id : ''}`);
@@ -77,5 +77,5 @@ export function contextCmd(args: string[], json: boolean): number {
   for (const k of kb) console.log(`  ${k.name}@${k.screen} (${k.keys} 键)`);
   console.log(`\n相关坑 ${issues.length} 个:`);
   for (const i of issues) console.log(`  [${i.category}] ${i.id}: ${i.symptom}`);
-  return EXIT.OK;
+  return dataErrors.length ? EXIT.ENV : EXIT.OK;
 }

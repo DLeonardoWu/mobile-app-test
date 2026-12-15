@@ -1,11 +1,12 @@
-node_modules/
+﻿node_modules/
 lib/
 reports/
-traces/
 scripts/drafts/
 scripts/verified/
 artifacts/
 dumps/
+# 缺陷原始截图和界面转储留在本机
+docs/bugs/evidence/
 research/
 app.apk
 *.apk
@@ -16,7 +17,7 @@ app.apk
 data/
 
 # 参考脚本 / 临时文件
-regression/
-regression.zip
 *.zip
-scripts/u2_probe.py
+*.tmp
+*.bak
+__pycache__/

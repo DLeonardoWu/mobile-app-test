@@ -1,18 +1,32 @@
-// 自测：测试数据库（data/testdata.yaml）——自检规则、引用解析、写回不丢 tagDefs
-import assert from 'node:assert';
-import { readFileSync, writeFileSync } from 'node:fs';
-import {
-  dataFilePath,
-  getData,
-  idCardValid,
-  loadData,
-  loadTagDefs,
-  luhnValid,
-  resolveDataRefs,
-  saveData,
-  validateData,
-} from '../src/data.ts';
-import { standardizeCase } from '../src/standardize.ts';
+// Synthetic data only, including when this file is run directly.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+const root = mkdtempSync(join(tmpdir(), 'mtest-data-'));
+process.env.MTEST_DATA_FILE = join(root, 'testdata.yaml');
+process.env.MTEST_ASSETS_DIR = join(root, 'assets');
+process.on('exit', () => rmSync(root, { recursive: true, force: true }));
+const {
+  getData, idCardValid, loadData, loadTagDefs, luhnValid, resolveDataRefs, saveData, validateData,
+} = await import('../src/data.ts');
+const { standardizeCase } = await import('../src/standardize.ts');
+const { saveKb } = await import('../src/kb.ts');
+const app = 'com.example';
+const base = { app, tags: ['test'], verified: true, env: 'sit' };
+saveData([
+  { ...base, id: 'example-account', kind: 'account', fields: { phone: '00000000000' } },
+  { ...base, id: 'example-amount', kind: 'amount', fields: { amount: '0.01' } },
+  { ...base, id: 'example-masked', kind: 'other', fields: { walletId: '00****00' } },
+  { ...base, id: 'ignored', kind: 'other', skip: true, fields: { value: 'ignored' } },
+  { ...base, id: 'extra.one', env: 'stable', kind: 'other', fields: { value: 'test' } },
+], { test: 'fixture' });
+saveKb({ app, name: 'pwd', screen: '1260x2844', keys: {} });
+assert.equal(resolveDataRefs({ x: ' @extra.one.value ' }).resolved.x, 'test');
+assert.ok(resolveDataRefs({ x: '@ignored.value' }).errors.length);
+assert.ok(resolveDataRefs({ x: '@extra.one.value' }, app, 'sit').errors.length);
+assert.ok(resolveDataRefs({ x: '@extra.one.value' }, 'com.other').errors.length);
+assert.ok(resolveDataRefs({ x: '@extra.one.value', y: '@example-amount.amount' }).errors.length);
 
 // 1. 当前库必须无 error（warning 允许：未核实/未登记密码等是真实状态）
 const issues = validateData();
@@ -25,12 +39,12 @@ assert.equal(new Set(phones).size, phones.length, '存在重复账号手机号')
 
 // 3. 引用解析：正常值
 const ok = resolveDataRefs({
-  phone: '@dcep-primary-account.phone',
-  amount: '@dcep-amount-small.amount',
+  phone: '@example-account.phone',
+  amount: '@example-amount.amount',
   literal: '0.01',
 });
 assert.deepEqual(ok.errors, []);
-assert.equal(ok.resolved.phone, '15129227815');
+assert.equal(ok.resolved.phone, '00000000000');
 assert.equal(ok.resolved.amount, '0.01');
 assert.equal(ok.resolved.literal, '0.01', '普通值应原样保留');
 
@@ -39,7 +53,7 @@ const badItem = resolveDataRefs({ x: '@no-such-item.phone' });
 assert.equal(badItem.errors.length, 1);
 assert.match(badItem.errors[0].message, /条目不存在/);
 
-const badField = resolveDataRefs({ x: '@dcep-primary-account.noSuchField' });
+const badField = resolveDataRefs({ x: '@example-account.noSuchField' });
 assert.equal(badField.errors.length, 1);
 assert.match(badField.errors[0].message, /没有字段/);
 
@@ -48,8 +62,8 @@ const maskedCase = {
   schemaVersion: '1.0',
   id: 'MASKED-001',
   title: 't',
-  app: 'cn.gov.pbc.dcep',
-  preconditions: { data: { receiverWalletId: '@dcep-accidental-account.walletId' } },
+  app: 'com.example',
+  preconditions: { data: { receiverWalletId: '@example-masked.walletId' } },
   steps: [{ id: 's1', ai: '输入钱包编号', expect: [{ type: 'textVisible', text: '确定' }] }],
 };
 const sr = standardizeCase(maskedCase);
@@ -76,30 +90,16 @@ assert.ok(
   '已存在的键盘表被误报',
 );
 
-// 7. 长数字本地校验：身份证校验位 + 银行卡 Luhn
-assert.equal(idCardValid('371726199102254018'), true, '李瑜身份证应通过');
-assert.equal(idCardValid('140226197711267068'), true, '唐鹏身份证应通过');
-assert.equal(idCardValid('350201199411273635'), true, '蒋兰身份证应通过');
-assert.equal(idCardValid('371726199102254019'), false, '改掉校验位应被抓到');
-assert.equal(idCardValid('37172619910225401'), false, '长度不足应被拒');
-assert.equal(luhnValid('6223093310080148441'), true, '浙商卡应通过 Luhn');
-assert.equal(luhnValid('6223093310080148442'), false, '改一位应被抓到');
-
-// 8. saveData 必须保住 tagDefs（老实现会把整块 tagDefs 写没）
-const backup = readFileSync(dataFilePath(), 'utf8');
-try {
-  const items = loadData();
-  const defs = loadTagDefs();
-  const defCount = Object.keys(defs).length;
-  assert.ok(defCount > 0, '前置条件：当前库应有 tagDefs');
-  saveData(items); // 不显式传 tagDefs，应自动沿用现有定义
-  assert.equal(Object.keys(loadTagDefs()).length, defCount, 'saveData 丢了 tagDefs');
-  assert.equal(loadData().length, items.length, 'saveData 丢了条目');
-  // 数据本身也要保持可读
-  assert.ok(getData('dcep-primary-account'), 'saveData 后条目丢失');
-} finally {
-  writeFileSync(dataFilePath(), backup, 'utf8');
-}
-assert.equal(readFileSync(dataFilePath(), 'utf8'), backup, '自测未能还原数据文件');
-
-console.log(`selftest-data OK：自检 ${issues.length} 条提示（0 错误）+ 引用解析 + 掩码拦截 + 写回不丢 tagDefs`);
+// Synthetic checksum vectors.
+assert.equal(idCardValid('000000000000000001'), true);
+assert.equal(idCardValid('000000000000000002'), false);
+assert.equal(idCardValid('0000'), false);
+assert.equal(luhnValid('0000000000000000'), true);
+assert.equal(luhnValid('0000000000000001'), false);
+const items = loadData();
+const defs = loadTagDefs();
+saveData(items);
+assert.deepEqual(loadTagDefs(), defs);
+assert.deepEqual(loadData(), items);
+assert.ok(getData('example-account'));
+console.log('selftest-data OK：合成数据、引用、环境隔离、键盘表与写回');

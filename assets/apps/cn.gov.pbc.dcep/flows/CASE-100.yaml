@@ -1,0 +1,47 @@
+id: CASE-100
+app: cn.gov.pbc.dcep
+title: 本行卡充钱包 0.01
+intent_steps:
+  - intent: 首页点击充钱包
+    assertions:
+      - fact: activity_equals
+        value: RechargeWalletActivity
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/ll_charge
+        hits: 1
+        misses: 0
+  - intent: 输入充值金额并点下一步
+    assertions:
+      - fact: text_visible
+        value: 浙商银行储蓄卡
+    input:
+      type: keypad
+      ref: amount
+      keyboard: amount
+  - intent: 支付密码完成充值
+    assertions:
+      - fact: text_visible
+        value: 充钱包成功
+  - intent: 完成回首页
+    assertions:
+      - fact: text_visible
+        value: 钱包资产
+assertions: []
+preconditions:
+  app:
+    state: keep
+  data:
+    amount: "@dcep-amount-small.amount"
+    payPwd: "@dcep-primary-account.payPwd"
+    keyboard: "@dcep-keyboard-pay.table"
+observations:
+  - ts: 2026-12-08T02:30:00.000Z
+    result: pass
+    note: 2026-12-08 真机通过：本行卡(浙商8755)充钱包 0.01，余额 317.66→317.67；结果页会弹指纹支付推荐框
+pages:
+  - home
+  - recharge
+  - result_recharge
+schemaVersion: 2

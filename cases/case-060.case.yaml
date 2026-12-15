@@ -1,0 +1,15 @@
+schemaVersion: "1.0"
+id: CASE-060
+title: 设置消费限额（单笔/日/年）
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+steps:
+  - id: page
+    ai: 卡背点钱包限额进入限额页
+    expect:
+      - { type: textVisible, text: "消费单笔限额" }
+  - id: adjust
+    ai: 点调整消费限额拖动滑杆后确定
+    expect:
+      - { type: textVisible, text: "限额设置成功" }

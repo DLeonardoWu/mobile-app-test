@@ -3,437 +3,932 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>mobile-app-test</title>
+<title>mtest · 移动测试工作台</title>
 <style>
-  :root {
-    --bg: #f5f5f7;
-    --card: #ffffff;
-    --text: #1d1d1f;
-    --text2: #6e6e73;
-    --line: #d2d2d7;
-    --line2: #e8e8ed;
-    --blue: #0071e3;
-    --green: #34c759;
-    --red: #ff3b30;
-    --orange: #ff9500;
-    --radius: 18px;
-    --shadow: 0 4px 20px rgba(0,0,0,.06);
-  }
-  * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
-  html, body { height: 100%; }
-  body {
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    display: flex;
-    min-height: 100vh;
-  }
-  aside {
-    width: 220px;
-    flex-shrink: 0;
-    padding: 28px 16px;
-    position: sticky; top: 0; height: 100vh;
-  }
-  .brand { padding: 0 12px 28px; }
-  .brand .t { font-size: 20px; font-weight: 650; letter-spacing: -.02em; }
-  .brand .s { font-size: 12px; color: var(--text2); margin-top: 4px; }
-  nav button {
-    display: flex; align-items: center; gap: 10px;
-    width: 100%; border: 0; background: transparent;
-    padding: 10px 14px; border-radius: 12px;
-    font-size: 14px; color: var(--text); font-family: inherit;
-    cursor: pointer; margin-bottom: 2px;
-    transition: background .2s ease, color .2s ease;
-  }
-  nav button:hover { background: rgba(0,0,0,.045); }
-  nav button.active { background: var(--blue); color: #fff; font-weight: 500; }
-  nav button .ic { width: 18px; text-align: center; opacity: .9; }
-  main { flex: 1; padding: 28px 36px 60px; max-width: 1160px; }
-
-  .hero h1 { font-size: 40px; font-weight: 650; letter-spacing: -.03em; margin: 0 0 4px; }
-  .hero p { color: var(--text2); font-size: 15px; margin: 0 0 26px; }
-
-  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
-  .stat { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 22px; min-width: 130px; }
-  .stat .n { font-size: 30px; font-weight: 650; letter-spacing: -.02em; }
-  .stat .l { font-size: 12px; color: var(--text2); margin-top: 2px; }
-
-  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 22px; margin-bottom: 14px; }
-  .card h3 { font-size: 16px; font-weight: 600; margin: 0 0 10px; letter-spacing: -.01em; }
-
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th { text-align: left; font-size: 12px; font-weight: 500; color: var(--text2); padding: 8px 10px; border-bottom: 1px solid var(--line2); }
-  td { padding: 12px 10px; border-bottom: 1px solid var(--line2); }
-  tr:last-child td { border-bottom: 0; }
-  tr.click { cursor: pointer; transition: background .15s; }
-  tr.click:hover td { background: #fafafd; }
-
-  .dim { color: var(--text2); }
-  .mono { font-family: "SF Mono", ui-monospace, Consolas, monospace; font-size: 12px; }
-
-  .tag { display: inline-block; padding: 2px 9px; border-radius: 100px; font-size: 11px; font-weight: 500;
-         background: #f0f0f5; color: var(--text2); margin-right: 6px; }
-  .tag.blue { background: rgba(0,113,227,.1); color: var(--blue); }
-  .tag.green { background: rgba(52,199,89,.12); color: #1a8f3e; }
-  .tag.red { background: rgba(255,59,48,.1); color: var(--red); }
-  .tag.orange { background: rgba(255,149,0,.12); color: #b36b00; }
-
-  .pillbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-  .pill { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 100px; padding: 6px 14px; font-size: 13px; cursor: pointer; font-family: inherit; transition: all .2s; }
-.seg { display: flex; gap: 4px; background: rgba(0,0,0,.045); padding: 4px; border-radius: 12px; margin-bottom: 14px; width: fit-content; }
-.seg button { border: none; background: transparent; color: var(--text2); font: inherit; font-size: 13px; padding: 7px 16px; border-radius: 9px; cursor: pointer; }
-.seg button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-.searchbox { width: 100%; box-sizing: border-box; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px 14px; font: inherit; font-size: 14px; margin-bottom: 14px; outline: none; }
-.searchbox:focus { border-color: var(--blue); }
-.pagegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-.pagegrid a { display: block; padding: 12px 14px; background: var(--card); border-radius: 12px; text-decoration: none; color: inherit; box-shadow: var(--shadow); }
-.pagegrid .pn { font-weight: 600; font-size: 14px; }
-.pagegrid .pm { font-size: 12px; color: var(--text2); margin-top: 3px; }
-  .pill:hover { border-color: var(--blue); color: var(--blue); }
-  .pill.on { background: var(--blue); color: #fff; border-color: var(--blue); }
-
-  a.link { color: var(--blue); text-decoration: none; }
-  a.link:hover { text-decoration: underline; }
-
-  .empty { color: var(--text2); padding: 40px; text-align: center; font-size: 14px; }
-  .crumb { color: var(--blue); font-size: 13px; margin-bottom: 14px; cursor: pointer; display: inline-block; }
+  * { box-sizing: border-box; }
+  .crumb { display: inline-flex; align-items: center; gap: 4px; color: var(--blue); font-size: 13px; cursor: pointer; margin-bottom: 12px; }
   .crumb:hover { text-decoration: underline; }
 
-  .grid2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .card { background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 12px; font-size: 14px; font-weight: 620; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; }
+  .card h3 .sub { font-weight: 400; color: var(--text3); font-size: 12px; }
 
-  .issue { padding: 12px 0; border-bottom: 1px solid var(--line2); }
-  .issue:last-child { border-bottom: 0; }
-  .issue .row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-  .issue .sym { font-size: 13px; color: var(--text); }
-  .issue .fix { font-size: 13px; color: #1a8f3e; margin-top: 3px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .stat { background: var(--bg2); border: 1px solid var(--line2); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow); }
+  .stat .n { font-size: 26px; font-weight: 660; letter-spacing: -.02em; line-height: 1.15; }
+  .stat .l { font-size: 11.5px; color: var(--text3); margin-top: 2px; }
+  .stat.good .n { color: #1a8f3e; } .stat.bad .n { color: var(--red); } .stat.warn .n { color: #b36b00; }
 
-  .anchor { display: flex; gap: 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line2); font-size: 13px; }
-  .anchor:last-child { border-bottom: 0; }
-  .anchor .i { min-width: 110px; color: var(--text2); }
-  .anchor .k { flex: 1; }
-
-  .step { display: flex; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line2); }
-  .step:last-child { border-bottom: 0; }
-  .step .no { width: 28px; height: 28px; border-radius: 50%; background: var(--blue); color: #fff;
-              display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0; }
-  .step .body { flex: 1; }
-  .step .body .n { font-weight: 550; font-size: 14px; }
-  .step .body .note { font-size: 13px; color: var(--text2); margin-top: 3px; }
-  .step .body img { max-width: 240px; width: 100%; border-radius: 12px; border: 1px solid var(--line2); margin-top: 10px; display: block; cursor: zoom-in; transition: opacity .2s; }
-  .step .body img:hover { opacity: .88; }
-  #lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: none; align-items: center; justify-content: center; z-index: 999; cursor: zoom-out; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-  #lightbox.show { display: flex; }
-  #lightbox img { max-width: 88vw; max-height: 88vh; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
-
-  .btn { border: 0; border-radius: 100px; padding: 10px 22px; font-size: 14px; font-weight: 500;
-         font-family: inherit; background: var(--blue); color: #fff; cursor: pointer; transition: opacity .2s; }
-  .btn:hover { opacity: .85; }
-
-  #liveImg { max-width: 100%; border-radius: 14px; border: 1px solid var(--line2); margin-top: 16px; }
-
-  @media (max-width: 760px) {
-    body { flex-direction: column; }
-    aside { width: auto; height: auto; position: static; padding: 16px; }
-    main { padding: 20px 18px 50px; }
-    .hero h1 { font-size: 30px; }
+  /* ---------- 控件 ---------- */
+  .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .seg { display: inline-flex; gap: 2px; background: rgba(120,120,128,.14); padding: 3px; border-radius: 10px; }
+  .seg button { border: 0; background: transparent; font: inherit; font-size: 12.5px; padding: 6px 14px; border-radius: 8px; color: var(--text2); cursor: pointer; transition: all .16s; }
+  .seg button.on { background: var(--bg2); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.10); }
+  .search {
+    flex: 1; min-width: 200px; border: 1px solid var(--line); background: var(--bg2); border-radius: 10px;
+    padding: 8px 12px; font: inherit; font-size: 13px; outline: none; transition: border-color .16s, box-shadow .16s;
   }
+  .search:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,113,227,.12); }
+  .chipbar { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    border: 1px solid var(--line); background: var(--bg2); color: var(--text2); border-radius: 100px;
+    padding: 4px 11px; font-size: 12px; cursor: pointer; font-family: inherit; transition: all .16s;
+  }
+  .chip:hover { border-color: var(--blue); color: var(--blue); }
+  .chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+  select.mini { border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; font: inherit; font-size: 12px; background: var(--bg2); }
+
+  /* ---------- 徽章 ---------- */
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 100px; font-size: 11px; font-weight: 550; white-space: nowrap; }
+  .b-pass { background: rgba(52,199,89,.14); color: #1a8f3e; }
+  .b-fail { background: rgba(255,59,48,.12); color: #c4271d; }
+  .b-blocked { background: rgba(255,149,0,.16); color: #9a5b00; }
+  .b-none { background: rgba(120,120,128,.12); color: var(--text3); }
+  .b-blue { background: rgba(0,113,227,.10); color: #0059b3; }
+  .b-purple { background: rgba(175,82,222,.12); color: #7b34a8; }
+  .b-gray { background: rgba(120,120,128,.12); color: var(--text2); }
+  .mono { font-family: "SF Mono", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+
+  /* ---------- 列表（固定高度 + 吸顶表头 + 分页） ---------- */
+  .listwrap { border: 1px solid var(--line2); border-radius: 12px; background: var(--bg2); }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+  thead th {
+    position: sticky; top: 0; z-index: 2; background: #fbfbfd; text-align: left;
+    font-size: 11.5px; font-weight: 550; color: var(--text3); padding: 9px 12px; border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(6px);
+  }
+  tbody td { padding: 11px 12px; border-bottom: 1px solid var(--line2); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr.click { cursor: pointer; transition: background .12s; }
+  tbody tr.click:hover { background: #f7f9ff; }
+  .t-title { font-weight: 520; }
+  .t-sub { color: var(--text3); font-size: 11.5px; margin-top: 2px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 4px 0; color: var(--text2); font-size: 12px; }
+  .pager button { border: 1px solid var(--line); background: var(--bg2); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .pager button:disabled { opacity: .38; cursor: default; }
+  .pager .mid { display: inline-flex; align-items: center; gap: 8px; }
+
+  /* ---------- 调用链 ---------- */
+  .chain { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding: 4px 2px 8px; }
+  .chain .node { min-width: 158px; background: #fbfbfd; border: 1px solid var(--line2); border-radius: 12px; padding: 10px 12px; }
+  .chain .node .k { font-size: 10.5px; color: var(--text3); letter-spacing: .04em; text-transform: uppercase; }
+  .chain .node .v { font-size: 13px; font-weight: 600; margin-top: 3px; word-break: break-all; }
+  .chain .node .d { font-size: 11.5px; color: var(--text2); margin-top: 4px; }
+  .chain .arrow { display: flex; align-items: center; padding: 0 8px; color: var(--text3); font-size: 15px; flex-shrink: 0; }
+  .chain .node.hl { border-color: rgba(0,113,227,.45); background: rgba(0,113,227,.05); }
+  .chain .node.miss { border-style: dashed; }
+  .taglist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+  /* ---------- 步骤 / 坑 / 数据 ---------- */
+  .steps { display: flex; flex-direction: column; }
+  .steprow { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line2); }
+  .steprow:last-child { border-bottom: 0; }
+  .steprow .no { width: 24px; height: 24px; border-radius: 50%; background: rgba(0,113,227,.1); color: var(--blue); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 650; flex-shrink: 0; }
+  .steprow .bd { flex: 1; min-width: 0; }
+  .steprow .in { font-size: 11.5px; color: var(--text2); margin-top: 4px; }
+  .steprow .in code { background: rgba(120,120,128,.1); padding: 1px 5px; border-radius: 5px; font-family: "SF Mono", ui-monospace, monospace; font-size: 11px; }
+
+  .issue { padding: 11px 0; border-bottom: 1px solid var(--line2); }
+  .issue:last-child { border-bottom: 0; }
+  .issue .top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+  .issue .sym { font-size: 13px; }
+  .issue .fix { font-size: 12.5px; color: #1a8f3e; margin-top: 4px; }
+  .issue .sc { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+  .kv { width: 100%; font-size: 12.5px; }
+  .kv td { padding: 6px 0; border-bottom: 1px solid var(--line2); }
+  .kv tr:last-child td { border-bottom: 0; }
+  .kv td:first-child { color: var(--text3); width: 150px; }
+
+  /* ---------- 键盘表 ---------- */
+  .kbscreen { margin-bottom: 18px; }
+  .kbscreen .hdr { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .kbscreen .hdr .nm { font-size: 15px; font-weight: 620; }
+  .kbmap { border: 1px solid var(--line2); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; background: #fbfbfd; }
+  .kbmap .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .kbgrid { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .kbrow { display: flex; gap: 6px; flex-wrap: wrap; }
+  .key { min-width: 46px; height: 40px; border-radius: 8px; background: var(--bg2); border: 1px solid var(--line);
+         display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+  .key .lb { font-size: 13px; font-weight: 600; }
+  .key .xy { font-size: 9px; color: var(--text3); margin-top: 1px; }
+  details.hist > summary { cursor: pointer; color: var(--text2); font-size: 12.5px; padding: 6px 0; }
+  details.hist > summary:hover { color: var(--blue); }
+
+  /* ---------- 报告 ---------- */
+  .dayhead { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; font-size: 12px; color: var(--text3); }
+  .dayhead .ln { flex: 1; height: 1px; background: var(--line2); }
+  .dayhead .dt { font-weight: 600; color: var(--text2); letter-spacing: .02em; }
+  .runrow { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; cursor: pointer; }
+  .runrow:hover { background: #f7f9ff; }
+  .runrow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .runrow .tm { font-size: 11.5px; color: var(--text3); font-variant-numeric: tabular-nums; }
+
+  .shot { max-width: 220px; width: 100%; border-radius: 10px; border: 1px solid var(--line2); margin-top: 8px; display: block; cursor: zoom-in; transition: opacity .15s; }
+  .shot:hover { opacity: .88; }
+  #lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none; align-items: center; justify-content: center; z-index: 999; cursor: zoom-out; backdrop-filter: blur(10px); }
+  #lightbox.show { display: flex; }
+  #lightbox img { max-width: 90vw; max-height: 88vh; border-radius: 14px; box-shadow: 0 24px 70px rgba(0,0,0,.5); }
+
+  .pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .pane-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 4px; scrollbar-gutter: stable; }
+  .scroll { border: 1px solid var(--line2); border-radius: 12px; background: var(--bg2); }
+  .scroll.flush { border: 0; border-radius: 0; }
+  .empty { color: var(--text3); padding: 44px; text-align: center; font-size: 13px; }
+  .bar { height: 6px; border-radius: 100px; background: rgba(120,120,128,.14); overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--green); border-radius: 100px; }
+  .bar.low > i { background: var(--orange); }
+  .bar.bad > i { background: var(--red); }
+  .hint { font-size: 12px; color: var(--text3); line-height: 1.7; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+
+  .choice { display:grid; grid-template-columns:auto minmax(130px,auto) 1fr auto; align-items:center; gap:14px; padding:13px 0; border-top:1px solid var(--line2); cursor:pointer; font-size:13px; }
+  .choice input { accent-color:var(--blue); width:16px; height:16px; }
+  .choice b { color:var(--blue); font-size:12px; }
+  .choice small { display:block; color:var(--text2); }
+  .batch-actions { margin-top:14px; font-size:13px; }
+  .batch-actions button,.batch-actions a { margin-left:auto; text-decoration:none; }
+  .primary { background:var(--blue); color:white; font:inherit; padding:9px 20px; border:0; border-radius:9px; cursor:pointer; }
+  .primary:disabled { opacity:.45; cursor:default; }
+  #batchError { font-size:13px; color:#a54a00; margin-top:6px; }
+  .batch-history { width:100%; border:0; background:transparent; text-align:left; font:inherit; font-size:13px; }
+  @media(max-width:650px){.choice { grid-template-columns:auto 1fr auto; gap:6px; }.choice span:nth-child(3){grid-row:2;grid-column:2/4}.card h3{flex-wrap:wrap}.mono{overflow-wrap:anywhere}}
+  .spec { margin-top: 6px; line-height: 1.6; overflow-wrap: anywhere; }
+  .spec summary { cursor: pointer; color: var(--blue); font-weight: 550; }
+  .spec ol { padding-inline-start: 20px; margin-block: 8px; }
+  .spec p { margin-block: 8px; }
+  #covRows td { vertical-align: top; }
+  #covRows td:last-child { max-width: 265px; overflow-wrap: anywhere; }
+  .manual-check { margin-top: 6px; color: var(--text2); line-height: 1.6; white-space: normal; }
 </style>
+<link rel="stylesheet" href="/panel.css">
 </head>
 <body>
 <aside>
   <div class="brand">
-    <div class="t">mobile-app-test</div>
-    <div class="s">语义资产 · 真机测试</div>
+    <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="11" fill="#136A5F"/><path d="M9 24V12l9 8 9-8v12" stroke="white" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="18" cy="11" r="2.3" fill="#99E5C0"/></svg>
+    <div><strong>mtest</strong><small>移动测试工作台</small></div>
   </div>
-  <nav>
-    <button data-tab="cases" class="active"><span class="ic">▤</span>用例</button>
-    <button data-tab="assets"><span class="ic">◈</span>资产</button>
-    <button data-tab="data"><span class="ic">◫</span>测试数据</button>
-    <button data-tab="kb"><span class="ic">⌘</span>键盘表</button>
-    <button data-tab="reports"><span class="ic">▥</span>报告</button>
-    <button data-tab="live"><span class="ic">◉</span>实时屏幕</button>
+  <nav aria-label="主导航">
+    <span class="nav-caption">工作台</span>
+    <button data-tab="overview">测试总览</button>
+    <button data-tab="coverage">目标用例</button>
+    <button data-tab="cases">工程用例</button>
+    <button data-tab="batch">批量回归</button>
+    <button data-tab="reports">执行报告</button>
+    <span class="nav-caption">资源管理</span>
+    <button data-tab="assets">资产库</button>
+    <button data-tab="data">测试数据</button>
   </nav>
+  <div class="sidefoot"><i></i> 本地工作区 <small>127.0.0.1</small></div>
 </aside>
+<div class="workspace">
+<header class="appbar">
+  <div class="location">mtest <span>/</span><b id="currentTab">测试总览</b></div>
+  <button id="quickSearch" class="push" aria-label="搜索目标与工程用例" aria-keyshortcuts="Control+k">搜索用例</button>
+  <span id="synced"></span><button id="refresh" title="重新读取当前页面" aria-label="刷新数据">刷新</button>
+</header>
 <main id="main"></main>
-<div id="lightbox" onclick="this.classList.remove('show')"><img></div>
-<script>
-const $ = (s) => document.querySelector(s);
-const main = $('#main');
-function openLightbox(src) {
-  const lb = document.getElementById('lightbox');
-  lb.querySelector('img').src = src;
-  lb.classList.add('show');
-}
-const api = (p) => fetch(p).then(r => r.json());
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+</div>
+<dialog id="finder" aria-label="全局用例搜索">
+ <section><div><input type="search" autocomplete="off" id="findText" placeholder="输入编号、用例名或模块" aria-label="搜索用例"><button class="chip" onclick="this.closest('dialog').close()">关闭</button></div>
+ <div id="findList"></div><footer>↑ ↓ 选择　Enter 打开　Esc 关闭</footer></section>
+</dialog>
+<div id="lightbox" onclick="this.classList.remove('show')"><img alt=""></div>
 
-function hero(title, sub) { return '<div class="hero"><h1>' + title + '</h1><p>' + sub + '</p></div>'; }
-let appFilter = '';
-let tagFilter = '';
-function pills(apps) {
-  const all = ['', ...apps];
-  return '<div class="pillbar">' + all.map(a =>
-    '<button class="pill' + (appFilter === a ? ' on' : '') + '" onclick="pickApp(\'' + esc(a) + '\')">' + esc(a || '全部') + '</button>'
-  ).join('') + '</div>';
+<script src="/dashboard.js"></script>
+<script>
+/* ============ 基础工具 ============ */
+const $ = (s) => document.querySelector(s);
+const mainEl = document.getElementById('main');
+// 视图外壳：统一套 pane（固定）+ pane-body（唯一滚动区），页面本身永不滚动
+const main = {
+  set innerHTML(html) { mainEl.innerHTML = '<div class="pane"><div class="pane-body">' + html + '</div></div>'; },
+};
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stalePanel = '当前面板服务版本较旧，请重启本项目的 Web 服务后刷新。';
+async function api(path) {
+  const view=currentView;
+  const headers=refreshRequested?{'X-Mtest-Refresh':'1'}:{};
+  const r = await fetch(path,{signal:navController?.signal,headers});
+  if (r.status === 404 && ['/api/coverage', '/api/routes', '/api/batches'].includes(path)) throw new Error(stalePanel);
+  if (!r.ok) { let e = ''; try { e = (await r.json()).error || ''; } catch {} throw new Error(e || ('HTTP ' + r.status)); }
+  const data = await r.json();
+  if(view!==currentView) throw new DOMException('页面已切换','AbortError');
+  // 旧服务也会从磁盘读取新版 HTML。没有预检结果时，不允许按检查通过处理。
+  const rows = path === '/api/cases' ? data : path.startsWith('/api/case-detail?') ? [data] : [];
+  for (const row of rows) {
+    if (!Array.isArray(row.replayErrors)) row.replayErrors = [stalePanel];
+  }
+  return data;
 }
-function pickApp(a) {
-  appFilter = a;
-  const active = document.querySelector('nav button.active');
-  tabs[active ? active.dataset.tab : 'cases']();
+const fmtTime = (t) => t && !Number.isNaN(Date.parse(t))
+  ? new Date(t).toLocaleString('sv-SE', { timeZone: 'Asia/Hong_Kong' }) : '';
+const fmtDate = (t) => (t || '').slice(0, 10);
+const RESULT = { queued:['b-none','排队中'], skipped:['b-none','未执行'], cancelled:['b-blocked','已停止'], pass: ['b-pass', '通过'], fail: ['b-fail', '失败'], blocked: ['b-blocked', '阻塞'], running: ['b-blue', '进行中'] };
+function badge(result) {
+  if (!result) return '<span class="badge b-none">未执行</span>';
+  const [cls, label] = RESULT[result] || ['b-none', result];
+  return '<span class="badge ' + cls + '">' + esc(label) + '</span>';
+}
+function openLightbox(src) {
+  const lb = $('#lightbox'); lb.querySelector('img').src = src; lb.classList.add('show');
+}
+function hero(title, sub) { return '<div class="hero"><h1>' + esc(title) + '</h1><p>' + esc(sub) + '</p></div>'; }
+function statCard(label, n, tone) {
+  return '<div class="stat' + (tone ? ' ' + tone : '') + '"><div class="n">' + n + '</div><div class="l">' + esc(label) + '</div></div>';
 }
 function loading() { main.innerHTML = '<div class="empty">加载中…</div>'; }
-function empty(t) { main.innerHTML = '<div class="empty">' + esc(t) + '</div>'; }
+function fail(e) { if (e?.name==='AbortError') return; main.innerHTML = '<div class="empty">加载失败：' + esc(e.message) + ' <button class="chip" onclick="refreshView()">重试</button></div>'; }
+function crumb() {
+  return '<button class="crumb" onclick="goBack()">‹ 返回'+esc(tabTitles[TAB])+'</button>';
+}
 
+/* 分页状态：每个列表独立 */
+const LS = {
+  coverage: { page: 1, size: 20 },
+  cases: { page: 1, size: 20 },
+  pages: { page: 1, size: 20 },
+  issues: { page: 1, size: 20 },
+  data: { page: 1, size: 20 },
+  timeline: { page: 1, size: 20 },
+};
+function pagerHtml(id, total) {
+  const st = LS[id];
+  const pages = Math.max(1, Math.ceil(total / st.size));
+  if (st.page > pages) st.page = pages;
+  const sizes = [20, 50, 100].map(s => '<option value="' + s + '"' + (s === st.size ? ' selected' : '') + '>' + s + '</option>').join('');
+  return '<div class="pager"><div>共 ' + total + ' 条 · 每页 <select class="mini" onchange="setSize(\'' + id + '\',this.value)">' + sizes + '</select> 条</div>' +
+    '<div class="mid"><button ' + (st.page <= 1 ? 'disabled' : '') + ' onclick="setPage(\'' + id + '\',' + (st.page - 1) + ')">上一页</button>' +
+    '<span>' + st.page + ' / ' + pages + '</span>' +
+    '<button ' + (st.page >= pages ? 'disabled' : '') + ' onclick="setPage(\'' + id + '\',' + (st.page + 1) + ')">下一页</button></div></div>';
+}
+function slicePage(id, arr) {
+  const st = LS[id];
+  const start = (st.page - 1) * st.size;
+  return arr.slice(start, start + st.size);
+}
+function setPage(id,p) {
+  LS[id].page=Math.max(1,p);
+  rerender();
+  const pane=$('.pane-body');
+  if(pane) pane.scrollTop=0;
+}
+function setSize(id, s) { LS[id].size = Number(s) || 20; setPage(id,1); }
+
+/* ============ 路由 ============ */
+let TAB = 'overview';
+let rerender = () => {};
+/* ============ 用例 ============ */
+let casesCache = null, caseQ = '', caseApp = '';
+const targetFilters = {};
+function targetSpec(r) {
+  if (!r.steps?.length) return '';
+  return '<details class="spec"><summary>查看 '+r.steps.length+' 步及验收条件</summary>'+
+    '<p><b>前置条件</b>　'+esc(r.prerequisite)+'</p><p><b>入口</b>　'+esc(r.entry)+'</p>'+
+    '<ol>'+r.steps.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>'+
+    '<p><b>预期结果</b>　'+esc(r.expected)+'</p>'+(r.caution?'<p class="hint">'+esc(r.caution)+'</p>':'')+'</details>';
+}
+async function tabCoverage() {
+  let data;
+  try { data = await api('/api/coverage'); } catch (e) { return fail(e); }
+  if (TAB !== 'coverage') return;
+  if (!data) { main.innerHTML = hero('目标用例','尚未导入用例目录'); return; }
+  const options = (label, values) => '<option value="">' + label + '</option>' +
+    [...new Set(values)].map(v => '<option>' + esc(v) + '</option>').join('');
+  const counts = data.counts;
+  const scope = data.inScope ?? data.total;
+  const rate = scope ? ((counts['通过'] + counts['失败']) * 100 / scope).toFixed(1) + '%' : '—';
+  main.innerHTML = hero('目标用例', '已完整判定 '+(counts['通过'] + counts['失败'])+' / '+scope+' 条 · 判定率 '+rate+'。展开用例查看操作步骤和验收条件。') +
+    '<section class="card target-filters">'+targetHeader(data)+
+    '<div class="toolbar"><select class="mini" id="covStage" aria-label="沉淀状态">' + options('全部沉淀状态',data.rows.map(r=>r.stage)) +
+    '</select><select class="mini" id="covStatus" aria-label="核查结论" hidden>' + options('全部结论',Object.keys(counts)) +
+    '</select><select class="mini" id="covBatch">' + options('全部批次',data.rows.map(r=>r.batch)) +
+    '</select><select class="mini" id="covCategory">' + options('全部原因',data.rows.map(r=>r.category)) +
+    '</select><input id="covQuery" type="search" aria-label="搜索目标用例" class="search" placeholder="搜序号、模块、案例或原因"></div></section><div id="covRows"></div>';
+  function render() {
+    document.querySelectorAll('#targetStates button').forEach(b=>{
+      const selected=b.dataset.status===$('#covStatus').value;
+      b.classList.toggle('on',selected); b.setAttribute('aria-pressed',String(selected));
+    });
+    const q = $('#covQuery').value.trim().toLowerCase();
+    const onlyLatest = $('#covLatest')?.checked;
+    const rows = data.rows.filter(r =>
+      (!onlyLatest || r.checked) &&
+      (!$('#covPending').checked || (!r.scriptId && r.status!=='暂跳')) &&
+      (!$('#covAdded')?.checked || r.added) &&
+      (!$('#covStage').value || r.stage === $('#covStage').value) &&
+      (!$('#covStatus').value || r.status === $('#covStatus').value) &&
+      (!$('#covBatch').value || r.batch === $('#covBatch').value) &&
+      (!$('#covCategory').value || r.category === $('#covCategory').value) &&
+      (!q || (/^\d+$/.test(q) ? Number(q) === r.number :
+        [r.id,r.module,r.feature,r.title,r.note,r.preflight,r.scriptId,r.script,r.prerequisite,r.entry,r.expected,...(r.steps||[])].some(s=>s?.toLowerCase().includes(q)))));
+    const pager = pagerHtml('coverage', rows.length);
+    $('#covRows').innerHTML = '<div class="listwrap"><table><thead><tr><th>编号</th><th>目标用例</th><th>结论</th><th>真机证据或所缺条件</th><th>工程沉淀</th></tr></thead><tbody>' +
+      slicePage('coverage', rows).map(r=> {
+        const tone = {'通过':'pass','失败':'fail','部分验证':'blue','阻塞':'blocked'}[r.status] || 'none';
+        return '<tr><td class="mono">'+esc(r.id)+'<div class="t-sub">行 '+r.line+'</div></td>' +
+          '<td style="white-space:normal;width:26%">'+esc(r.title)+'<div class="t-sub">'+esc(r.module)+' / '+esc(r.grade)+' / '+esc(r.priority)+'</div>'+targetSpec(r)+'</td>' +
+          '<td><span class="badge b-'+tone+'">'+esc(r.status)+'</span><div class="t-sub">'+esc(r.category)+'</div></td>' +
+          '<td style="white-space:normal;width:35%">'+esc(r.note)+'</td>' +
+          '<td style="white-space:normal"><strong>'+esc(r.stage)+'</strong>'+
+          (r.scriptId?'<div><button class="chip" data-script="'+esc(r.scriptId)+'">'+esc(r.scriptId)+' 详情</button></div>':'')+
+          (r.priorChecks?.length ? '<div class="t-sub">已关联历史人工验收</div>' : '')+
+          (r.runs ? '<div class="hint">工程记录 '+r.runs+' 次 · 最近 '+badge(r.lastResult)+'</div>' : '')+
+          (r.stage!=='预检通过'&&r.scriptId?'<div class="hint">'+esc(r.preflight)+'</div>':'')+
+          (r.conflict?'<div class="hint">同号脚本　'+esc(r.conflict)+'</div>':'')+'</td></tr>';
+      }).join('') + (rows.length ? '' : '<tr><td colspan="5">没有符合条件的案例</td></tr>') +
+      '</tbody></table></div>' + pager;
+  }
+  rerender = render;
+  $('#covRows').onclick = e => {
+    const script = e.target.closest('[data-script]');
+    if (script) showCaseDetail(script.dataset.script);
+  };
+  $('#targetStates').onclick=e=>{
+    const btn=e.target.closest('button');
+    if(btn) { $('#covStatus').value=btn.dataset.status; $('#covStatus').oninput(); }
+  };
+  for (const id of ['covPending','covAdded','covLatest','covStage','covStatus','covBatch','covCategory','covQuery']) {
+    const control = $('#'+id);
+    if (!control) continue;
+    const prop = control.type === 'checkbox' ? 'checked' : 'value';
+    if (id in targetFilters) control[prop] = targetFilters[id];
+    control.oninput = () => { targetFilters[id] = control[prop]; LS.coverage.page = 1; render(); };
+  }
+  render();
+}
+
+let caseScope = 'all';
+function openPrior() { goCases('prior'); }
+const scopeNames = {all:'全部工程用例',attention:'失败或阻塞',running:'进行中',prior:'有历史验收',onlyPrior:'仅有历史验收',missing:'无关联记录',
+  notRun:'脚本未执行',pass:'最近通过',fail:'最近失败',blocked:'最近阻塞'};
+function caseMatches(row) {
+  const hasEvidence = !!row.priorChecks?.length;
+  if (caseScope === 'attention') return ['fail','blocked'].includes(row.lastResult);
+  if (caseScope === 'prior') return hasEvidence;
+  if (caseScope === 'onlyPrior') return hasEvidence && !row.runs;
+  if (caseScope === 'missing') return !hasEvidence && !row.runs;
+  if (caseScope === 'notRun') return !row.runs;
+  return !caseScope || caseScope === 'all' || row.lastResult === caseScope;
+}
+function evidenceCard(rows) {
+  if (!rows?.length) return '';
+  return '<div class="card" id="priorChecks"><h3>历史人工验收</h3>'+rows.map(r=>
+    '<div class="hint">'+esc(r.date)+' · 第 '+r.round+' 批 · '+esc(r.source)+'</div><p>'+esc(r.note)+'</p>').join('')+
+    '<div class="hint">保留当次验收范围。工程执行结果单独记录，可能与后续版本的脚本覆盖范围不同。</div></div>';
+}
 async function tabCases() {
   loading();
-  const all = await api('/api/cases');
-  if (!all.length) return empty('（无用例）');
-  const apps = [...new Set(all.map(c => c.app))];
-  const cases = appFilter ? all.filter(c => c.app === appFilter) : all;
-  const aiTotal = cases.reduce((a, c) => a + (c.aiSteps || 0), 0);
-  main.innerHTML = hero('用例', '全部测试用例 · 点击查看详情') +
-    pills(apps) +
-    '<div class="stats">' +
-      '<div class="stat"><div class="n">' + cases.length + '</div><div class="l">用例数</div></div>' +
-      '<div class="stat"><div class="n">' + aiTotal + '</div><div class="l">语义步骤合计</div></div>' +
-    '</div>' +
-    '<div class="card"><table><tr><th>ID</th><th>标题</th><th>app</th><th>步骤</th><th>语义步骤</th></tr>' +
-    cases.map(c => '<tr class="click" onclick="showCase(\'' + esc(c.file) + '\')"><td class="mono">' + esc(c.id) + '</td><td>' + esc(c.title) + '</td><td class="dim">' + esc(c.app) + '</td><td>' + c.steps + '</td><td>' + c.aiSteps + '</td></tr>').join('') +
-    '</table></div>';
+  try { casesCache = await api('/api/cases'); } catch (e) { return fail(e); }
+  renderCases();
 }
+function appChips(apps, cur, fn) {
+  return '<div class="chipbar">' + [''].concat(apps).map(a =>
+    '<button class="chip' + (cur === a ? ' on' : '') + '" onclick="' + fn + '(\'' + esc(a) + '\')">' + esc(a || '全部 app') + '</button>').join('') + '</div>';
+}
+function renderCases() {
+  rerender=renderCases;
+  const apps = [...new Set((casesCache || []).map(c => c.app).filter(Boolean))];
+  const q = caseQ.trim().toLowerCase();
+  const rows = (casesCache || []).filter(c =>
+    caseMatches(c) && (!caseApp || c.app === caseApp) &&
+    (!q || [c.id, c.title, c.app, c.file].some(v => String(v || '').toLowerCase().includes(q))));
+  const pager = pagerHtml('cases',rows.length);
+  const page = slicePage('cases', rows);
+  main.innerHTML = hero('工程用例', '当前 '+rows.length+' / '+casesCache.length+' 个脚本，含通用用例。最近结果按执行报告统计，历史验收单独标记。') +
+    '<div class="toolbar">' + appChips(apps, caseApp, 'pickCaseApp') +
+      '<select class="mini" id="caseScope" aria-label="执行及历史验收筛选">'+Object.entries(scopeNames).map(([k,t])=>
+        '<option value="'+k+'" '+(caseScope===k?'selected':'')+'>'+t+'</option>').join('')+'</select>'+
+      '<input class="search" type="search" aria-label="搜索工程用例" id="q" placeholder="搜 ID / 标题 / 文件名…" value="' + esc(caseQ) + '"><button class="chip" onclick="goCases()">清空条件</button></div>' +
+    '<div class="listwrap"><table><thead><tr>' +
+      '<th style="width:74px">最近结果</th><th style="width:100px">ID</th><th>标题</th>' +
+      '<th style="width:100px">回放预检</th><th style="width:76px" class="num">步骤</th><th style="width:76px" class="num">断言</th>' +
+      '<th style="width:82px" class="num">执行</th><th style="width:150px">最近执行</th>' +
+    '</tr></thead><tbody>' +
+    (page.length ? page.map(c =>
+      '<tr class="click" tabindex="0" onclick="showCaseDetail(\'' + esc(c.id) + '\')">' +
+        '<td>' + badge(c.lastResult) + (c.priorChecks?.length?'<div class="t-sub">历史验收</div>':'') + '</td>' +
+        '<td class="mono">' + esc(c.id) + '</td>' +
+        '<td><div class="t-title">' + esc(c.title) + '</div><div class="t-sub">' + esc(c.file) + '</div></td>' +
+        '<td>' + (!c.sedimented ? '<span class="badge b-none">无流程</span>' : c.manualChecks
+          ? '<span class="badge b-purple">需人工核对</span>' : c.replayErrors.length
+          ? '<span class="badge b-blocked" title="' + esc(c.replayErrors.join('；')) + '">需补齐</span>'
+          : '<span class="badge b-blue">检查通过</span>') + '</td>' +
+        '<td class="num">' + c.steps + '</td><td class="num">' + c.assertions + '</td>' +
+        '<td class="num">' + (c.runs || '—') + '</td>' +
+        '<td class="t-sub">' + esc(fmtTime(c.lastTime) || '—') + '</td>' +
+      '</tr>').join('') : '<tr><td colspan="8"><div class="empty">没有匹配的用例</div></td></tr>') +
+    '</tbody></table></div>' + pager;
+  $('#caseScope').onchange = e => { caseScope = e.target.value; LS.cases.page = 1; renderCases(); };
+  const box = $('#q');
+  box.oninput = e => {
+    if (e.isComposing) return;
+    caseQ = box.value;
+    const pos = box.selectionStart;
+    LS.cases.page = 1;
+    renderCases();
+    const next = $('#q');
+    next.focus();
+    next.setSelectionRange(pos, pos);
+  };
+}
+function pickCaseApp(a) { caseApp = a; LS.cases.page = 1; renderCases(); }
 
-async function showCase(file) {
+/* ============ 用例详情（调用链） ============ */
+async function loadCaseDetail(caseId) {
   loading();
-  const r = await fetch('/api/case?file=' + encodeURIComponent(file)).then(x => x.json());
-  if (r.error) return empty(r.error);
-  main.innerHTML = '<div class="crumb" onclick="tabCases()">‹ 用例</div>' +
-    hero(r.id, r.title || '') +
-    '<div class="card"><pre class="mono" style="white-space:pre-wrap;margin:0">' + esc(JSON.stringify(r.raw, null, 2)) + '</pre></div>';
+  let d;
+  try { d = await api('/api/case-detail?caseId=' + encodeURIComponent(caseId)); } catch (e) { return fail(e); }
+  const c = d.case || {};
+  const flow = d.flow;
+  const steps = (c.raw && c.raw.steps) || [];
+  const pre = (c.raw && c.raw.preconditions) || {};
+  const chain =
+    '<div class="chain">' +
+      '<div class="node hl"><div class="k">用例</div><div class="v mono">' + esc(c.id) + '</div><div class="d">' + steps.length + ' 步 · ' + (c.assertions || 0) + ' 断言</div></div>' +
+      '<div class="arrow">→</div>' +
+      (flow
+        ? '<div class="node hl"><div class="k">流程资产</div><div class="v mono">' + esc(flow.id) + '</div><div class="d">' + (flow.intent_steps || []).length + ' 步 · ' + (d.flowSummary?.assertions || 0) + ' 断言 · ' + (flow.observations || []).length + ' 观测</div></div>'
+        : '<div class="node miss"><div class="k">流程资产</div><div class="v">未沉淀</div><div class="d">执行后可用 asset import 登记</div></div>') +
+      '<div class="arrow">→</div>' +
+      '<div class="node"><div class="k">经过页面</div><div class="v">' + (d.pages || []).length + ' 个</div>' +
+        '<div class="taglist">' + ((d.pages || []).length ? d.pages.map(p => '<span class="badge b-gray">' + esc(p) + '</span>').join('') : '<span class="hint">—</span>') + '</div></div>' +
+      '<div class="arrow">→</div>' +
+      '<div class="node"><div class="k">键盘表</div><div class="v">' + (d.kb || []).length + ' 张</div>' +
+        '<div class="taglist">' + ((d.kb || []).length ? d.kb.map(k => '<span class="badge b-purple">' + esc(k) + '</span>').join('') : '<span class="hint">未使用</span>') + '</div></div>' +
+      '<div class="arrow">→</div>' +
+      '<div class="node"><div class="k">数据引用</div><div class="v">' + (d.data || []).length + ' 条</div>' +
+        '<div class="taglist">' + ((d.data || []).length ? d.data.map(x => '<span class="badge b-blue" title="' + esc(x.ref) + '">' + esc(x.id) + '</span>').join('') : '<span class="hint">无</span>') + '</div></div>' +
+      '<div class="arrow">→</div>' +
+      '<div class="node"><div class="k">已知问题</div><div class="v">' + (d.issues || []).length + ' 条</div><div class="d">按 scope 过滤</div></div>' +
+    '</div>';
+
+  const stepsHtml = steps.map((s, i) =>
+    '<div class="steprow"><div class="no">' + (i + 1) + '</div><div class="bd">' +
+      '<div>' + esc(s.ai || s.id || '') + '</div>' +
+      (d.routes?.[i]?.length ? '<div class="in">共用路径　<code>' + esc(d.routes[i].join(' → ')) + '</code></div>' : '') +
+      (flow?.intent_steps?.[i]?.actions || []).map(op => '<div class="in">' + esc(op.type) + ' ' +
+        esc(op.target?.id || op.target?.text || op.target?.desc || op.direction || '') + '</div>').join('') +
+      (s.input ? '<div class="in">输入：<code>' + esc(s.input.type || '') + '</code>' + (s.input.ref ? ' ref=<code>' + esc(s.input.ref) + '</code>' : '') + (s.input.keyboard ? ' 键盘=<code>' + esc(s.input.keyboard) + '</code>' : '') + '</div>' : '') +
+      (s.expect||[]).map(e=>e.type === 'manualCheck'
+        ? '<div class="manual-check"><span class="badge b-purple">人工核对</span> '+esc(e.text)+'</div>'
+        : '<div class="manual-check"><span class="badge b-blue">'+esc(e.type)+'</span> '+esc(e.text||e.id||e.activity||e.prefix||e.desc||'')+(e.format?' · '+esc(e.format):'')+'</div>').join('') +
+    '</div></div>').join('');
+
+  const dataHtml = (d.data || []).length
+    ? '<table class="kv">' + d.data.map(x =>
+        '<tr><td>' + esc(x.key) + '</td><td class="mono">' + esc(x.ref) + '</td><td>' + esc(x.resolved ?? '（取不到）') + '</td>' +
+        '<td>' + (x.item ? (x.item.verified ? '<span class="badge b-pass">已核实</span>' : '<span class="badge b-blocked">未核实</span>') : '<span class="badge b-fail">缺失</span>') + '</td></tr>').join('') + '</table>'
+    : '<div class="hint">该用例没有引用测试数据</div>';
+
+  const runsHtml = (d.runs || []).length
+    ? '<div class="listwrap"><table><thead><tr><th style="width:88px">结果</th><th>执行时间</th><th style="width:80px" class="num">步骤</th><th style="width:230px">runId</th></tr></thead><tbody>' +
+      d.runs.map(r => '<tr class="click" tabindex="0" onclick="showReport(\'' + esc(r.runId) + '\',\'' + esc(c.id) + '\')">' +
+        '<td>' + badge(r.result) + '</td><td class="t-sub">' + esc(fmtTime(r.time)) + '</td>' +
+        '<td class="num">' + (r.steps || 0) + '</td><td class="mono" style="color:var(--text3)">' + esc(r.runId) + '</td></tr>').join('') +
+      '</tbody></table></div>'
+    : '<div class="hint">还没有执行记录</div>';
+
+  const issuesHtml = (d.issues || []).length
+    ? d.issues.map(i => '<div class="issue"><div class="top"><span class="badge b-gray">' + esc(i.category) + '</span>' +
+        '<b class="mono">' + esc(i.id) + '</b><span class="sym">' + esc(i.symptom) + '</span></div>' +
+        '<div class="fix">→ ' + esc(i.workaround) + '</div></div>').join('')
+    : '<div class="hint">没有与该用例相关的已知问题</div>';
+
+  main.innerHTML = (TAB === 'coverage' ? crumb('目标用例', 'coverage') : crumb('工程用例', 'cases')) +
+    hero(c.id, (c.title || '') + (c.app ? ' · ' + c.app : '')) +
+    '<div class="stats">' + statCard('步骤', steps.length) + statCard('断言', c.assertions || 0) +
+      statCard('执行次数', (d.runs || []).length) +
+      statCard('通过', (d.runs || []).filter(r => r.result === 'pass').length, 'good') +
+      statCard('阻塞', (d.runs || []).filter(r => r.result === 'blocked').length, 'warn') +
+      statCard('失败', (d.runs || []).filter(r => r.result === 'fail').length, 'bad') + '</div>' +
+    evidenceCard(d.priorChecks) +
+    (pre.requirements?.length ? '<div class="card"><h3>执行前提</h3><ul>'+pre.requirements.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>' : '') +
+    '<div class="card"><h3>回放预检</h3><div class="hint">' +
+      (d.replayErrors.length ? d.replayErrors.map(esc).join('<br>') : '静态检查通过，运行时仍需核对设备与初始状态。') + '</div></div>' +
+    '<div class="card"><h3>调用链 <span class="sub">用例 → 流程 → 页面 / 键盘 / 数据 / 坑</span></h3>' + chain + '</div>' +
+    '<div class="card"><h3>步骤</h3><div class="scroll" ><div class="steps" style="padding:0 14px">' + (stepsHtml || '<div class="hint">无用例步骤</div>') + '</div></div></div>' +
+    '<div class="grid2">' +
+      '<div class="card"><h3>数据引用</h3><div class="scroll" >' + dataHtml + '</div></div>' +
+      '<div class="card"><h3>前置条件</h3><table class="kv">' +
+        (pre.startPage ? '<tr><td>起始页面</td><td>' + esc(pre.startPage) + '</td></tr>' : '') +
+        '<tr><td>app.state</td><td>' + esc((pre.app && pre.app.state) || '—') + '</td></tr>' +
+        '<tr><td>数据条数</td><td>' + (d.data || []).length + '</td></tr></table></div>' +
+    '</div>' +
+    '<div class="card"><h3>执行记录</h3>' + runsHtml + '</div>' +
+    '<div class="card"><h3>相关已知问题</h3><div class="scroll" >' + issuesHtml + '</div></div>';
 }
 
-let assetData = null;
-let assetSub = 'flows';
-let assetQuery = '';
-
+/* ============ 资产 ============ */
+let assetSub = 'pages', assetsCache = { routes: [], pages: null, kb: null, issues: null }, pageQ = '', pageApp = '';
 async function tabAssets() {
   loading();
-  assetData = await api('/api/apps');
+  try {
+    assetsCache.routes = await api('/api/routes');
+    if (!assetsCache.pages) assetsCache.pages = await api('/api/pages');
+    if (!assetsCache.kb) assetsCache.kb = await api('/api/kb');
+    if (!assetsCache.issues) {
+      const apps = [...new Set((assetsCache.pages || []).map(p => p.app))];
+      const all = [];
+      for (const a of apps) for (const i of await api('/api/issues?app=' + encodeURIComponent(a))) all.push(Object.assign({ app: a }, i));
+      assetsCache.issues = all;
+    }
+  } catch (e) { return fail(e); }
   renderAssets();
 }
-
-function segBtn(sub, label, n) {
-  return '<button class="' + (assetSub === sub ? 'on' : '') + '" onclick="setAssetSub(\'' + sub + '\')">' + esc(label) +
-    ' <span style="opacity:.55;font-weight:400">' + n + '</span></button>';
-}
-function setAssetSub(s) { assetSub = s; assetQuery = ''; renderAssets(); }
-
 function renderAssets() {
-  if (!assetData || !assetData.length) return empty('（暂无资产）');
-  const apps = assetData.map(a => a.app);
-  const list = appFilter ? assetData.filter(a => a.app === appFilter) : assetData;
-  const flows = list.flatMap(a => (a.flows || []).map(f => Object.assign({ app: a.app }, f)));
-  const pages = list.flatMap(a => (a.pages || []).map(p => Object.assign({ app: a.app }, p)));
-  const issues = list.flatMap(a => (a.issues || []).map(i => Object.assign({ app: a.app }, i)));
-  main.innerHTML = hero('资产', '流程 · 页面锚点 · 已知坑') + pills(apps) +
-    '<div class="seg">' + segBtn('flows', '流程', flows.length) + segBtn('pages', '页面', pages.length) + segBtn('issues', '已知坑', issues.length) + '</div>' +
-    '<input class="searchbox" id="assetQ" placeholder="搜索编号 / 名称 / 现象…" value="' + esc(assetQuery) + '">' +
-    '<div id="assetList"></div>';
-  renderAssetList(flows, pages, issues);
-  const box = $('#assetQ');
-  box.oninput = () => { assetQuery = box.value; renderAssetList(flows, pages, issues); };
+  rerender=renderAssets;
+  const subs = [
+    ['routes', '共用路径', assetsCache.routes.reduce((n,g) => n + g.links.length,0)],
+    ['pages', '页面锚点', (assetsCache.pages || []).length],
+    ['kb', '键盘表', (assetsCache.kb || []).reduce((n, g) => n + g.maps.length, 0)],
+    ['issues', '已知问题', (assetsCache.issues || []).length],
+  ];
+  const seg = '<div class="seg">' + subs.map(([k, label, n]) =>
+    '<button class="' + (assetSub === k ? 'on' : '') + '" onclick="setAssetSub(\'' + k + '\')">' + label + ' <span style="opacity:.55;font-weight:400">' + n + '</span></button>').join('') + '</div>';
+  main.innerHTML = hero('资产库', '共用路径 · 页面锚点 · 键盘表 · 已知问题') + '<div class="toolbar">' + seg + '</div><div id="assetBody"></div>';
+  const body = $('#assetBody');
+  if (assetSub === 'pages') body.innerHTML = renderPages();
+  else if (assetSub === 'routes') body.innerHTML = renderRoutes();
+  else if (assetSub === 'kb') body.innerHTML = renderKb();
+  else body.innerHTML = renderIssues();
+  const q = $('#pq');
+  if (q) q.oninput = () => {
+    pageQ = q.value;
+    body.innerHTML = assetSub === 'pages' ? renderPages() : renderIssues();
+    const q2 = $('#pq');
+    if (q2) { q2.focus(); q2.setSelectionRange(q2.value.length, q2.value.length); }
+  };
+}
+function setAssetSub(k) { assetSub = k; renderAssets(); }
+
+function renderRoutes() {
+  return assetsCache.routes.map(g => '<section class="card"><h3>' + esc(g.app) +
+    '<span class="sub">' + g.pages + ' 个页面 · ' + g.links.length + ' 条有向路径</span></h3>' +
+    (g.error ? '<div class="hint">' + esc(g.error) + '</div>' :
+      g.links.map(link => '<div class="issue"><div class="top"><b class="mono">' + esc(link.from) +
+        ' → ' + esc(link.to) + '</b><span class="badge b-gray">' + link.usedBy.length + ' 条流程</span></div>' +
+        '<div class="hint">' + esc(link.actions.join(' → ')) + '</div><div class="taglist">' +
+        link.usedBy.map(id => '<span class="badge b-blue">' + esc(id) + '</span>').join('') + '</div></div>').join('')) +
+    '</section>').join('') || '<div class="empty">暂无共用路径</div>';
 }
 
-function renderAssetList(flows, pages, issues) {
-  const q = assetQuery.trim().toLowerCase();
-  const hit = (...vals) => !q || vals.some(v => String(v || '').toLowerCase().includes(q));
-  let html = '';
-  if (assetSub === 'flows') {
-    const rows = flows.filter(f => hit(f.id, f.title));
-    html = rows.length
-      ? '<div class="card"><table><tr><th>最近结果</th><th>流程</th><th>标题</th><th>步骤</th><th>断言</th><th>页面</th><th>观测</th></tr>' +
-        rows.map(f => '<tr class="click" onclick="showFlow(\'' + esc(f.app) + '\',\'' + esc(f.id) + '\')"><td>' +
-          (f.lastResult === 'pass' ? '✅' : f.lastResult === 'fail' ? '❌' : '<span class="dim">·</span>') + '</td>' +
-          '<td class="mono">' + esc(f.id) + '</td><td class="dim">' + esc(f.title || '') + '</td>' +
-          '<td>' + f.steps + '</td><td>' + f.assertions + '</td><td>' + f.pages + '</td><td>' + f.observations + '</td></tr>').join('') +
-        '</table></div>'
-      : '';
-  } else if (assetSub === 'pages') {
-    const rows = pages.filter(p => hit(p.name));
-    html = rows.length
-      ? '<div class="pagegrid">' + rows.map(p => '<a href="#" onclick="showPage(\'' + esc(p.app) + '\',\'' + esc(p.name) + '\');return false">' +
-        '<div class="pn">' + esc(p.name) + '</div><div class="pm">' + p.intents + ' 个元素 · ' + p.anchors + ' 个锚点</div></a>').join('') + '</div>'
-      : '';
-  } else {
-    const rows = issues.filter(i => hit(i.id, i.symptom, i.workaround, i.category));
-    html = rows.length
-      ? '<div class="card">' + rows.map(i => '<div class="issue"><div class="row"><span class="tag ' +
-        (i.category === 'security' ? 'red' : i.category === 'precondition' ? 'orange' : 'blue') + '">' + esc(i.category) + '</span>' +
-        '<span class="mono dim">' + esc(i.id) + '</span></div><div class="sym">' + esc(i.symptom) + '</div><div class="fix">→ ' + esc(i.workaround) + '</div></div>').join('') + '</div>'
-      : '';
-  }
-  $('#assetList').innerHTML = html || '<div class="empty">没有匹配项</div>';
+function renderPages() {
+  const apps = [...new Set((assetsCache.pages || []).map(p => p.app))];
+  const q = pageQ.trim().toLowerCase();
+  const rows = (assetsCache.pages || []).filter(p => (!pageApp || p.app === pageApp) && (!q || p.name.toLowerCase().includes(q)));
+  const page = slicePage('pages', rows);
+  return '<div class="toolbar">' + appChips(apps, pageApp, 'pickPageApp') +
+    '<input class="search" id="pq" placeholder="搜页面名…" value="' + esc(pageQ) + '"></div>' +
+    '<div class="listwrap"><table><thead><tr><th>页面</th><th style="width:90px" class="num">元素</th><th style="width:90px" class="num">锚点</th><th style="width:110px" class="num">低稳定锚点</th><th style="width:190px">app</th></tr></thead><tbody>' +
+    (page.length ? page.map(p =>
+      '<tr class="click" tabindex="0" onclick="showPage(\'' + esc(p.app) + '\',\'' + esc(p.name) + '\')">' +
+        '<td class="t-title">' + esc(p.name) + '</td><td class="num">' + p.intents + '</td><td class="num">' + p.anchors + '</td>' +
+        '<td class="num">' + (p.shaky ? '<span class="badge b-blocked">' + p.shaky + '</span>' : '0') + '</td>' +
+        '<td class="t-sub">' + esc(p.app) + '</td></tr>').join('') : '<tr><td colspan="5"><div class="empty">没有匹配的页面</div></td></tr>') +
+    '</tbody></table></div>' + pagerHtml('pages', rows.length);
+}
+function pickPageApp(a) { pageApp = a; LS.pages.page = 1; renderAssets(); }
+
+function renderKb() {
+  const groups = assetsCache.kb || [];
+  if (!groups.length) return '<div class="empty">还没有键盘表</div>';
+  const renderMap = (m) => {
+    const rowsMax = m.layout.reduce((n, k) => Math.max(n, k.row + 1), 0);
+    let grid = '';
+    for (let r = 0; r < rowsMax; r++) {
+      const line = m.layout.filter(k => k.row === r);
+      grid += '<div class="kbrow">' + line.map(k =>
+        '<div class="key"><span class="lb">' + esc(k.label) + '</span><span class="xy">' + k.x + ',' + k.y + '</span></div>').join('') + '</div>';
+    }
+    return '<div class="kbmap"><div class="top"><b>' + esc(m.name) + '</b>' +
+      '<span class="badge b-gray">' + m.keys + ' 键</span>' +
+      '<span class="hint mono">' + esc(m.path) + '</span>' +
+      (m.updated ? '<span class="hint">校准 ' + esc(fmtDate(m.updated)) + '</span>' : '') + '</div>' +
+      '<div class="hint">被这些流程使用：' + (m.usedBy.length ? m.usedBy.map(u => '<span class="badge b-blue">' + esc(u) + '</span>').join(' ') : '暂无引用') + '</div>' +
+      '<div class="kbgrid">' + grid + '</div></div>';
+  };
+  const active = groups.filter(g => g.active);
+  const hist = groups.filter(g => !g.active);
+  return '<div class="card"><h3>当前机型 <span class="sub">按最近校准的分辨率判断</span></h3><div class="scroll" >' +
+      (active.length ? active.map(g => '<div class="kbscreen"><div class="hdr"><span class="nm mono">' + esc(g.screen) + '</span><span class="badge b-pass">当前</span></div>' + g.maps.map(renderMap).join('') + '</div>').join('') : '<div class="hint">没有可用键盘表</div>') +
+    '</div></div>' +
+    (hist.length ? '<details class="hist"><summary>历史机型（' + hist.length + ' 个分辨率，已被当前机型覆盖）</summary><div class="card" style="margin-top:8px"><div class="scroll" >' +
+      hist.map(g => '<div class="kbscreen"><div class="hdr"><span class="nm mono">' + esc(g.screen) + '</span><span class="badge b-none">历史</span></div>' + g.maps.map(renderMap).join('') + '</div>').join('') +
+    '</div></div></details>' : '') +
+    '<div class="card"><h3>这是什么？</h3><div class="hint">' +
+      '键盘表 = <b>坐标盲点表</b>。安全键盘（支付密码、登录密码）截图是黑的、层级读不到键位，只能按坐标盲点；' +
+      '每个字符对应一个 (x, y)。表按「app + 键盘名 + 分辨率」存放，换机型必须重新校准。<br>' +
+      '用法：<code class="mono">mtest secure-input --keyboard pwd --text &lt;测试口令&gt;</code>；校准：<code class="mono">mtest kb set</code>。' +
+    '</div></div>';
 }
 
-async function showPage(app, page) {
+function renderIssues() {
+  const q = pageQ.trim().toLowerCase();
+  const all = (assetsCache.issues || []).filter(i => !q || [i.id, i.symptom, i.workaround, i.category].some(v => String(v || '').toLowerCase().includes(q)));
+  const byCat = {};
+  for (const i of all) (byCat[i.category || 'other'] ??= []).push(i);
+  const cats = Object.keys(byCat).sort();
+  const page = slicePage('issues', all);
+  const pageCats = {};
+  for (const i of page) (pageCats[i.category || 'other'] ??= []).push(i);
+  return '<div class="toolbar"><input class="search" id="pq" placeholder="搜现象 / 规避方式…" value="' + esc(pageQ) + '">' +
+    '<span class="hint">' + cats.map(c => c + ' ' + byCat[c].length).join(' · ') + '</span></div>' +
+    '<div class="scroll" >' + Object.keys(pageCats).sort().map(cat =>
+      '<div class="card"><h3>' + esc(cat) + ' <span class="sub">' + pageCats[cat].length + ' 条</span></h3>' +
+      pageCats[cat].map(i => '<div class="issue"><div class="top"><b class="mono">' + esc(i.id) + '</b>' +
+        (i.confidence ? '<span class="badge b-gray">' + esc(i.confidence) + '</span>' : '') +
+        (i.date ? '<span class="hint">' + esc(i.date) + '</span>' : '') + '</div>' +
+        '<div class="sym">' + esc(i.symptom) + '</div><div class="fix">→ ' + esc(i.workaround) + '</div>' +
+        ((i.scopes || []).length ? '<div class="sc">scope: ' + i.scopes.map(s => '<span class="mono">' + esc(s) + '</span>').join(' · ') + '</div>' : '') +
+        '</div>').join('') + '</div>').join('') + '</div>' + pagerHtml('issues', all.length);
+}
+
+async function loadPageDetail(app, page) {
   loading();
-  const r = await api('/api/page?app=' + encodeURIComponent(app) + '&page=' + encodeURIComponent(page));
+  let r;
+  try { r = await api('/api/page?app=' + encodeURIComponent(app) + '&page=' + encodeURIComponent(page)); } catch (e) { return fail(e); }
   const els = r.elements || [];
-  const anchorCount = els.reduce((n, e) => n + ((e.anchors || []).length), 0);
-  main.innerHTML = '<div class="crumb" onclick="tabAssets()">‹ 资产</div>' +
-    hero(page, app + ' · ' + els.length + ' 个元素 / ' + anchorCount + ' 个锚点') +
-    '<div class="card">' + (els.map(e =>
-      '<div style="margin-bottom:14px"><div style="font-weight:600;margin-bottom:6px">' + esc(e.intent) + '</div>' +
-      (e.anchors || []).map(an => '<div class="anchor"><span class="i mono">' + esc(an.kind) + '</span><span class="k mono">' + esc(an.value) + '</span><span class="tag green">命中 ' + an.hits + '</span><span class="tag red">失效 ' + an.misses + '</span>' +
-        (an.lastSeen ? '<span class="dim mono" style="font-size:11px">' + esc(an.lastSeen) + '</span>' : '') + '</div>').join('') +
-      '</div>').join('') || '<div class="empty">该页面无元素</div>') + '</div>';
+  const anchors = els.reduce((n, e) => n + (e.anchors || []).length, 0);
+  main.innerHTML = crumb('资产', 'assets') +
+    hero(page, app + ' · ' + els.length + ' 个意图 · ' + anchors + ' 个锚点') +
+    '<div class="scroll" >' + els.map(e => '<div class="card" style="margin-bottom:10px"><h3>' + esc(e.intent) + '</h3>' +
+      (e.anchors || []).map(a => {
+        const total = (a.hits || 0) + (a.misses || 0);
+        const rate = total ? a.hits / total : 0;
+        return '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line2)">' +
+          '<span class="badge b-gray">' + esc(a.kind) + '</span>' +
+          '<span class="mono" style="flex:1;word-break:break-all">' + esc(a.value) + '</span>' +
+          '<span class="hint">' + (a.hits || 0) + ' 中 / ' + (a.misses || 0) + ' 失</span>' +
+          '<div class="bar' + (rate >= .6 ? '' : rate >= .3 ? ' low' : ' bad') + '" style="width:90px"><i style="width:' + Math.round(rate * 100) + '%"></i></div>' +
+          (a.lastSeen ? '<span class="hint">' + esc(fmtTime(a.lastSeen)) + '</span>' : '') +
+          '</div>';
+      }).join('') + '</div>').join('') + '</div>';
 }
 
-async function showFlow(app, flow) {
-  loading();
-  const r = await api('/api/flow?app=' + encodeURIComponent(app) + '&flow=' + encodeURIComponent(flow));
-  if (r.error) return empty(r.error);
-  const ctx = await api('/api/context?app=' + encodeURIComponent(app) + '&flow=' + encodeURIComponent(flow)).catch(() => null);
-  const pages = r.pages || [];
-  const obs = r.observations || [];
-  const pre = r.preconditions || {};
-  const preData = pre.data || {};
-  const badge = v => v === 'pass' ? '✅' : v === 'fail' ? '❌' : '·';
-  main.innerHTML = '<div class="crumb" onclick="tabAssets()">‹ 资产</div>' +
-    hero(r.id, r.title || '') +
-    '<div class="stats">' + stat('意图步骤', (r.intent_steps || []).length) + stat('断言', (r.assertions || []).length) +
-      stat('经过页面', pages.length) + stat('执行观测', obs.length) + '</div>' +
-    (pages.length ? '<div class="card"><h3>经过的页面</h3>' + pages.map(p =>
-      '<div style="padding:3px 0"><span class="tag">页</span><a class="link" href="#" onclick="showPage(\'' + esc(app) + '\',\'' + esc(p) + '\');return false">' + esc(p) + '</a></div>').join('') + '</div>' : '') +
-    '<div class="card"><h3>意图步骤</h3>' +
-    (r.intent_steps || []).map((s, i) => '<div class="step"><div class="no">' + (i + 1) + '</div><div class="body"><div class="n">' + esc(s.intent) + '</div></div></div>').join('') +
-    '</div>' +
-    ((r.assertions || []).length ? '<div class="card"><h3>断言</h3>' + r.assertions.map(a => '<span class="tag green">' + esc(a.fact) + (a.value ? ' = ' + esc(a.value) : '') + (a.id ? ' #' + esc(a.id) : '') + '</span>').join('') + '</div>' : '') +
-    ((Object.keys(preData).length || pre.app) ? '<div class="card"><h3>前置条件</h3>' +
-      (pre.app ? '<div class="dim" style="font-size:13px;margin-bottom:8px">app.state = ' + esc(pre.app.state || '-') + '</div>' : '') +
-      (Object.keys(preData).length ? '<table>' + Object.entries(preData).map(([k, v]) => '<tr><td class="dim" style="width:150px">' + esc(k) + '</td><td class="mono">' + esc(String(v)) + '</td></tr>').join('') + '</table>' : '') +
-      '</div>' : '') +
-    (obs.length ? '<div class="card"><h3>执行观测</h3>' + obs.map(o =>
-      '<div class="issue"><div class="row"><span class="tag ' + (o.result === 'pass' ? 'green' : 'red') + '">' + (o.result === 'pass' ? '✅ 通过' : '❌ 失败/阻塞') + '</span><span class="mono dim">' + esc((o.ts || '').slice(0, 19).replace('T', ' ')) + '</span></div>' +
-      (o.note ? '<div class="sym">' + esc(o.note) + '</div>' : '') + '</div>').join('') + '</div>' : '') +
-    ((ctx && ctx.issues || []).length ? '<div class="card"><h3>该流程相关坑（按需加载）</h3>' +
-      ctx.issues.map(i => '<div class="issue"><div class="row"><span class="tag ' + (i.category === 'security' ? 'red' : i.category === 'precondition' ? 'orange' : '') + '">' + esc(i.category) + '</span><span class="mono dim">' + esc(i.id) + '</span></div><div class="sym">' + esc(i.symptom) + '</div><div class="fix">→ ' + esc(i.workaround) + '</div></div>').join('') + '</div>' : '');
-}
-
+/* ============ 数据 ============ */
+const fieldLabels = new Map(Object.entries({
+  walletLevel:'钱包等级', boundCardCount:'已绑卡数', autoTopupCount:'已开随用随充的卡数',
+  quickPayCount:'已开快付商户数', walletCheckedAt:'钱包核对日期'
+}));
+let dataCache = null, dataEnv = '', dataKind = '', dataTag = '', multiCard = false;
 async function tabData() {
   loading();
-  const [items, tags] = await Promise.all([api('/api/data'), api('/api/datatags')]);
-  if (!items.length) return empty('（暂无测试数据）');
-  const list = tagFilter ? items.filter(d => d.tags.includes(tagFilter)) : items;
-  main.innerHTML = hero('测试数据', '带标签的账号 / 钱包 / 收款人 / 金额 / 键盘 / 设备') +
-    '<div class="pillbar">' +
-      '<button class="pill' + (tagFilter === '' ? ' on' : '') + '" onclick="pickTag(\'\')">全部 ' + items.length + '</button>' +
-      tags.map(t => '<button class="pill' + (tagFilter === t.tag ? ' on' : '') + '" onclick="pickTag(\'' + esc(t.tag) + '\')" title="' + esc(t.desc || '') + '">' + esc(t.tag) + ' <span style="opacity:.6">' + t.count + '</span></button>').join('') +
-    '</div>' +
-    '<div class="dim" style="font-size:12px;margin:-6px 0 18px;line-height:1.8">' +
-      tags.filter(t => t.desc).map(t => '<b>' + esc(t.tag) + '</b>：' + esc(t.desc)).join(' &nbsp;·&nbsp; ') +
-    '</div>' +
-    list.map(d => '<div class="card"><h3><span class="tag blue">' + esc(d.kind) + '</span> ' + esc(d.id) +
-      ' ' + (d.verified === true ? '<span class="tag">已核实</span>' : '<span class="tag orange">未核实</span>') + '</h3>' +
-      (d.note ? '<div class="dim" style="font-size:13px;margin-bottom:8px">' + esc(d.note) + '</div>' : '') +
-      '<table>' + Object.entries(d.fields).map(([k, v]) => '<tr><td class="dim" style="width:130px">' + esc(k) + '</td><td class="mono">' + esc(v) + '</td></tr>').join('') + '</table>' +
-      '<div style="margin-top:8px">' + d.tags.map(t => '<span class="tag">' + esc(t) + '</span>').join('') + '</div>' +
-      '</div>').join('');
+  try {
+    const [main, tags] = await Promise.all([api('/api/data'), api('/api/datatags')]);
+    dataCache = { items: main.items || [], refs: main.refs || { byId: {} }, tags: tags || [] };
+  } catch (e) { return fail(e); }
+  renderData();
 }
-function pickTag(t) { tagFilter = t; tabData(); }
-
-async function tabKb() {
-  loading();
-  const list = await api('/api/kb');
-  if (!list.length) return empty('（暂无键盘表）');
-  main.innerHTML = hero('键盘表', 'FLAG_SECURE 密码框的坐标盲点表') +
-    '<div class="card"><table><tr><th>app</th><th>键盘</th><th>分辨率</th><th>键数</th></tr>' +
-    list.map(k => '<tr><td class="dim">' + esc(k.app) + '</td><td>' + esc(k.name) + '</td><td class="mono dim">' + esc(k.screen) + '</td><td>' + k.keys + '</td></tr>').join('') +
-    '</table></div>';
+function renderData() {
+  rerender=renderData;
+  const { items, refs, tags } = dataCache;
+  const kinds = [...new Set(items.map(i => i.kind))];
+  const filtered = items.filter(i =>
+    (!multiCard || (i.kind === 'account' && Number(i.fields?.boundCardCount) >= 2)) &&
+    (!dataEnv || i.env === dataEnv) && (!dataKind || i.kind === dataKind) &&
+    (!dataTag || (i.tags || []).includes(dataTag)));
+  const pager = pagerHtml('data',filtered.length);
+  const page = slicePage('data', filtered);
+  main.innerHTML = hero('测试数据', '账号 / 钱包 / 收款人 / 金额 / 键盘 / 设备 · 带引用计数') +
+    '<div class="toolbar">' +
+      '<button class="chip' + (multiCard ? ' on' : '') + '" id="multiCard" aria-pressed="'+multiCard+'" onclick="multiCard = !multiCard; LS.data.page = 1; renderData()">已核实多卡</button>' +
+      '<div class="seg">' + ['', 'stable', 'sit'].map(e => '<button class="' + (dataEnv === e ? 'on' : '') + '" onclick="pickEnv(\'' + e + '\')">' + (e || '全部环境') + '</button>').join('') + '</div>' +
+      '<div class="chipbar">' + [''].concat(kinds).map(k => '<button class="chip' + (dataKind === k ? ' on' : '') + '" onclick="pickKind(\'' + esc(k) + '\')">' + esc(k || '全部类型') + '</button>').join('') + '</div>' +
+    '</div>' +
+    '<div class="toolbar"><div class="chipbar">' +
+      '<button class="chip' + (dataTag === '' ? ' on' : '') + '" onclick="pickDataTag(\'\')">全部标签 ' + items.length + '</button>' +
+      tags.map(t => '<button class="chip' + (dataTag === t.tag ? ' on' : '') + '" onclick="pickDataTag(\'' + esc(t.tag) + '\')" title="' + esc(t.desc || '') + '">' + esc(t.tag) + ' ' + t.count + '</button>').join('') +
+    '</div></div>' +
+    '<div class="card" style="padding:12px 16px"><div class="hint">' +
+      tags.filter(t => t.desc).map(t => '<b>' + esc(t.tag) + '</b> ' + esc(t.desc)).join(' · ') +
+      '　（未打标签的条目在卡片里显示「无标签」）</div></div>' +
+    '<div class="scroll" >' + page.map(d => {
+      const used = refs.byId[d.id] || { cases: [], flows: [] };
+      const fields = Object.entries(d.fields || {});
+      return '<div class="card"><h3><span class="badge b-blue">' + esc(d.kind) + '</span>' +
+        '<span class="mono">' + esc(d.id) + '</span>' +
+        (d.verified ? '<span class="badge b-pass">已核实</span>' : '<span class="badge b-blocked">未核实</span>') +
+        (d.env ? '<span class="badge b-gray">' + esc(d.env) + '</span>' : '') +
+        '<span class="sub" style="margin-left:auto">被引用 ' + (used.cases.length + used.flows.length) + ' 处</span></h3>' +
+        (d.note ? '<div class="hint" style="margin-bottom:8px">' + esc(d.note) + '</div>' : '') +
+        '<table class="kv">' + fields.map(([k, v]) => {
+          const shown = v;
+          return '<tr><td>' + esc(fieldLabels.get(k) || k) + '</td><td class="mono">' + esc(shown ?? '—') + '</td></tr>';
+        }).join('') + '</table>' +
+        '<div class="taglist" style="margin-top:8px">' +
+          ((d.tags || []).length ? d.tags.map(t => '<span class="badge b-gray">' + esc(t) + '</span>').join('') : '<span class="badge b-none">无标签</span>') +
+        '</div>' +
+        ((used.cases.length || used.flows.length) ? '<div class="hint" style="margin-top:8px">引用：' +
+          used.cases.map(c => '<span class="badge b-blue">' + esc(c) + '</span>').join(' ') +
+          (used.flows.length ? ' · 流程 ' + used.flows.map(f => '<span class="badge b-purple">' + esc(f) + '</span>').join(' ') : '') + '</div>' : '') +
+        '</div>';
+    }).join('') + '</div>' + pager;
 }
+function pickEnv(e) { dataEnv = e; LS.data.page = 1; renderData(); }
+function pickKind(k) { dataKind = k; LS.data.page = 1; renderData(); }
+function pickDataTag(t) { dataTag = t; LS.data.page = 1; renderData(); }
 
+/* ============ 报告 ============ */
+let timelineCache = null, tlDay = '', tlResult = '', tlQuery = '';
 async function tabReports() {
-  loading();
-  const bundle = await api('/api/case-reports');
-  const s = bundle.summary || {};
-  const apps = [...new Set(bundle.cases.map(c => c.app).filter(Boolean))];
-  const cases = appFilter ? bundle.cases.filter(c => c.app === appFilter) : bundle.cases;
-  const badge = r => r === 'pass' ? '✅' : r === 'fail' ? '❌' : r === 'blocked' ? '⛔' : r === 'running' ? '⏳' : '·';
-  main.innerHTML = hero('报告', '按用例归纳 · 点进去看每次执行记录') +
-    '<div class="stats">' +
-      stat('用例', s.cases || 0) + stat('已执行', (s.cases || 0) - (s.notRun || 0)) +
-      stat('未执行', s.notRun || 0) + stat('通过', s.passed || 0) +
-      stat('失败', s.failed || 0) + stat('阻塞', s.blocked || 0) +
-    '</div>' + pills(apps) +
-    '<div class="card"><table><tr><th>最近结果</th><th>用例</th><th>app</th><th>执行次数</th><th>最近执行</th></tr>' +
-    cases.map(c => '<tr class="click" onclick="showCase(\'' + esc(c.caseId) + '\')"><td>' + (c.runs.length ? badge(c.lastResult) : '<span class="dim">—</span>') + '</td>' +
-      '<td><div>' + esc(c.caseId) + '</div><div class="dim" style="font-size:12px">' + esc(c.title) + '</div></td>' +
-      '<td class="dim">' + esc(c.app || '-') + '</td>' +
-      '<td>' + (c.runs.length ? c.runs.length : '<span class="dim">未执行</span>') + '</td>' +
-      '<td class="dim">' + esc((c.lastTime || '').slice(0, 19).replace('T', ' ')) + '</td></tr>').join('') +
-    '</table></div>' +
-    (bundle.unlinked && bundle.unlinked.length
-      ? '<div class="dim" style="margin:18px 0 8px;font-size:13px">未关联到用例的执行记录（名字里没带用例 id）</div><div class="card"><table><tr><th>结果</th><th>名称</th><th>步数</th><th>时间</th></tr>' +
-        bundle.unlinked.map(r => '<tr class="click" onclick="showReport(\'' + esc(r.runId) + '\',\'\')"><td>' + badge(r.result) + '</td><td>' + esc(r.name) + '</td><td>' + (r.steps || 0) + '</td><td class="dim">' + esc((r.time || '').slice(0, 19).replace('T', ' ')) + '</td></tr>').join('') +
-        '</table></div>'
-      : '');
+  timelineCache = await api('/api/timeline');
+  const dates = new Set(timelineCache.map(day=>day.date));
+  if (tlDay) dates.add(tlDay);
+  main.innerHTML = hero('执行报告','按执行次数统计，打开记录查看步骤、断言和截图。') +
+    '<div class="card"><div class="toolbar"><select class="mini" id="reportDay" aria-label="执行日期">' +
+    '<option value="">全部日期</option>' + [...dates].sort().reverse().map(date=>'<option>'+esc(date)+'</option>').join('') +
+    '</select><input class="search" type="search" id="reportQuery" placeholder="搜索编号、用例名或执行 ID" aria-label="搜索报告">'+
+    '<button class="text-action" id="clearReports">清空条件</button></div>'+
+    '<div class="filter-pills" id="reportStates"></div><div id="reportList"></div></div>';
+  const day=$('#reportDay'), query=$('#reportQuery');
+  day.value=tlDay; query.value=tlQuery;
+  function update() {
+    tlDay=day.value; tlQuery=query.value; LS.timeline.page=1;
+    renderReports();
+  }
+  day.onchange=query.oninput=update;
+  $('#clearReports').onclick=()=>{day.value=query.value=tlResult='';update();};
+  $('#reportStates').onclick=e=>{
+    const btn=e.target.closest('button');
+    if(btn){tlResult=btn.dataset.result;update();}
+  };
+  $('#reportList').onclick=e=>{
+    const row=e.target.closest('[data-run]');
+    if(row) showReport(row.dataset.run,row.dataset.case);
+  };
+  rerender=renderReports;
+  renderReports();
+}
+function renderReports() {
+  const q=tlQuery.trim().toLowerCase();
+  const flat=timelineCache.filter(d=>!tlDay||d.date===tlDay).flatMap(d=>
+    d.runs.filter(r=>!q||[r.name,r.caseId,r.runId].some(x=>x?.toLowerCase().includes(q)))
+      .map(r=>({...r,date:d.date})));
+  const states=[['','全部'],...results.slice(0,3)];
+  $('#reportStates').innerHTML=states.map(([key,name])=>
+    `<button class="chip ${tlResult===key?'on':''}" aria-pressed="${tlResult===key}" data-result="${key}">${name} <b>${key?flat.filter(r=>r.result===key).length:flat.length}</b></button>`).join('');
+  const filtered=tlResult?flat.filter(r=>r.result===tlResult):flat;
+  const pager=pagerHtml('timeline',filtered.length);
+  const byDate=new Map();
+  for(const r of slicePage('timeline',filtered)){
+    if(!byDate.has(r.date))byDate.set(r.date,[]);
+    byDate.get(r.date).push(r);
+  }
+  const content=[...byDate].map(([date,runs])=>
+    `<div class="dayhead"><span class="dt">${esc(date)}</span><span class="ln"></span><span>本页 ${runs.length} 条</span></div>`+
+    runs.map(r=>`<button class="runrow" data-run="${esc(r.runId)}" data-case="${esc(r.caseId)}">
+      ${badge(r.result)}<b class="mono">${esc(r.caseId)}</b><span class="nm">${esc(r.name)}</span>
+      <span class="tm">${esc(fmtTime(r.time).slice(11))}</span>${icon('right',15)}</button>`).join('')).join('');
+  $('#reportList').innerHTML=content?content+pager:'<div class="empty">没有符合条件的记录</div>';
 }
 
-function stat(label, n) {
-  return '<div class="stat"><div class="n">' + n + '</div><div class="l">' + esc(label) + '</div></div>';
-}
-
-async function showCase(caseId) {
+async function loadReport(runId, caseId) {
   loading();
-  const bundle = await api('/api/case-reports');
-  const c = bundle.cases.find(x => x.caseId === caseId);
-  if (!c) return empty('找不到用例 ' + caseId);
-  const badge = r => r === 'pass' ? '✅ 通过' : r === 'fail' ? '❌ 失败' : r === 'blocked' ? '⛔ 阻塞' : r === 'running' ? '⏳ 进行中' : '—';
-  main.innerHTML = '<div class="crumb" onclick="tabReports()">‹ 报告</div>' +
-    hero(esc(c.caseId), esc(c.title) + ' · ' + esc(c.app || '')) +
-    '<div class="stats">' + stat('执行次数', c.runs.length) + stat('通过', c.passCount) + stat('阻塞', c.blockedCount) + stat('失败', c.failCount) + '</div>' +
-    (c.runs.length
-      ? '<div class="card"><table><tr><th>结果</th><th>执行时间</th><th>步骤</th><th>runId</th></tr>' +
-        c.runs.map(r => '<tr class="click" onclick="showReport(\'' + esc(r.runId) + '\',\'' + esc(c.caseId) + '\')"><td>' + badge(r.result) + '</td>' +
-          '<td class="dim">' + esc((r.time || '').slice(0, 19).replace('T', ' ')) + '</td><td>' + (r.steps || 0) + '</td><td class="dim mono" style="font-size:12px">' + esc(r.runId) + '</td></tr>').join('') +
-        '</table></div>'
-      : '<div class="empty">这个用例还没执行过</div>');
-}
-
-async function showReport(runId, caseId) {
-  loading();
-  const r = await api('/api/report?runId=' + encodeURIComponent(runId));
-  if (r.error) return empty(r.error);
+  let r;
+  try { r = await api('/api/report?runId=' + encodeURIComponent(runId)); } catch (e) { return fail(e); }
+  const meta = r.meta || {};
   const steps = r.steps || [];
-  main.innerHTML = '<div class="crumb" onclick="' + (caseId ? 'showCase(\'' + esc(caseId) + '\')' : 'tabReports()') + '">‹ ' + esc(caseId || '报告') + '</div>' +
-    hero(r.meta.name, (r.meta.result === 'pass' ? '✅ 通过' : r.meta.result === 'fail' ? '❌ 失败' : r.meta.result === 'blocked' ? '⛔ 阻塞' : '⏳ 进行中') + ' · ' + steps.length + ' 步 · ' + esc((r.meta.startedAt || '').slice(0, 19).replace('T', ' '))) +
-    '<div class="card">' + steps.map(s => '<div class="step"><div class="no">' + s.seq + '</div><div class="body"><div class="n">' + esc(s.name) + ' ' + (s.status === 'pass' ? '✅' : s.status === 'blocked' ? '⛔' : '❌') + '</div>' +
-      (s.note ? '<div class="note">' + esc(s.note) + '</div>' : '') +
-      (s.shot ? '<img src="/reports/' + encodeURIComponent(runId) + '/' + esc(s.shot) + '" onclick="openLightbox(this.src)">' : '') +
-      '</div></div>').join('') + '</div>';
+  main.innerHTML = (TAB === 'batch' ? crumb('批量回归','batch') : crumb(caseId || '报告', caseId ? 'case:' + caseId : 'reports')) +
+    hero(meta.name || runId, fmtTime(meta.startedAt) + ' · ' + steps.length + ' 步') +
+    '<div class="card"><h3>总览</h3><table class="kv">' +
+      '<tr><td>结果</td><td>' + badge(meta.result) + '</td></tr>' +
+      (meta.reason ? '<tr><td>原因</td><td>' + esc(meta.reason) + '</td></tr>' : '') +
+    (meta.source ? '<tr><td>方式</td><td>' + (meta.source === 'replay' ? '回放' : '手工记录') + '</td></tr>' : '') +
+    '<tr><td>runId</td><td class="mono">' + esc(runId) + '</td></tr>' +
+      '<tr><td>开始</td><td>' + esc(fmtTime(meta.startedAt)) + '</td></tr>' +
+      '<tr><td>结束</td><td>' + esc(fmtTime(meta.finishedAt)) + '</td></tr></table></div>' +
+    '<div class="card"><h3>步骤</h3><div class="scroll flush" >' + steps.map(s =>
+      '<div class="steprow"><div class="no">' + (s.seq ?? '') + '</div><div class="bd">' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(s.name) + '</b>' + badge(s.status) + '</div>' +
+        (s.ms != null ? '<div class="in">' + esc(s.ms) + ' ms · ' + esc(s.anchor || s.action) + '</div>' : '') +
+        (s.operations || []).map(op => '<div class="in">' + (op.ok ? '✓ ' : '✗ ') + (op.route ? esc(op.route) + ' · ' : '') + esc(op.target) + ' · ' + esc(op.ms) + ' ms</div>').join('') +
+        (s.assertions || []).map(a => '<div class="in">' + (a.ok ? '✓ ' : '✗ ') + esc(a.fact) + ' ' + esc(a.value) + '</div>').join('') +
+        (s.note ? '<div class="in">' + esc(s.note) + '</div>' : '') +
+        (s.shot ? '<img class="shot" src="/reports/' + encodeURIComponent(runId) + '/' + encodeURIComponent(s.shot) + '" onclick="openLightbox(this.src)" alt="">' : '') +
+      '</div></div>').join('') + '</div></div>';
 }
 
-function tabLive() {
-  main.innerHTML = hero('实时屏幕', '抓取手机当前画面') +
-    '<div class="card"><button class="btn" id="snap">抓取画面</button><div id="liveWrap"></div></div>';
-  $('#snap').onclick = () => {
-    $('#liveWrap').innerHTML = '<div class="dim" style="margin-top:12px">抓取中…</div>';
-    fetch('/api/live.png?' + Date.now()).then(r => r.ok ? r.blob() : Promise.reject()).then(b => {
-      $('#liveWrap').innerHTML = '<img id="liveImg" src="' + URL.createObjectURL(b) + '">';
-    }).catch(() => { $('#liveWrap').innerHTML = '<div class="empty">抓取失败（设备离线？）</div>'; });
+
+/* 批量回归 */
+let batchTimer, batchView = 0, currentBatch = '';
+const sourceNames = { manual: '手工记录', replay: '自动回放', unknown: '来源未知' };
+const kindNames = { preflight:'预检', environment:'应用环境', device:'设备环境', navigation:'页面与定位', assertion:'断言', input:'输入', execution:'执行异常', previous:'前序未完成', cancelled:'停止' };
+
+async function postBatch(action, body) {
+  const res = await fetch('/api/batch/' + action, { method:'POST',
+    headers: { 'Content-Type':'application/json', 'X-Mtest':'batch' }, body:JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error || '请求失败');
+  return data;
+}
+async function tabBatch() {
+  loading();
+  const view = ++batchView;
+  try {
+    const [rows, history] = await Promise.all([api('/api/cases'), api('/api/batches')]);
+    if (TAB !== 'batch' || view !== batchView) return;
+    const available = rows.filter(r => r.batchWeb);
+    const apps = [...new Set(available.map(r => r.app))];
+    main.innerHTML = hero('批量回归','按勾选顺序在一台设备上串行执行 · 每条用例前重新检查条件') +
+      '<section class="card"><h3>选择导航用例 <span class="sub" id="picked"></span></h3>' +
+      '<div class="toolbar"><select class="mini" id="batchApp" aria-label="选择应用">' +
+      apps.map(a => '<option>'+esc(a)+'</option>').join('') + '</select><button class="chip" id="selectReady">全选可执行</button>' +
+      '<button class="chip" id="clearPicked">清空</button></div><div id="choices"></div>' +
+      '<div class="toolbar batch-actions"><label>前台读取重试 <select class="mini" id="retryCount"><option>0</option><option selected>1</option><option>2</option></select> 次</label>' +
+      '<button id="launch" class="primary" disabled>开始回归</button></div>' +
+      '<div class="hint">面板只列出已登记的导航用例。请将唯一在线的测试设备停在对应首页。运行时不输入数据、不采集屏幕。</div>' +
+      '<div role="alert" id="batchError"></div></section>' +
+      '<section id="batchLive" aria-live="polite"></section>' +
+      '<section class="card"><h3>批次历史</h3><div id="batchHistory"></div></section>';
+    let selected = [], candidates = [];
+    const draw = () => {
+      candidates = available.filter(r => r.app === $('#batchApp').value);
+      $('#picked').textContent = '已选 ' + selected.length + ' / ' + candidates.length;
+      $('#choices').innerHTML = candidates.map((r,i) => {
+        const order = selected.indexOf(r.id);
+        return '<label class="choice"><input type="checkbox" data-pos="'+i+'" '+(order>=0?'checked ':'')+(r.replayErrors.length?'disabled':'')+'>' +
+          '<span class="mono">'+esc(r.id)+'</span><span>'+esc(r.title)+'<small>'+esc(r.replayErrors.join('；'))+'</small></span>' +
+          (order>=0?'<b>第 '+(order+1)+' 条</b>':r.replayErrors.length?badge('blocked'):'<small>'+r.steps+' 步</small>')+'</label>';
+      }).join('') || '<div class="hint">暂无已登记的导航用例</div>';
+      $('#launch').disabled = !selected.length;
+    };
+    $('#choices').onchange = e => {
+      const id = candidates[Number(e.target.dataset.pos)].id;
+      selected = e.target.checked ? selected.concat(id) : selected.filter(x => x !== id);
+      draw();
+    };
+    $('#batchApp').onchange = $('#clearPicked').onclick = () => { selected=[]; draw(); };
+    $('#selectReady').onclick = () => { selected=candidates.filter(r => !r.replayErrors.length).map(r => r.id); draw(); };
+    $('#launch').onclick = async () => {
+      if (!selected.length || !confirm('将在唯一在线的测试设备上依次操作以下用例，请确认应用与首页状态。\n\n' + selected.join(' → '))) return;
+      const launch = $('#launch');
+      launch.disabled = true;
+      $('#batchError').textContent = '';
+      try {
+        const b = await postBatch('start',{app:$('#batchApp').value,ids:selected,retries:Number($('#retryCount').value)});
+        if (TAB === 'batch' && view === batchView) showBatch(b.batchId);
+      } catch(e) { if ($('#batchError')) $('#batchError').textContent = e.message; }
+      finally { launch.disabled = false; }
+    };
+    draw();
+    drawHistory(history);
+    if (history.length) showBatch(history.find(h => h.result==='running')?.batchId || history[0].batchId);
+  } catch (e) { if (TAB === 'batch') fail(e); }
+}
+function drawHistory(history) {
+  $('#batchHistory').innerHTML = history.map((h,i) => '<button type="button" data-row="'+i+'" class="runrow batch-history">'+
+    badge(h.result)+'<span class="nm">'+esc(fmtTime(h.startedAt))+' · '+esc(h.app)+'</span><span>通过 '+h.summary.pass+' / '+h.summary.total+'</span></button>').join('')
+    || '<div class="hint">尚无批次</div>';
+  $('#batchHistory').onclick = e => {
+    const button = e.target.closest('[data-row]');
+    if (button) showBatch(history[Number(button.dataset.row)].batchId);
   };
-  $('#snap').onclick();
+}
+async function showBatch(id) {
+  clearTimeout(batchTimer);
+  currentBatch = id;
+  const view = batchView;
+  const active = () => TAB === 'batch' && currentBatch===id && view===batchView && $('#batchLive');
+  const poll = async () => {
+    try {
+      const b = await api('/api/batch?batchId='+encodeURIComponent(id));
+      if (!active()) return;
+      const s = b.summary, running = b.result==='running';
+      $('#batchLive').innerHTML = '<div class="card"><h3>'+badge(b.result)+'<span class="mono">'+esc(id)+'</span></h3>' +
+        '<div class="bar"><i style="width:'+Math.round(100*s.done/s.total)+'%"></i></div>' +
+        '<div class="toolbar batch-actions">已完成 '+s.done+'/'+s.total+' · 通过 '+s.pass+' · 失败 '+s.fail+' · 阻塞 '+s.blocked+' · 未执行 '+s.skipped+' · 重试 '+s.retries+
+        (running ? '<button class="chip" id="stopBatch">当前用例后停止</button>' :
+          '<a class="chip" href="/api/batch/report?batchId='+encodeURIComponent(id)+'">下载报告</a>')+'</div>'+
+        b.items.map((c,i) => '<div class="issue"><div class="top">'+badge(c.status)+'<b class="mono">'+esc(c.id)+'</b><span class="sym">'+esc(c.title)+'</span>'+
+          (c.ms!=null?'<span class="hint">'+(c.ms/1000).toFixed(1)+' 秒</span>':'')+
+          (c.runId && c.status!=='running'?'<button class="chip" data-run="'+i+'">步骤详情</button>':'')+'</div>'+
+          '<div class="hint">'+(c.status==='running' ? (c.step?'第 '+c.step+'/'+c.stepCount+' 步 · '+esc(c.intent):'检查前台应用') :
+             esc((kindNames[c.kind] || '')+' '+(c.reason || '')))+'</div></div>').join('')+'</div>';
+      $('#batchLive').querySelectorAll('[data-run]').forEach(el => el.onclick=()=>{
+        const c = b.items[Number(el.dataset.run)];
+        currentBatch = ''; clearTimeout(batchTimer); showReport(c.runId, c.id);
+      });
+      if (running) {
+        $('#stopBatch').onclick = async () => {
+          try { await postBatch('stop', {batchId:id}); if (active()) $('#batchError').textContent = '已请求停止，当前用例将执行至结束。'; }
+          catch(e) { if (active()) $('#batchError').textContent = e.message; }
+        };
+        batchTimer=setTimeout(poll,1000);
+      } else {
+        const history=await api('/api/batches');
+        if (active()) drawHistory(history);
+      }
+    } catch(e) { if (active()) $('#batchError').textContent=e.message; }
+  };
+  await poll();
 }
 
-const tabs = { cases: tabCases, assets: tabAssets, data: tabData, kb: tabKb, reports: tabReports, live: tabLive };
-document.querySelectorAll('nav button').forEach(b => {
-  b.onclick = () => {
-    document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
-    b.classList.add('active');
-    tabs[b.dataset.tab]();
-  };
-});
-tabCases();
+/* ============ 启动 ============ */
+initDashboard();
 </script>
 </body>
 </html>

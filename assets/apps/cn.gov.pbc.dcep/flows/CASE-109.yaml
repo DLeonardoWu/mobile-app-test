@@ -1,0 +1,47 @@
+id: CASE-109
+app: cn.gov.pbc.dcep
+title: 本行卡存银行 0.01
+intent_steps:
+  - intent: 首页点击转银行卡
+    assertions:
+      - fact: activity_equals
+        value: DepositActivity
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/ll_to_bank
+        hits: 1
+        misses: 0
+  - intent: 输入金额并确定
+    assertions:
+      - fact: text_visible
+        value: 浙商银行储蓄卡
+    input:
+      type: keypad
+      ref: amount
+      keyboard: amount
+  - intent: 支付密码完成存银行
+    assertions:
+      - fact: text_visible
+        value: 转银行卡成功
+  - intent: 完成回首页
+    assertions:
+      - fact: text_visible
+        value: 钱包资产
+assertions: []
+preconditions:
+  app:
+    state: keep
+  data:
+    amount: "@dcep-amount-small.amount"
+    payPwd: "@dcep-primary-account.payPwd"
+    keyboard: "@dcep-keyboard-pay.table"
+observations:
+  - ts: 2026-12-08T02:30:00.000Z
+    result: pass
+    note: 2026-12-08 真机通过：本行卡存银行 0.01，余额 317.67→317.66
+pages:
+  - home
+  - deposit
+  - result_deposit
+schemaVersion: 2

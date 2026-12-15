@@ -1,0 +1,43 @@
+id: CASE-110
+app: cn.gov.pbc.dcep
+title: 境内存银行-他行卡
+intent_steps:
+  - stepId: baseline
+    intent: 核对钱包和银行卡的基线资料
+    assertions:
+      - fact: manual_check
+        value: 记录钱包编号、当前等级、余额及各卡状态。仅在已获许可的测试范围内操作
+  - stepId: deposit
+    intent: 首页点转银行卡并选择他行卡
+    assertions:
+      - fact: text_visible
+        value: 选择银行卡
+  - stepId: confirm
+    intent: 选择已核对的本人他行卡，填写授权金额，核对确认页
+    assertions:
+      - fact: manual_check
+        value: 金额、付款钱包、收款对象以及卡尾均与该测试计划一致，无额外扣费
+  - stepId: pay
+    intent: 验证一次支付密码并检查结果页
+    assertions:
+      - fact: text_visible
+        value: 转银行卡成功
+      - fact: manual_check
+        value: 本次转银行卡显示成功且金额正确
+  - stepId: reconcile
+    intent: 退出重进原钱包，核对余额、交易列表和对应卡账
+    assertions:
+      - fact: manual_check
+        value: 钱包余额减少恰好等于获准金额，目标卡只有对应一笔变动，非目标卡无变动
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 已在该二类测试钱包核实同名他行卡及机构、卡尾
+    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
+    - 需另核实当前卡种及变更范围对应的操作授权
+  data:
+    amount: "@dcep-amount-small.amount"
+observations: []
+schemaVersion: 2

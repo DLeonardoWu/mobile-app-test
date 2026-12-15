@@ -3,11 +3,39 @@ app: cn.gov.pbc.dcep
 title: 开立浙商银行数字钱包
 intent_steps:
   - intent: 点击开通或添加数字钱包
+    assertions: []
+    page: home
+    anchors:
+      - kind: text
+        value: 开通或添加数字钱包
+        hits: 1
+        misses: 0
   - intent: 选择全部运营机构并选择浙商银行
+    assertions: []
   - intent: 同意并开通
+    assertions: []
+    page: open_wallet
+    anchors:
+      - kind: text
+        value: 同意并开通
+        hits: 1
+        misses: 0
   - intent: 输入验证码
+    assertions: []
+    input:
+      type: text
+      ref: captcha
   - intent: 盲点输入支付密码
+    assertions:
+      - fact: text_visible
+        value: 开通成功
+    input:
+      type: secure
+      ref: payPwd
+      keyboard: pwd
+      before: none
   - intent: 点击完成并跳过引导
+    assertions: []
 assertions:
   - fact: text_visible
     value: 开通成功
@@ -20,11 +48,14 @@ preconditions:
     bank: "@dcep-primary-account.bank"
     captchaKeyboard: captcha
     payKeyboard: "@dcep-keyboard-pay.table"
+  notes: captchaKeyboard 指向的 captcha 键盘表尚未校准（assets/kb 下只有 login/pwd
+    两张），standardize 会拦下；该用例本身也因「已开通钱包」处于 blocked。
 observations:
   - ts: 2026-12-04T09:20:00.000Z
     result: pass
-    note: 2026-12-04 新号 15129220001 开通浙商匿名钱包 0201****0335
+    note: 2026-12-04 新号开通浙商匿名钱包。
       通过（run-1796375454490）；支付密码两屏各输一次，不能是重复/连续数字
 pages:
   - home
   - open_wallet
+schemaVersion: 2

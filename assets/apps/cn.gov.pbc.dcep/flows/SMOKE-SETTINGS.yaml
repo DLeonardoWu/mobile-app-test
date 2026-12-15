@@ -1,0 +1,37 @@
+id: SMOKE-SETTINGS
+app: cn.gov.pbc.dcep
+title: 已有钱包首页进入更多设置并返回首页
+intent_steps:
+  - stepId: my
+    intent: 从钱包首页进入我的
+    toPage: my
+    assertions:
+      - fact: text_visible
+        value: 钱包总资产
+  - stepId: settings
+    intent: 在我的页面向上滚动找到更多设置并进入
+    toPage: settings
+    assertions:
+      - fact: text_visible
+        value: 更多设置
+      - fact: text_visible
+        value: 账号与安全
+  - stepId: home
+    intent: 从设置返回我的再切换至首页
+    toPage: home
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+      - fact: text_visible
+        value: 收付钱
+assertions: []
+preconditions:
+  app:
+    state: keep
+  startPage: home
+observations: []
+pages:
+  - home
+  - my
+  - settings
+schemaVersion: 2

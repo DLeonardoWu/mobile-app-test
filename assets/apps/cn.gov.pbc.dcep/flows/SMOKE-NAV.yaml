@@ -1,0 +1,56 @@
+id: SMOKE-NAV
+app: cn.gov.pbc.dcep
+title: 无钱包首页进入开通钱包机构列表
+intent_steps:
+  - stepId: blank
+    intent: 核对无钱包首页和选中的首页标签
+    actions:
+      - type: dismiss
+        guard:
+          id: cn.gov.pbc.dcep:id/tv_welcome_page_summary2
+        target:
+          id: cn.gov.pbc.dcep:id/iv_welcome_page_cancel
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/nav_home_item
+          selected: true
+        timeoutMs: 22000
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/cl_main_no_wallet
+        timeoutMs: 22000
+    assertions:
+      - fact: activity_equals
+        value: MainActivity
+      - fact: text_visible
+        value: 开通或添加数字钱包
+      - fact: text_absent
+        value: 钱包编号
+  - stepId: open
+    intent: 点击无钱包区域，核对开通钱包页
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/tv_home_default_title
+        target:
+          id: cn.gov.pbc.dcep:id/cl_main_no_wallet
+      - type: wait
+        target:
+          text: 开通钱包
+        timeoutMs: 22000
+    assertions:
+      - fact: text_visible
+        value: 开通钱包
+      - fact: text_visible
+        value: 软钱包
+assertions: []
+preconditions:
+  app:
+    state: keep
+  data: {}
+  requirements:
+    - 已登录无钱包的隔离测试账号，当前位于首页。仅检查入口，不提交开立请求
+observations: []
+pages:
+  - home
+schemaVersion: 2

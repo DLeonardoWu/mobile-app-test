@@ -2,11 +2,11 @@
 schemaVersion: "1.0"
 id: MOCK-001
 title: mock end-to-end
-app: com.android.settings
+app: com.example
 preconditions:
-  app: { state: fresh }
+  app: { state: keep }
 steps:
   - id: s1
-    ai: tap the Connected devices item
+    ai: go to detail
     expect:
-      - { type: textVisible, text: Connected devices }
+      - { type: textVisible, text: 详情页 }

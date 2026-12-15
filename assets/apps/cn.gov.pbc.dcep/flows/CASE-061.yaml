@@ -1,0 +1,18 @@
+id: CASE-061
+app: cn.gov.pbc.dcep
+title: 设置转钱包限额（单笔/日/年）
+intent_steps:
+  - intent: 卡背点钱包限额并切到转钱包页签
+    assertions:
+      - fact: text_visible
+        value: 转钱包单笔限额
+  - intent: 点调整转钱包限额拖动滑杆后确定
+    assertions:
+      - fact: text_visible
+        value: 限额设置成功
+assertions: []
+preconditions:
+  app:
+    state: keep
+observations: []
+schemaVersion: 2

@@ -1,19 +1,57 @@
 id: DCEP-LOGOUT-001
 app: cn.gov.pbc.dcep
 title: 数字人民币退出登录（我的-更多设置-退出登录）
-pages:
-  - home
-  - my
-  - settings
-  - login
 intent_steps:
   - intent: 切换到底部我的
+    assertions:
+      - fact: text_visible
+        value: 钱包总资产
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/nav_my_item
+        hits: 1
+        misses: 0
+      - kind: text
+        value: 我的
+        hits: 1
+        misses: 0
   - intent: 进入更多设置
+    assertions:
+      - fact: text_visible
+        value: 更多设置
+    page: my
+    actions:
+      - type: scrollUntil
+        direction: up
+        maxSwipes: 3
+        timeoutMs: 18000
+        guard: { id: "cn.gov.pbc.dcep:id/nav_my_item", selected: true }
+        target: { text: 更多设置 }
+      - type: tap
+        guard: { id: "cn.gov.pbc.dcep:id/nav_my_item", selected: true }
+        target: { text: 更多设置 }
   - intent: 点击退出登录
+    assertions:
+      - fact: text_visible
+        value: 退出登录
+    page: settings
+    anchors:
+      - kind: text
+        value: 退出登录
+        hits: 1
+        misses: 0
   - intent: 确认退出登录
-assertions:
-  - fact: activity_equals
-    value: PreLoginActivity
+    assertions:
+      - fact: activity_equals
+        value: PreLoginActivity
+    page: settings
+    anchors:
+      - kind: text
+        value: 退出登录
+        hits: 1
+        misses: 0
+assertions: []
 preconditions:
   app:
     state: keep
@@ -22,3 +60,9 @@ observations:
   - ts: 2026-12-04T09:20:00.000Z
     result: pass
     note: 2026-12-04 多次执行；更多设置在「我的」页最底部，需先上滑
+pages:
+  - home
+  - my
+  - settings
+  - login
+schemaVersion: 2

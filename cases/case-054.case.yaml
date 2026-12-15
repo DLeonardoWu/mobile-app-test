@@ -1,0 +1,21 @@
+schemaVersion: "1.0"
+id: CASE-054
+title: 银行卡详情移除银行卡
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data:
+    payPwd: "@sit-yujianping.payPwd"
+steps:
+  - id: list
+    ai: 翻转卡片进入银行卡管理
+    expect:
+      - { type: textVisible, text: "绑定银行卡" }
+  - id: detail
+    ai: 点开已绑定的银行卡
+    expect:
+      - { type: textVisible, text: "移除银行卡" }
+  - id: remove
+    ai: 点移除银行卡并确认
+    expect:
+      - { type: textVisible, text: "移除尾号" }

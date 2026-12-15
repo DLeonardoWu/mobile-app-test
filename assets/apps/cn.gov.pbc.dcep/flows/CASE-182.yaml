@@ -1,0 +1,29 @@
+id: CASE-182
+app: cn.gov.pbc.dcep
+title: 消费红包使用记录和金额核对
+intent_steps:
+  - stepId: records
+    intent: 服务 → 消费红包 → 更多 → 消费红包记录
+    assertions:
+      - fact: text_contains
+        value: 消费红包
+      - fact: manual_check
+        value: 核对钱包与查询范围。只有暂无已领取红包时记录缺少样本
+  - stepId: order
+    intent: 按订单时间和受控订单标识打开核销记录与交易详情
+    assertions:
+      - fact: manual_check
+        value: 已使用红包归属、核销时间及订单对应，排除仅领取未核销的记录
+  - stepId: match
+    intent: 对照下单时的收银台金额、支付结果页、消息中心与交易详情
+    assertions:
+      - fact: manual_check
+        value: 四处红包金额相同，实付金额与订单金额扣除优惠后的差额一致
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 已有一笔能与订单关联的消费红包核销记录及消息中心通知
+observations: []
+schemaVersion: 2

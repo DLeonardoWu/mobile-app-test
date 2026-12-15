@@ -1,0 +1,56 @@
+id: CASE-028
+app: cn.gov.pbc.dcep
+title: 开启随用随充
+intent_steps:
+  - stepId: cards
+    intent: 翻至卡背进入银行卡管理
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        target:
+          id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+      - type: tap
+        guard:
+          text: 交易记录
+        target:
+          text: 银行卡管理
+      - type: wait
+        target:
+          text: 银行卡扣款管理
+        timeoutMs: 22000
+    assertions:
+      - fact: text_visible
+        value: 银行卡扣款管理
+  - stepId: settings
+    intent: 银行卡扣款管理 → 随用随充设置，核对卡尾号、开关及顺序
+    assertions:
+      - fact: text_contains
+        value: 随用随充设置
+      - fact: manual_check
+        value: 已记录每张卡对应状态与原始顺序
+  - stepId: toggle
+    intent: 核对指定卡尾号，开启随用随充并按页面核验
+    assertions:
+      - fact: manual_check
+        value: 目标卡显示开启，退出重进仍保持，其他卡未改变
+  - stepId: debit
+    intent: 仅在受控余额和获准消费订单下触发随用随充，核对各卡流水
+    assertions:
+      - fact: manual_check
+        value: 按开启卡优先顺序扣款，全部余额不足时给出提示，无重复扣款
+  - stepId: restore
+    intent: 按本次开始前的快照恢复全部变更项并退出重进
+    assertions:
+      - fact: manual_check
+        value: 回读每个原始开关、额度或顺序。若恢复失败，记录差异并停止后续用例
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 浙商银行二类实名测试钱包，已绑定本人储蓄卡，能核对卡尾号
+    - 指定卡切换前状态与目标相反，具备恢复原授权的条件
+    - 仅使用受控商户测试订单及可独立核对的收单侧记录，未获该场景授权时停止
+observations: []
+schemaVersion: 2

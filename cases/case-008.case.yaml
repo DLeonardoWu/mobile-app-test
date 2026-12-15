@@ -1,0 +1,38 @@
+schemaVersion: "1.0"
+id: CASE-008
+title: 匿名钱包账号解挂并重新登录
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - manual
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
+    - 仅用隔离新号的浙商银行四类钱包，已核对手机号、钱包编号和可用余额
+    - 仅在已核对的测试账号使用项目数据引用，验证异常立即停止，不试错
+    - 该测试账号已挂失，可从登录提示解除
+  data:
+    phone: "@sit-round6-01.phone"
+    wallet: "@sit-round6-01.walletId"
+steps:
+  - id: intercept
+    ai: 关闭提示，以同一手机号重新登录
+    expect:
+      - type: textContains
+        text: 当前账号已挂失
+      - type: manualCheck
+        text: 登录被拦截，未到达首页，可从提示进入解除挂失
+  - id: recover
+    ai: 从登录拦截提示点解除挂失，核对同号短信及所选凭证完成核验，再次登录
+    expect:
+      - type: elementPresent
+        id: cn.gov.pbc.dcep:id/nav_my_item
+      - type: manualCheck
+        text: 同一账号允许登录。单独记录钱包是否仍归入未在首页展示，不以账号解挂推断钱包已恢复
+  - id: separate
+    ai: 重新检查软钱包分组
+    expect:
+      - type: manualCheck
+        text: 已能登录，仍处于挂失状态的钱包单独解挂，恢复后核对原钱包尾号和余额

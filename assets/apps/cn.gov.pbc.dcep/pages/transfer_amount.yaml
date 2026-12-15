@@ -8,7 +8,12 @@ elements:
         hits: 1
         misses: 0
         lastSeen: 2026-12-03T08:55:00.157Z
-    lastSeen: 2026-12-03T08:55:00.157Z
+      - kind: text
+        value: 转出金额
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-08T02:30:00.000Z
+    lastSeen: 2026-12-08T02:30:00.000Z
   - intent: 立即转钱
     page: transfer_amount
     anchors:
@@ -18,3 +23,30 @@ elements:
         misses: 0
         lastSeen: 2026-12-04T09:20:00.000Z
     lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 收款钱包卡片
+    page: transfer_amount
+    anchors:
+      - kind: text
+        value: 收款钱包
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-08T02:30:00.000Z
+    lastSeen: 2026-12-08T02:30:00.000Z
+  - intent: 添加附言
+    page: transfer_amount
+    anchors:
+      - kind: text
+        value: 添加附言
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-08T02:30:00.000Z
+    lastSeen: 2026-12-08T02:30:00.000Z
+  - intent: 往来记录
+    page: transfer_amount
+    anchors:
+      - kind: text
+        value: 往来记录
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-08T02:30:00.000Z
+    lastSeen: 2026-12-08T02:30:00.000Z

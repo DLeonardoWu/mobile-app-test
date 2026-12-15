@@ -3,24 +3,48 @@ app: cn.gov.pbc.dcep
 title: 浙商银行钱包向他行钱包编号转账
 intent_steps:
   - intent: 首页点击转钱包
+    assertions:
+      - fact: text_visible
+        value: 手机号转钱
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/ll_transfer
+        hits: 1
+        misses: 0
   - intent: 选择钱包编号转钱
+    assertions:
+      - fact: text_visible
+        value: 钱包编号
   - intent: 输入收款人钱包编号
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/common_view_decp_account_et
+    input:
+      type: text
+      ref: receiverWalletId
   - intent: 输入金额
+    assertions:
+      - fact: text_visible
+        value: 立即转钱
+    input:
+      type: keypad
+      ref: amount
+      keyboard: amount
   - intent: 核对并输入支付密码
+    assertions:
+      - fact: activity_equals
+        value: CashierResultActivity
+    input:
+      type: secure
+      ref: payPwd
+      keyboard: pwd
+      before: tap
   - intent: 后置复位回首页
-assertions:
-  - fact: text_visible
-    value: 手机号转钱
-  - fact: text_visible
-    value: 钱包编号
-  - fact: element_present
-    id: cn.gov.pbc.dcep:id/common_view_decp_account_et
-  - fact: text_visible
-    value: 立即转钱
-  - fact: activity_equals
-    value: CashierResultActivity
-  - fact: text_visible
-    value: 收付钱
+    assertions:
+      - fact: text_visible
+        value: 收付钱
+assertions: []
 preconditions:
   app:
     state: keep
@@ -32,10 +56,11 @@ preconditions:
 observations:
   - ts: 2026-12-04T09:20:00.000Z
     result: fail
-    note: 2026-12-04 参考脚本给的 0111220092200047
+    note: 2026-12-04 使用参考脚本中的测试钱包编号。
       实测「钱包不存在」（run-1796375055682）；键盘「确定」只收键盘+提交，失败弹 toast 后停在原页
 pages:
   - home
   - transfer
   - transfer_amount
   - result
+schemaVersion: 2

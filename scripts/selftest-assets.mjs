@@ -74,6 +74,9 @@ assert.ok(std2.missing.length >= 2, '缺前置+断言，应报 missing');
 
 // 6. 重放计划 + 沉淀
 const { planReplay, sedimentStep, sedimentFlow } = await import('../src/replay.ts');
+saveFlow({ id: 'FLIP-001', app: 'com.example', intent_steps: [{ intent: '翻转钱包卡片到背面' }], assertions: [], preconditions: {}, observations: [] });
+upsertElement(loadPageMap('com.example', 'home'), '转钱包', 'home');
+savePageMap('com.example', 'home', loadPageMap('com.example', 'home'));
 const flow2 = { id: 'SEARCH-001', app: 'com.example', intent_steps: [{ intent: '搜索框' }], assertions: [{ fact: 'text_visible', value: '结果' }], preconditions: {}, observations: [] };
 saveFlow(flow2);
 const plan = planReplay('com.example', 'SEARCH-001');
@@ -82,9 +85,15 @@ assert.equal(plan.steps[0].matched, true, '意图应匹配到页面地图');
 assert.equal(plan.steps[0].anchors.length, 3, '应有 3 个锚点候选');
 assert.equal(plan.steps[0].anchors[0].kind, 'text', '命中多的 text 应排前');
 
-const plan2 = planReplay('com.example', 'LOGIN-001'); // 意图「点击搜索框」≠「搜索框」，应不匹配
-assert.equal(plan2.steps[0].matched, false);
-assert.ok(plan2.needsExploration.includes('点击搜索框'));
+// 动作词会被剥离：「点击搜索框」应命中页面地图里的「搜索框」
+const plan2 = planReplay('com.example', 'LOGIN-001');
+assert.equal(plan2.steps[0].matched, true, '剥掉动作词后应命中');
+assert.ok(plan2.steps[0].anchors.length > 0, '应带出锚点候选');
+
+// 但不能把长句错配到短词：这里「搜索框」不该去匹配任何长度占比过小的元素
+const plan3 = planReplay('com.example', 'FLIP-001'); // 意图「翻转钱包卡片到背面」
+assert.equal(plan3.steps[0].matched, false, '长句不应被短词「转钱包」误配');
+assert.ok(plan3.needsExploration.includes('翻转钱包卡片到背面'));
 
 sedimentStep('com.example', 'home', '保存按钮', 'text', '保存', true);
 assert.ok(loadPageMap('com.example', 'home').some((e) => e.intent === '保存按钮'));

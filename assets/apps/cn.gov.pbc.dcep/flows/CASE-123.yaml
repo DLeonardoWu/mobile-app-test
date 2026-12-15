@@ -1,0 +1,79 @@
+id: CASE-123
+app: cn.gov.pbc.dcep
+title: 匿名钱包通过手机号转给本行实名收款人
+intent_steps:
+  - stepId: entry
+    intent: 从钱包首页打开转钱包
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        target:
+          id: cn.gov.pbc.dcep:id/ll_transfer
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/common_view_decp_account_et
+        timeoutMs: 22000
+    assertions:
+      - fact: text_visible
+        value: 手机号转钱
+      - fact: text_visible
+        value: 钱包编号转钱
+  - stepId: phone
+    intent: 按完整实名收款手机号逐位输入并核对默认银行
+    assertions:
+      - fact: text_visible
+        value: 手机号转钱
+      - fact: text_contains
+        value: 当前为收款人默认钱包
+      - fact: manual_check
+        value: 号码与项目登记值逐位一致，默认机构为浙商银行
+  - stepId: lookup
+    intent: 点确定，立即检查顶部提示和前台页面
+    assertions:
+      - fact: text_visible
+        value: 收款钱包
+      - fact: text_visible
+        value: 已实名
+      - fact: manual_check
+        value: 进入金额页且对方已实名。如短暂跳转后出现没有查询到钱包信息，记为失败并停止。钱包编号路径仅供对照
+  - stepId: amount
+    intent: 核对剩余授权和可用余额，按测试数据填入金额并回读
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/transfer_item_money_editable_amount_et
+      - fact: text_visible
+        value: 立即转钱
+      - fact: manual_check
+        value: 与授权金额精确相等且未选择其他资金来源
+  - stepId: name
+    intent: 点立即转钱，按提示填写收款人姓名首字并与掩码拼合核对
+    assertions:
+      - fact: text_contains
+        value: 姓名首字
+      - fact: manual_check
+        value: 显示姓名首字确认或已验证的实名对象，收款身份与测试库一致才允许继续
+  - stepId: debit
+    intent: 核对付款钱包、接收对象与获准金额后验密一次
+    assertions:
+      - fact: text_visible
+        value: 转钱包成功
+      - fact: manual_check
+        value: 金额、对象均正确，结果页显示转钱包成功。结果不明停止提交，核对付款侧流水
+  - stepId: receipt
+    intent: 回读双方余额，分别打开交易详情，对照交易时间和流水号
+    assertions:
+      - fact: manual_check
+        value: 付款侧减少和收款侧增加均等于获准金额，两端同一笔流水仅入账一次。按本次授权完成回转和余额核对
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 双方均为项目已核实的 SIT 测试钱包，按登记资料核对完整收款标识
+    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
+    - 标题指定匿名付款。使用同机构且有余额的匿名钱包，收款人为已核实的二类钱包
+  data:
+    amount: "@dcep-amount-small.amount"
+observations: []
+schemaVersion: 2

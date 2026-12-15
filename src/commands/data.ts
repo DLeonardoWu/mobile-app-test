@@ -15,7 +15,8 @@ import { getOpt } from './args.ts';
 function printItem(d: DataItem): void {
   const flag = d.verified === true ? '✓ 已核实' : '⚠ 未核实';
   console.log(`[${d.kind}] ${d.id}  ${flag}${d.verifiedAt ? ` ${d.verifiedAt}` : ''}`);
-  if (d.tags.length) console.log(`  tags: ${d.tags.join(', ')}`);
+  if (d.env) console.log(`  env: ${d.env}`);
+  if ((d.tags ?? []).length) console.log(`  tags: ${(d.tags ?? []).join(', ')}`);
   for (const [k, v] of Object.entries(d.fields)) console.log(`  ${k} = ${v}`);
   if (d.note) console.log(`  # ${d.note}`);
 }
@@ -37,7 +38,13 @@ export function dataCmd(args: string[], json: boolean): number {
 
   if (sub === 'list') {
     return guard(json, () => {
-      const items = listData({ app: getOpt(args, '--app'), tag: getOpt(args, '--tag'), kind: getOpt(args, '--kind') });
+      const env = getOpt(args, '--env');
+      const items = listData({
+        app: getOpt(args, '--app'),
+        tag: getOpt(args, '--tag'),
+        kind: getOpt(args, '--kind'),
+        env: env === 'stable' || env === 'sit' ? env : undefined,
+      });
       if (json) {
         console.log(JSON.stringify(items, null, 2));
         return EXIT.OK;

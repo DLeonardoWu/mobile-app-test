@@ -1,6 +1,7 @@
 // mtest CLI —— 「DSH 原生 + 语义资产」架构。
 // 设备交互是 agent 的手（device），语义驱动由 agent 自己的视觉+推理完成，
 // 资产库负责沉淀与反哺（standardize / sediment / replay / asset）。
+import { batchCmd } from './commands/batch.ts';
 import { EXIT } from './exit.ts';
 import { runDoctor } from './doctor.ts';
 import { deviceCmd } from './commands/device.ts';
@@ -22,21 +23,28 @@ const USAGE = `mtest — 手机端 AI 测试（DSH 原生 + 语义资产）
 用法: mtest [--json] <command> [args]
 
 命令:
-  doctor                              环境自检（adb / 设备 / 模型）
-  device list <serial>                列设备
-  device shot <serial> --out <png>    截图（agent 用 read_image 看）
-  device tap <serial> --x <n> --y <n> 点击
-  device input <serial> --text <s>    输入文本
-  device find <serial> --kind <text|id|desc> --value <v>  按锚点找元素 → 输出 x y
-  device props <serial>               读系统 props
-  device dump <serial> [--out <xml>]  读界面层级
-  device reset <serial> --pkg <pkg>   清 app 数据（新会话）
-  standardize <case.yaml>             执行前预检：缺前置/断言/匹配不到资产就停下
+  batch plan|run --app <pkg> --cases ID1,ID2 [--serial S] [--retries 0|1|2]
+  batch list | batch show <batchId> | batch stop <batchId>
+  doctor                              环境自检（adb / 设备 / 资产 / 测试数据）
+  device list [serial]                列设备
+  device shot [serial] --out <png>    截图（agent 用 read_image 看）
+  device tap [serial] --x <n> --y <n> 点击
+  device input [serial] --text <s>    输入文本
+  device find [serial] --kind <text|id|desc> --value <v>  按锚点找元素 → 输出 x y
+  device props [serial]               读系统 props
+  device dump [serial] [--out <xml>]  读界面层级
+  device reset [serial] --pkg <pkg>   清 app 数据（新会话）
+  standardize <case.yaml> [--replay]   探索预检，--replay 额外检查回放计划（阻塞退出码 4）
   sediment observation --app <pkg> --flow <id> --result pass|fail [--note]
   sediment anchor --app <pkg> --page <p> --intent <语义> --kind <k> --value <v> [--miss]
-  replay plan --app <pkg> --flow <id> 从资产库生成重放计划
+  replay inspect --app <pkg> [--serial S] 只读识别前台页面及缺失标记
+  replay plan --app <pkg> --flow <id> 从资产库生成重放计划（锚点/输入/vision-only）
+  replay run  --app <pkg> --flow <id> [--timeout ms] [--skip-unanchored] [--no-sediment] [--no-input] [--no-evidence] [--no-capture] [--logcat]
+                                      真回放：锚点定位 + 输入 + 步骤级断言 + 失败留证
   asset list --app <pkg>              列资产（流程/页面）
   asset import --case <case.yaml>     用例登记为流程资产
+  asset sync --case <case> | --app <pkg>   用用例重建流程（保留观测/页面/已绑定锚点）
+  asset bind --app <pkg> [--flow <id>]     把按意图解析出的锚点固化到步骤上
   asset show --app <pkg> --flow <id> | --page <p>
   report list | report cases          证据包（cases 按用例归纳）
   report show <runId>                 单次执行的步骤级详情
@@ -46,7 +54,7 @@ const USAGE = `mtest — 手机端 AI 测试（DSH 原生 + 语义资产）
   issue add|list --app <pkg>           已知坑 / bad cases（带作用域，可按需加载）
   context --app <pkg> --flow <id>      组装该流程的最小上下文包（流程+页面+键盘+相关坑）
   data list|get|tags|lint              测试数据（带标签，按需取用 / 整库自检）
-  web --port 8090                     本地面板（用例/资产/报告/实时屏幕）
+  web --port 8090                     本地面板（总览/目标/工程用例/批量回归/资产/数据/报告）
 
 退出码: 0 通过 | 1 用例失败 | 2 输入/Schema 错误 | 3 环境问题 | 4 策略阻止 | 5 内部异常
 `;
@@ -66,6 +74,8 @@ async function main(): Promise<number> {
 
   try {
     switch (cmd) {
+      case 'batch':
+        return await batchCmd(args, json);
       case 'doctor': {
         const { items, ready } = runDoctor();
         if (json) console.log(JSON.stringify({ ok: ready, items }, null, 2));
@@ -79,7 +89,7 @@ async function main(): Promise<number> {
       case 'sediment':
         return sedimentCmd(args, json);
       case 'replay':
-        return replayCmd(args, json);
+        return await replayCmd(args, json);
       case 'asset':
         return assetCmd(args, json);
       case 'report': {
@@ -98,7 +108,7 @@ async function main(): Promise<number> {
       case 'kb':
         return kbCmd(args, json);
       case 'secure-input':
-        return secureInputCmd(args, json);
+        return await secureInputCmd(args, json);
       case 'record':
         return recordCmd(args, json);
       case 'issue':
@@ -119,7 +129,7 @@ async function main(): Promise<number> {
 }
 
 main()
-  .then((code) => process.exit(code))
+  .then((code) => { process.exitCode = code; })
   .catch((e) => {
     console.error(`✗ 启动失败: ${(e as Error).message}`);
     process.exit(EXIT.INTERNAL);

@@ -1,0 +1,40 @@
+# 使用有转入和充钱包流水的测试钱包，排除未选择筛选条件的假通过。
+schemaVersion: "1.0"
+id: CASE-090
+title: 交易记录按充钱包种类筛选
+app: cn.gov.pbc.dcep
+tags: [batch-web]
+preconditions:
+  app: { state: keep }
+steps:
+  - id: open
+    ai: 从首页进入交易记录并确认混合流水
+    actions:
+      - type: tap
+        guard: { id: "cn.gov.pbc.dcep:id/ll_pay_and_collect" }
+        target: { id: "cn.gov.pbc.dcep:id/main_front_iv_top_org_bg" }
+      - { type: tap, guard: { text: 更多功能 }, target: { text: 交易记录 } }
+      - { type: wait, target: { text: 流水打印 }, timeoutMs: 25000 }
+    expect:
+      - { type: textVisible, text: 筛选 }
+      - { type: textContains, text: 转钱包-来自 }
+      - { type: textContains, text: 充钱包- }
+  - id: filter
+    ai: 筛选充钱包并核对所有可见交易行
+    actions:
+      - { type: tap, guard: { text: 流水打印 }, target: { text: 筛选 } }
+      - { type: tap, guard: { text: 快捷筛选 }, target: { text: 充钱包 } }
+      - { type: tap, guard: { text: 充钱包已选定 }, target: { text: 确认 } }
+      - { type: wait, target: { text: 快捷筛选 }, absent: true }
+      - { type: wait, target: { className: android.widget.Button, textContains: 余额 }, timeoutMs: 25000 }
+    expect:
+      - { type: rowsStartWith, className: android.widget.Button, contains: 余额, prefix: 充钱包- }
+      - { type: textAbsent, text: 转钱包-来自 }
+  - id: home
+    ai: 返回卡背并回到钱包首页
+    actions:
+      - { type: back, guard: { text: 流水打印 } }
+      - { type: tap, guard: { text: 更多功能 }, target: { id: "cn.gov.pbc.dcep:id/main_back_bottom_tv_return_front" } }
+      - { type: wait, target: { id: "cn.gov.pbc.dcep:id/ll_pay_and_collect" } }
+    expect:
+      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/main_front_iv_top_org_bg" }

@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const original = process.cwd();
+const root = mkdtempSync(join(tmpdir(), 'mtest-web-'));
+const html = readFileSync('web/index.html', 'utf8');
+new Function(html.split('<script>')[1].split('</script>')[0]);
+const dashboard = readFileSync('web/dashboard.js', 'utf8');
+const style = readFileSync('web/panel.css', 'utf8');
+new Function(dashboard);
+process.chdir(root);
+mkdirSync('web');
+writeFileSync('web/index.html',html);
+writeFileSync('web/dashboard.js',dashboard);
+writeFileSync('web/panel.css',style);
+Object.assign(process.env, {
+  MTEST_DATA_FILE: join(root, 'data.yaml'), MTEST_ASSETS_DIR: join(root, 'assets'),
+  MTEST_REPORTS_DIR: join(root, 'custom-reports'),
+});
+const { startWeb } = await import('../src/web.ts');
+const { saveData } = await import('../src/data.ts');
+const { startRun, addStep, finishRun } = await import('../src/record.ts');
+const { saveFlow } = await import('../src/assetlib.ts');
+const {manualHistory,caseRows,overview,caseDetail} = await import('../src/panel.ts');
+const app = 'com.example';
+const id = 'CASE-001';
+mkdirSync('cases');
+writeFileSync('cases/demo.case.yaml', JSON.stringify({
+  app, id, schemaVersion: '1.0', title: 'Demo', steps: [{ id: 'a', ai: 'demo', expect: [{ type: 'textVisible', text: 'OK' }] }],
+  preconditions: { data: { password: '@test.one.password', literal: 'private-value' } },
+}));
+saveFlow({ id, app, intent_steps: [{ intent: 'demo', assertions: [{ fact: 'text_visible', value: 'OK' }] }],
+  preconditions: { app: { state: 'keep' } }, assertions: [], observations: [] });
+saveData([{ id: 'test.one', fields: { password: 'private-value', phone: 'private-phone', boundCardCount:'2', autoTopupCount:'1', quickPayCount:'private-invalid', walletCheckedAt:'2026-12-15' }, note: 'private-note', app, tags: [] }]);
+const run = startRun('demo', app, id);
+writeFileSync('example.png', 'sample');
+addStep(run, 'demo', 'blocked', 'example.png');
+finishRun(run, 'blocked');
+const { server } = startWeb(0);
+try {
+  await once(server, 'listening');
+  assert.equal(server.address().address, '127.0.0.1');
+  const query = (path,options) => fetch(`http://127.0.0.1:${server.address().port}${path}`,options);
+  const home = await (await query('/')).text();
+  for (const [file, type, source] of [['/dashboard.js','text/javascript',dashboard], ['/panel.css','text/css',style]]) {
+    assert.ok(home.includes('"' + file + '"'));
+    const res = await query(file);
+    assert.equal(res.status,200);
+    assert.equal(res.headers.get('content-type').split(';')[0],type);
+    assert.equal(await res.text(),source);
+  }
+  for (const path of ['/api/data', '/api/case-detail?caseId=CASE-001', '/api/case?file=demo.case.yaml']) {
+    const res = await query(path);
+    assert.equal(res.status, 200);
+    assert.doesNotMatch(await res.text(), /private-/);
+  }
+  const [item] = (await (await query('/api/data')).json()).items;
+  assert.equal(item.fields.boundCardCount, '2');
+  assert.equal(item.fields.autoTopupCount, '1');
+  assert.equal(item.fields.quickPayCount, '••••');
+  assert.equal(item.fields.walletCheckedAt, '2026-12-15');
+  assert.equal(await (await query('/api/coverage')).json(),null);
+  const [row] = await (await query('/api/cases')).json();
+  assert.equal(row.flowAssertions, 1);
+  const bank = 'cn.gov.pbc.dcep';
+  const path = join(process.env.MTEST_ASSETS_DIR,'apps',bank);
+  mkdirSync(path,{recursive:true});
+  const doc = { date:'2026-12-15',source:'docs/round6.md',round:6,cases:{'CASE-004':'隔离样本记录'} };
+  const historyFile = join(path,'manual-history.yaml');
+  writeFileSync(historyFile, JSON.stringify([doc,doc]));
+  assert.throws(()=>manualHistory(bank),/重复/);
+  writeFileSync(historyFile, JSON.stringify([{...doc,source:'../other.md'}]));
+  assert.throws(()=>manualHistory(bank),/历史验收/);
+  writeFileSync(historyFile, JSON.stringify([doc]));
+  writeFileSync('cases/case-004.case.yaml',JSON.stringify({app:bank,id:'CASE-004',schemaVersion:'1.0',
+    title:'测试',steps:[{id:'check',ai:'检查页面',expect:[{type:'textVisible',text:'完成'}]}]}));
+  const checked = caseRows().find(c=>c.id==='CASE-004');
+  assert.equal(checked.priorChecks.length,1);
+  assert.equal(checked.runs,0);
+  assert.equal(checked.lastResult,null);
+  assert.equal(overview().summary.onlyPrior,1);
+  assert.equal(caseDetail(checked.id).priorChecks[0].source,doc.source);
+  await query('/api/cases');
+  const later=startRun('later',bank,checked.id);
+  addStep(later,'verify','fail');
+  finishRun(later,'fail');
+  const refreshed = await (await query('/api/cases',{headers:{'X-Mtest-Refresh':'1'}})).json();
+  assert.equal(refreshed.find(c=>c.id===checked.id).lastResult,'fail');
+  assert.equal(overview().summary.onlyPrior,0);
+  assert.equal(overview().summary.withPrior,1);
+  assert.equal(caseRows().find(c=>c.id===checked.id).lastResult,'fail');
+  assert.equal(row.lastResult, 'blocked');
+  assert.ok(row.replayErrors.length);
+  const report = await (await query('/api/report?runId=' + run)).json();
+  const shot = await query('/reports/' + run + '/' + encodeURIComponent(report.steps[0].shot));
+  assert.equal(await shot.text(), 'sample');
+  assert.equal((await query('/reports/' + run + '/meta.json')).status, 404);
+  assert.equal((await query('/api/report?runId=invalid!')).status, 400);
+  console.log('selftest-web OK：本地监听、接口脱敏、用例预检和报告截图');
+} finally {
+  server.close();
+  process.chdir(original);
+  rmSync(root, { recursive: true, force: true });
+}

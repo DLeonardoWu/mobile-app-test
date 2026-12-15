@@ -1,0 +1,44 @@
+schemaVersion: "1.0"
+id: CASE-017
+title: 设置免密限额
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - manual
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 已登录可恢复设置的二类钱包，记录开关和限额
+    - 仅使用受控商户测试订单及可独立核对的收单侧记录，未获该场景授权时停止
+    - 三组边界订单均需单独获准，当前小额转账授权不覆盖消费
+steps:
+  - id: open
+    ai: 我的 → 支付设置 → 小额免密，选择目标钱包
+    expect:
+      - type: textContains
+        text: 小额免密
+      - type: manualCheck
+        text: 记录原开关和额度，核对当前钱包
+  - id: limit
+    ai: 记录小额免密开关和限额，再将滑杆调至不同的合法值
+    expect:
+      - type: textContains
+        text: 免密限额
+      - type: manualCheck
+        text: 滑杆显示预选数值，未修改其他限额
+  - id: readback
+    ai: 保存并退出，再次打开同一钱包的设置页
+    expect:
+      - type: manualCheck
+        text: 当前值与提交值逐项一致，其他配置未改变
+  - id: checkout
+    ai: 在受控消费端分别使用小于、等于和高于当前免密限额的订单
+    expect:
+      - type: manualCheck
+        text: 核对每笔是否要求验密及付款结果。低于限额免密，达到或超过限额时要求验密。核对收单侧订单与扣款
+  - id: restore
+    ai: 按本次开始前的快照恢复全部变更项并退出重进
+    expect:
+      - type: manualCheck
+        text: 回读每个原始开关、额度或顺序。若恢复失败，记录差异并停止后续用例

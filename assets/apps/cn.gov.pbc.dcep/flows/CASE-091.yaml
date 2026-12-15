@@ -1,0 +1,213 @@
+id: CASE-091
+app: cn.gov.pbc.dcep
+title: 交易记录指定月份与自定义闭区间核对
+intent_steps:
+  - stepId: records
+    intent: 从卡背打开交易记录，确认存在带日期的流水
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        target:
+          id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+      - type: tap
+        guard:
+          text: 更多功能
+        target:
+          text: 交易记录
+      - type: wait
+        target: &a1
+          textContains: 可切换日期
+          className: android.widget.Button
+          index: 0
+        timeoutMs: 22000
+    assertions:
+      - fact: text_visible
+        value: 流水打印
+      - fact: text_contains
+        value: 可切换日期
+      - fact: text_contains
+        value: 2026年9月10日
+      - fact: text_contains
+        value: 2026年10月31日
+      - fact: text_contains
+        value: 2026年11月11日
+  - stepId: select
+    intent: 打开首个可见年月选择器
+    actions:
+      - type: tap
+        guard:
+          text: 流水打印
+        target: *a1
+      - type: wait
+        target:
+          text: 选择年月
+        timeoutMs: 22000
+    assertions:
+      - fact: text_visible
+        value: 选择年月
+      - fact: text_visible
+        value: 自定义
+  - stepId: month
+    intent: 选择 2026 年 11 月并核对全部可见交易
+    actions:
+      - type: tap
+        guard:
+          text: 选择年月
+        target:
+          text: "2026"
+          className: android.widget.Button
+      - type: tap
+        guard:
+          text: 选择年月
+        target:
+          text: "11"
+          className: android.widget.Button
+      - type: tap
+        guard:
+          text: 选择年月
+        target:
+          text: 确认
+          className: android.widget.Button
+      - &a2
+        type: wait
+        target:
+          text: 选择年月
+        absent: true
+      - type: wait
+        target:
+          text: 流水打印
+        timeoutMs: 22000
+    assertions:
+      - fact: transaction_period
+        value: 2026年11月
+      - fact: text_contains
+        value: 2026年11月11日
+  - stepId: start
+    intent: 重新打开年月面板，选择自定义起始日
+    actions:
+      - type: tap
+        guard:
+          text: 流水打印
+        target:
+          className: android.widget.Button
+          textContains: 2026年11月
+          index: 0
+      - type: tap
+        guard:
+          text: 选择年月
+        target:
+          text: 自定义
+          className: android.view.View
+      - type: tap
+        guard:
+          text: 交易时间
+        target:
+          textContains: 开始时间
+          className: android.widget.Button
+      - type: tap
+        guard:
+          text: 交易时间
+        target:
+          text: "2026"
+          className: android.widget.Button
+      - type: tap
+        guard:
+          text: 交易时间
+        target:
+          text: "10"
+          className: android.widget.Button
+          index: 0
+      - type: tap
+        guard:
+          text: 交易时间
+        target:
+          text: "2"
+          className: android.widget.Button
+          index: 1
+    assertions:
+      - fact: text_visible
+        value: 开始时间 2026年10月2日
+  - stepId: end
+    intent: 选择结束日，确认之前回读两个端点
+    actions:
+      - type: tap
+        guard:
+          text: 交易时间
+        target:
+          textContains: 结束时间
+          className: android.widget.Button
+      - type: tap
+        guard:
+          text: 交易时间
+        target:
+          text: "2026"
+          className: android.widget.Button
+      - type: tap
+        guard:
+          text: 交易时间
+        target:
+          text: "12"
+          className: android.widget.Button
+          index: 0
+      - type: tap
+        guard:
+          text: 交易时间
+        target:
+          text: "13"
+          className: android.widget.Button
+    assertions:
+      - fact: text_visible
+        value: 开始时间 2026年10月2日
+      - fact: text_visible
+        value: 结束时间 2026年12月13日
+  - stepId: result
+    intent: 核对自定义区间、两条已知流水以及范围外样本
+    actions:
+      - type: tap
+        guard:
+          text: 交易时间
+        target:
+          text: 确认
+          className: android.widget.Button
+      - *a2
+      - type: wait
+        target:
+          text: 流水打印
+        timeoutMs: 22000
+    assertions:
+      - fact: transaction_period
+        value: 2026年10月2日至2026年12月13日
+      - fact: text_contains
+        value: 2026年11月11日
+      - fact: text_contains
+        value: 2026年10月31日
+      - fact: text_absent
+        value: 2026年9月10日
+  - stepId: home
+    intent: 退出交易记录，回到首页
+    actions:
+      - type: back
+        guard:
+          text: 流水打印
+      - type: tap
+        guard:
+          text: 更多功能
+        target:
+          id: cn.gov.pbc.dcep:id/main_back_bottom_tv_return_front
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        timeoutMs: 22000
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 固定 SIT 流水样本。预置 2026 年 9 月 10 日、10 月 31 日和 11 月 11 日三笔可见交易
+    - 日期控件需支持选择 2026 年 11 月及 2026 年 10 月 2 日至 12 月 13 日。年月及日期回读不符时停止
+observations: []
+schemaVersion: 2

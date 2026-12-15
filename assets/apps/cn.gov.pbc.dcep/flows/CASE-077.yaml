@@ -1,0 +1,37 @@
+id: CASE-077
+app: cn.gov.pbc.dcep
+title: 实名信息脱敏字段检查
+intent_steps:
+  - stepId: identity
+    intent: 检查实名信息字段与隐私政策入口
+    toPage: identity
+    assertions:
+      - fact: field_format
+        value: 姓名
+        format: maskedName
+      - fact: field_format
+        value: 证件号码
+        format: maskedId
+      - fact: text_contains
+        value: 证件类型,居民身份证
+      - fact: text_contains
+        value: 钱包个人信息保护政策
+  - stepId: home
+    intent: 返回钱包首页
+    toPage: home
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+assertions: []
+preconditions:
+  startPage: home
+  app:
+    state: keep
+observations: []
+pages:
+  - home
+  - card_back
+  - wallet_top
+  - wallet_info
+  - identity
+schemaVersion: 2

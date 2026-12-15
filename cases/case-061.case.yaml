@@ -1,0 +1,15 @@
+schemaVersion: "1.0"
+id: CASE-061
+title: 设置转钱包限额（单笔/日/年）
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+steps:
+  - id: page
+    ai: 卡背点钱包限额并切到转钱包页签
+    expect:
+      - { type: textVisible, text: "转钱包单笔限额" }
+  - id: adjust
+    ai: 点调整转钱包限额拖动滑杆后确定
+    expect:
+      - { type: textVisible, text: "限额设置成功" }

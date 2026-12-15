@@ -1,0 +1,22 @@
+id: CASE-010
+app: cn.gov.pbc.dcep
+title: 开通钱包时的协议弹窗
+intent_steps:
+  - intent: 首页点开通或添加数字钱包
+    assertions:
+      - fact: text_visible
+        value: 开通钱包
+  - intent: 选择运营机构（如兴业银行）
+    assertions:
+      - fact: text_visible
+        value: 同意并开通
+  - intent: 点开钱包用户服务协议
+    assertions:
+      - fact: activity_equals
+        value: DcepWebActivity
+assertions: []
+preconditions:
+  app:
+    state: keep
+observations: []
+schemaVersion: 2

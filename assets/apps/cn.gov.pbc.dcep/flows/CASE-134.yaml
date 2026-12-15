@@ -1,0 +1,54 @@
+id: CASE-134
+app: cn.gov.pbc.dcep
+title: 交易详情给TA转钱-钱包编号
+intent_steps:
+  - stepId: bill
+    intent: 卡背 → 交易记录，按已知流水号打开钱包编号转账详情
+    assertions:
+      - fact: text_visible
+        value: 给TA转钱
+      - fact: manual_check
+        value: 详情中的对手方、身份类型及原始交易方式已与测试清单核对
+  - stepId: preload
+    intent: 点给TA转钱，检查收款钱包
+    assertions:
+      - fact: text_visible
+        value: 收款钱包
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/transfer_item_money_editable_amount_et
+      - fact: manual_check
+        value: 核对机构、付款钱包和预填钱包编号，不能凭掩码确认唯一收款人时停止，金额应为空
+  - stepId: amount
+    intent: 核对剩余授权和可用余额，按测试数据填入金额并回读
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/transfer_item_money_editable_amount_et
+      - fact: text_visible
+        value: 立即转钱
+      - fact: manual_check
+        value: 与授权金额精确相等且未选择其他资金来源
+  - stepId: debit
+    intent: 核对付款钱包、接收对象与获准金额后验密一次
+    assertions:
+      - fact: text_visible
+        value: 转钱包成功
+      - fact: manual_check
+        value: 金额、对象均正确，结果页显示转钱包成功。结果不明停止提交，核对付款侧流水
+  - stepId: receipt
+    intent: 回读双方余额，分别打开交易详情，对照交易时间和流水号
+    assertions:
+      - fact: manual_check
+        value: 付款侧减少和收款侧增加均等于获准金额，两端同一笔流水仅入账一次。按本次授权完成回转和余额核对
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 双方均为项目已核实的 SIT 测试钱包，按登记资料核对完整收款标识
+    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
+    - 付款端为二类或以上，双方可核对受控交易流水和余额
+    - 已预置对应方式的成功流水，可独立核实收款信息
+  data:
+    amount: "@dcep-amount-small.amount"
+observations: []
+schemaVersion: 2

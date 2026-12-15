@@ -1,5 +1,8 @@
 // 用例静态校验（case lint）。
 // 硬性规则：无坐标、无 sleep（schema 层直接不允许未知字段）、断言齐全、变量声明齐全。
+import { validPeriod, fieldFormat } from './fields.ts';
+import { isPage } from './routes.ts';
+import { navigationError, waitAction } from './navigation.ts';
 import type { Assertion, CaseFile, Selector, Step } from './types.ts';
 
 export interface Issue {
@@ -24,10 +27,15 @@ const STEP_ALLOWED: Record<string, string[]> = {
   back: ['id', 'action', 'waitAfter', 'expect', 'exemptPoint'],
   pressKey: ['id', 'action', 'key', 'waitAfter', 'expect', 'exemptPoint'],
   assert: ['id', 'action', 'assertion'],
-  ai: ['id', 'ai', 'expect', 'waitAfter', 'exemptPoint'],
+  ai: ['id', 'ai', 'actions', 'toPage', 'expect', 'waitAfter', 'exemptPoint'],
 };
 
 const ASSERTION_KEYS: Record<string, string[]> = {
+  transactionPeriod: ['type','text'],
+  manualCheck: ['type', 'text'],
+  documentBody: ['type', 'text'],
+  rowsStartWith: ['type', 'className', 'contains', 'prefix'],
+  fieldFormat: ['type', 'text', 'format'],
   textVisible: ['type', 'text'],
   textContains: ['type', 'text'],
   textAbsent: ['type', 'text'],
@@ -95,7 +103,7 @@ function checkAssertion(a: Assertion | undefined, base: string, declared: Set<st
     return;
   }
   const keys = ASSERTION_KEYS[a.type];
-  if (!keys) {
+  if (!Array.isArray(keys)) {
     errors.push({ severity: 'error', path: base, message: `未知断言类型 "${a.type}"` });
     return;
   }
@@ -110,6 +118,18 @@ function checkAssertion(a: Assertion | undefined, base: string, declared: Set<st
     } else {
       checkRefs(a.text, declared, errors, `${base}.text`);
     }
+  }
+  if (a.type === 'transactionPeriod' && !validPeriod(a.text)) {
+    errors.push({ severity:'error', path:base, message:'无效的交易年月、区间或快捷项' });
+  }
+  if ((a.type === 'manualCheck' || a.type === 'documentBody') && (typeof a.text !== 'string' || !a.text.trim())) {
+    errors.push({ severity:'error', path:base, message:'需提供人工核对条件或文档标题' });
+  }
+  if (a.type === 'rowsStartWith' && [a.className, a.contains, a.prefix].some(s => typeof s !== 'string' || !s.trim())) {
+    errors.push({ severity:'error', path:base, message:'列表校验需要控件类名、筛选文本和预期前缀' });
+  }
+  if (a.type === 'fieldFormat' && (typeof a.text !== 'string' || !a.text.trim() || !fieldFormat(a.format))) {
+    errors.push({ severity: 'error', path: base, message: '字段名不能为空，需使用已登记的校验类型' });
   }
   if (a.type === 'valueEquals') {
     if (typeof a.value !== 'string' || a.value === '') {
@@ -156,7 +176,7 @@ export function validateCase(raw: unknown): ValidateResult {
     const vd = v as VariableDefLike;
     if (!vd || typeof vd !== 'object' || !('type' in vd)) {
       errors.push({ severity: 'error', path: `variables.${name}`, message: '变量必须含 type' });
-    } else if (!['string', 'integer', 'boolean'].includes(vd.type)) {
+    } else if (!['string', 'integer', 'boolean'].includes(vd.type ?? '')) {
       errors.push({ severity: 'error', path: `variables.${name}.type`, message: 'type 必须为 string|integer|boolean' });
     }
   }
@@ -166,6 +186,13 @@ export function validateCase(raw: unknown): ValidateResult {
     return { ok: false, errors, warnings };
   }
 
+  if (doc.preconditions?.startPage !== undefined && !isPage(doc.preconditions.startPage)) {
+    errors.push({severity:'error', path:'preconditions.startPage', message:'起始页名称无效'});
+  }
+  const req = doc.preconditions?.requirements;
+  if (req !== undefined && (!Array.isArray(req) || !req.length || req.some(s => typeof s !== 'string' || !s.trim()))) {
+    errors.push({severity:'error', path:'preconditions.requirements', message:'前提须为非空文本列表'});
+  }
   const seenIds = new Set<string>();
   doc.steps.forEach((s: Step, i: number) => {
     const base = `steps[${i}]`;
@@ -180,7 +207,7 @@ export function validateCase(raw: unknown): ValidateResult {
       return;
     }
     const kind = isAi ? 'ai' : (s as { action: string }).action;
-    if (!STEP_ALLOWED[kind]) {
+    if (!Array.isArray(STEP_ALLOWED[kind])) {
       errors.push({ severity: 'error', path: base, message: `未知 action: ${kind}` });
       return;
     }
@@ -199,7 +226,23 @@ export function validateCase(raw: unknown): ValidateResult {
       }
     }
 
+    if (s.expect !== undefined && !Array.isArray(s.expect)) {
+      errors.push({ severity: 'error', path: `${base}.expect`, message: 'expect 必须是数组' });
+      return;
+    }
+    if (s.waitAfter !== undefined && (!s.waitAfter || !['visible','notVisible'].includes(s.waitAfter.type)
+      || navigationError([waitAction(s.waitAfter)]))) {
+      errors.push({ severity: 'error', path: `${base}.waitAfter`, message: 'waitAfter 类型、定位或超时无效' });
+      return;
+    }
     if (isAi) {
+      if (s.toPage !== undefined && (!isPage(s.toPage) || s.actions !== undefined || !doc.preconditions?.startPage)) {
+        errors.push({severity:'error', path:base + '.toPage', message:'需要有效起始页和目标页，不能混用 actions'});
+      }
+      if (s.actions !== undefined) {
+        const message = navigationError(s.actions);
+        if (message) errors.push({ severity: 'error', path: `${base}.actions`, message });
+      }
       const ai = (s as { ai?: string | string[] }).ai;
       const list = Array.isArray(ai) ? ai : [ai];
       if (list.length === 0 || list.some((x) => typeof x !== 'string' || x.trim() === '')) {

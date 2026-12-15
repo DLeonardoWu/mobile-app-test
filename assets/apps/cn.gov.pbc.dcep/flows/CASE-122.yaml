@@ -1,0 +1,79 @@
+id: CASE-122
+app: cn.gov.pbc.dcep
+title: 实名钱包手机号转钱给匿名收款方
+intent_steps:
+  - intent: 首页点击转钱包
+    assertions:
+      - fact: text_visible
+        value: 手机号转钱
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/ll_transfer
+        hits: 1
+        misses: 0
+  - intent: 输入收款人手机号并等自动检索
+    assertions:
+      - fact: text_visible
+        value: 当前为收款人默认钱包
+    input:
+      type: text
+      ref: receiverPhone
+    page: transfer
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/common_view_decp_account_et
+        hits: 1
+        misses: 0
+  - intent: 选运营机构并点页面底部确定
+    assertions:
+      - fact: text_visible
+        value: 收款钱包
+  - intent: 输入金额并点立即转钱
+    assertions:
+      - fact: text_visible
+        value: 立即转钱
+    input:
+      type: keypad
+      ref: amount
+      keyboard: amount
+    page: transfer_amount
+    anchors:
+      - kind: text
+        value: 立即转钱
+        hits: 1
+        misses: 0
+  - intent: 未实名收款方的二次核对，点继续转钱
+    assertions:
+      - fact: text_visible
+        value: 对方未实名
+    page: transfer
+    anchors:
+      - kind: text
+        value: 继续转钱
+        hits: 1
+        misses: 0
+  - intent: 支付密码完成转钱
+    assertions:
+      - fact: text_visible
+        value: 转钱包成功
+assertions: []
+preconditions:
+  app:
+    state: keep
+  data:
+    amount: "@dcep-amount-small.amount"
+    payPwd: "@dcep-primary-account.payPwd"
+    receiverPhone: "@dcep-register-account.phone"
+    keyboard: "@dcep-keyboard-pay.table"
+observations:
+  - ts: 2026-12-08T02:30:00.000Z
+    result: pass
+    note: 2026-12-08 实名钱包转入匿名钱包，真机通过。
+      0.01；手机号输满11位自动检索，键盘「确定」只收键盘，要点页面底部「确定」；收款方未实名会弹二次核对「对方未实名」
+pages:
+  - home
+  - transfer
+  - transfer_amount
+  - result
+schemaVersion: 2

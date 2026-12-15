@@ -7,6 +7,76 @@ issues:
     date: 2026-12-03
     scopes:
       - global
+  - id: biometric-login-required
+    category: state
+    symptom: 实名钱包（三类/二类/一类）登录时，密码提交成功后强制进入人脸识别（com.zoloz.zeta.zface.activity.ZFaceGroupActivity）
+    workaround: 匿名账号不受影响。实名账号需 SIT 提供人脸 bypass，或人工过一次人脸后在会话内跑用例；一旦登出即失效
+    confidence: confirmed
+    date: 2026-12-10
+    scopes:
+      - flow:login
+      - global
+
+  - id: uiautomator-idle-timeout
+    category: environment
+    symptom: uiautomator dump 报 ERROR - could not get idle state，层级读不到（常见于页面有无限循环动画，如「我的」页头像气泡）
+    workaround: adb shell settings put global window_animation_scale 0 / transition_animation_scale 0 / animator_duration_scale 0，关掉动画后 dump 正常
+    confidence: confirmed
+    date: 2026-12-10
+    scopes:
+      - global
+      - page:me
+
+  - id: webview-text-with-spaces
+    category: ui
+    symptom: 「更多设置」是 WebView，按钮文本带前后空格（如 " 退出登录 "），按 text 精确匹配找不到
+    workaround: 文本匹配前先去掉空白字符再比较
+    confidence: confirmed
+    date: 2026-12-10
+    scopes:
+      - page:settings
+      - global
+
+  - id: sms-code-needs-submit
+    category: input
+    symptom: 验证码 6 位填满后页面不自动提交（停留在验证码页，无错误提示）；H5 自绘输入框尤其明显
+    workaround: 再点一次输入区让输入框失焦，或发一次 KEYCODE_ENTER 触发校验；校验通过才跳转，错误才提示
+    confidence: confirmed
+    date: 2026-12-11
+    scopes:
+      - page:verify-code
+      - flow:login
+      - flow:open-wallet
+
+  - id: pay-pwd-input-timeout
+    category: state
+    symptom: 支付密码面板有输入超时（约 60~90 秒未输完弹「输入支付密码超时，请重试」），超时后需重新发起支付
+    workaround: 打开密码面板后 6 位必须连续快速输入，中间不要 dump/截图停留
+    confidence: confirmed
+    date: 2026-12-11
+    scopes:
+      - kb:pwd
+      - flow:transfer
+
+  - id: recent-recipient-bypass-name
+    category: workaround
+    symptom: 每次转给实名收款人都要填姓名首字，慢且易错
+    workaround: 先成功转一次，「转钱包」页「最近转钱」会记录该收款人（如「浙商银行钱包 (测试账户)」）；之后直接点这条记录进金额页，立即转钱不再要求姓名首字（2026-12-14 实测：第二次直接到核对页）
+    confidence: confirmed
+    date: 2026-12-14
+    scopes:
+      - page:transfer-money
+      - flow:transfer
+
+  - id: register-session-timeout
+    category: state
+    symptom: 注册账号页停留过久后，「同意并注册」点了完全无反应（按钮仍可点、无 toast、logcat 无业务报错）
+    workaround: 视为会话超时。回退到手机号登录页重新获取验证码，快速走完「验证码→同意并注册→设密码」；不要在注册页停顿
+    confidence: confirmed
+    date: 2026-12-10
+    scopes:
+      - page:register
+      - flow:register
   - id: fast-input-drops
     category: input
     symptom: input text 快输入丢键（11位手机号只进4位）
@@ -26,10 +96,10 @@ issues:
       - kb:login
   - id: chinese-input
     category: input
-    symptom: adb input text 中文抛 NullPointerException
-    workaround: 切小写+中文模式+拼音，从最右点候选
+    symptom: adb shell input text 直接发中文抛 NullPointerException，中文姓名首字填不进去
+    workaround: 发 ASCII 拼音（如 li）→ 读候选项栏 → 视觉定位候选字点击（李为第1候选）；拼音与候选序随姓名变，禁止硬编码坐标，必须读屏确认。2026-12-14 实测通过（「李」写入成功）
     confidence: confirmed
-    date: 2026-12-03
+    date: 2026-12-14
     scopes:
       - global
   - id: animated-page-dump
@@ -197,7 +267,7 @@ issues:
   - id: pay-pwd-no-sequential
     category: input
     symptom: 开通钱包设 6 位支付密码时提示「不能是重复或连续的数字」
-    workaround: 用 147258 这类跳位数字；111111/123456 会被拒
+    workaround: 请使用本地测试数据中符合密码复杂度要求的测试口令，避免连续或重复的数字。
     confidence: confirmed
     date: 2026-12-04
     scopes:

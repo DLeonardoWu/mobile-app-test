@@ -1,0 +1,33 @@
+schemaVersion: "1.0"
+id: CASE-087
+title: 交易记录（H5 列表 + 收支汇总）
+app: cn.gov.pbc.dcep
+tags: [batch-web]
+preconditions:
+  startPage: home
+  app: { state: keep }
+steps:
+  - id: flip
+    ai: 翻转钱包卡片到背面
+    toPage: card_back
+    expect:
+      - { type: textVisible, text: "交易记录" }
+  - id: open
+    ai: 点击交易记录并等待 H5 加载
+    toPage: transactions
+    expect:
+      - { type: activityEquals, activity: "H5Activity" }
+  - id: check
+    ai: 核对当月收支汇总与逐笔流水
+    actions:
+      - { type: wait, guard: { text: 流水打印 }, target: { text: 筛选 }, timeoutMs: 12000 }
+    expect:
+      - { type: activityEquals, activity: "H5Activity" }
+      - { type: textContains, text: "收入" }
+      - { type: textContains, text: "支出" }
+      - { type: textContains, text: "余额" }
+  - id: home
+    ai: 从交易记录返回钱包首页
+    toPage: home
+    expect:
+      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/ll_pay_and_collect" }

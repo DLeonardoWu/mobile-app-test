@@ -1,0 +1,47 @@
+page: transactions
+elements:
+  - intent: 流水打印
+    page: transactions
+    anchors:
+      - kind: text
+        value: 流水打印
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-08T02:30:00.000Z
+    lastSeen: 2026-12-08T02:30:00.000Z
+  - intent: 支出汇总
+    page: transactions
+    anchors:
+      - kind: text
+        value: 支出
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-08T02:30:00.000Z
+    lastSeen: 2026-12-08T02:30:00.000Z
+  - intent: 收入汇总
+    page: transactions
+    anchors:
+      - kind: text
+        value: 收入
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-08T02:30:00.000Z
+    lastSeen: 2026-12-08T02:30:00.000Z
+  - intent: 筛选
+    page: transactions
+    anchors:
+      - kind: text
+        value: 筛选
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-08T02:30:00.000Z
+    lastSeen: 2026-12-08T02:30:00.000Z
+  - intent: 月份选择
+    page: transactions
+    anchors:
+      - kind: text
+        value: 2026年12月
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-08T02:30:00.000Z
+    lastSeen: 2026-12-08T02:30:00.000Z

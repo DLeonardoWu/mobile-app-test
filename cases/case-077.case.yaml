@@ -1,0 +1,32 @@
+# 这里只核对身份证掩码结构和协议入口。原表要求的本人信息及协议正文另行复核。
+schemaVersion: "1.0"
+id: CASE-077
+title: 实名信息脱敏字段检查
+app: cn.gov.pbc.dcep
+tags:
+  - batch-web
+preconditions:
+  startPage: home
+  app:
+    state: keep
+steps:
+  - id: identity
+    ai: 检查实名信息字段与隐私政策入口
+    toPage: identity
+    expect:
+      - type: fieldFormat
+        text: 姓名
+        format: maskedName
+      - type: fieldFormat
+        text: 证件号码
+        format: maskedId
+      - type: textContains
+        text: 证件类型,居民身份证
+      - type: textContains
+        text: 钱包个人信息保护政策
+  - id: home
+    ai: 返回钱包首页
+    toPage: home
+    expect:
+      - type: elementPresent
+        id: cn.gov.pbc.dcep:id/ll_pay_and_collect

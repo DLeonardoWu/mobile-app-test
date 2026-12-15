@@ -1,0 +1,27 @@
+schemaVersion: "1.0"
+id: CASE-089
+title: 交易详情字段核对
+app: cn.gov.pbc.dcep
+tags: [batch-web]
+preconditions:
+  startPage: home
+  app: { state: keep }
+steps:
+  - id: list
+    ai: 翻转卡片进入交易记录
+    toPage: transactions
+    expect:
+      - { type: textVisible, text: "交易记录" }
+  - id: detail
+    ai: 点开一笔交易查看详情
+    toPage: transaction_detail
+    expect:
+      - { type: textVisible, text: "当前状态" }
+      - { type: fieldFormat, text: 当前状态, format: status }
+      - { type: textVisible, text: 交易时间 }
+      - { type: textVisible, text: 凭证号 }
+  - id: home
+    ai: 返回钱包首页
+    toPage: home
+    expect:
+      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/ll_pay_and_collect" }

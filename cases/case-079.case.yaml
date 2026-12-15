@@ -1,0 +1,27 @@
+# 仅验证字段和日历日期合法性。实际开立日需独立台账核对。
+schemaVersion: "1.0"
+id: CASE-079
+title: 钱包开通日期页面检查
+app: cn.gov.pbc.dcep
+tags:
+  - batch-web
+preconditions:
+  startPage: home
+  app:
+    state: keep
+steps:
+  - id: date
+    ai: 查看钱包管理的开通日期
+    toPage: wallet_info
+    expect:
+      - type: textVisible
+        text: 协议与隐私政策
+      - type: fieldFormat
+        text: 钱包开通日期
+        format: date
+  - id: home
+    ai: 返回钱包首页
+    toPage: home
+    expect:
+      - type: elementPresent
+        id: cn.gov.pbc.dcep:id/ll_pay_and_collect

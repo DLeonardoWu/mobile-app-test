@@ -1,3 +1,4 @@
+import { readOnce } from './readBatch.ts';
 // 测试数据库：带标签的测试数据（账号/钱包/金额/键盘/设备等）。
 //
 // 设计原则：
@@ -7,11 +8,12 @@
 //   3. 没在设备上核实过的字段标 verified: false，不许把待查事实写成确定值；
 //   4. 用例里用 `@<id>.<field>` 引用，别再抄一份值（抄一份就多一个漂移点）。
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { parse, stringify } from 'yaml';
+import { kbList } from './kb.ts';
 
 const ROOT = process.cwd();
-const FILE = join(ROOT, 'data', 'testdata.yaml');
+const FILE = process.env.MTEST_DATA_FILE ?? join(ROOT, 'data', 'testdata.yaml');
 
 export type DataKind = 'account' | 'wallet' | 'receiver' | 'amount' | 'keyboard' | 'device' | 'assertion' | 'other';
 
@@ -27,10 +29,19 @@ const REQUIRED_FIELDS: Partial<Record<DataKind, string[]>> = {
   receiver: ['walletId'],
 };
 
+export type EnvName = 'stable' | 'sit';
+export const ENVS: EnvName[] = ['stable', 'sit'];
+export const ENV_DESC: Record<EnvName, string> = {
+  stable: '稳定环境：2026-12-10 之前使用的那套（旧机、含历史账号与流水）',
+  sit: '测试环境（SIT）：2026-12-10 起使用，新机 vivo X70 上安装的包指向这套',
+};
+
 export interface DataItem {
   id: string;
   app: string;
   kind: DataKind;
+  /** 数据所属环境。stable = 原来的稳定环境；sit = 测试环境。两套数据不混用。 */
+  env?: EnvName;
   tags: string[];
   /** 是否已在真机上核实。false = 待确认，用例不应据此下结论。 */
   verified?: boolean;
@@ -58,6 +69,10 @@ export function dataFilePath(): string {
 }
 
 function readDataFile(): DataFile {
+  return readOnce('test-data', () => parseDataFile());
+}
+
+function parseDataFile(): DataFile {
   if (!existsSync(FILE)) return { version: '2.0', tagDefs: {}, items: [] };
   const text = readFileSync(FILE, 'utf8');
   let doc: unknown;
@@ -77,7 +92,8 @@ function readDataFile(): DataFile {
 }
 
 export function loadData(): DataItem[] {
-  return readDataFile().items ?? [];
+  // tags 可能缺失（手写 yaml 常见），统一兜底成 []，避免调用方逐处判空
+  return (readDataFile().items ?? []).map((d) => ({ ...d, tags: Array.isArray(d.tags) ? d.tags : [] }));
 }
 
 export function loadTagDefs(): Record<string, string> {
@@ -89,6 +105,7 @@ export function loadConventions(): Record<string, string> {
 }
 
 export interface DataFilter {
+  env?: EnvName;
   app?: string;
   tag?: string;
   kind?: string;
@@ -98,8 +115,9 @@ export function listData(filter: DataFilter = {}): DataItem[] {
   return loadData().filter((d) => {
     // app: "*" 表示跨 app 通用（如设备），任何 app 筛选都带上
     if (filter.app && d.app !== '*' && d.app !== filter.app) return false;
-    if (filter.tag && !d.tags.includes(filter.tag)) return false;
+    if (filter.tag && !(d.tags ?? []).includes(filter.tag)) return false;
     if (filter.kind && d.kind !== filter.kind) return false;
+    if (filter.env && d.env !== filter.env) return false;
     return true;
   });
 }
@@ -112,7 +130,7 @@ export function listTags(): { tag: string; count: number; desc?: string }[] {
   const defs = loadTagDefs();
   const map = new Map<string, number>();
   for (const d of loadData()) {
-    for (const t of d.tags) map.set(t, (map.get(t) ?? 0) + 1);
+    for (const t of d.tags ?? []) map.set(t, (map.get(t) ?? 0) + 1);
   }
   return [...map.entries()]
     .map(([tag, count]) => ({ tag, count, desc: defs[tag] }))
@@ -124,7 +142,7 @@ export function saveData(items: DataItem[], tagDefs?: Record<string, string>): v
   const defs = tagDefs ?? loadTagDefs();
   const conventions = loadConventions();
   const file: DataFile = { version: '2.0', tagDefs: defs, conventions, items };
-  mkdirSync(join(ROOT, 'data'), { recursive: true });
+  mkdirSync(dirname(FILE), { recursive: true });
   const header = [
     '# 测试数据库（唯一真相源）',
     '# 约定：',
@@ -154,33 +172,50 @@ export interface RefError {
  * 把 preconditions.data 里的 "@id.field" 展开成真实值。
  * 找不到条目/字段就报错，绝不静默留一个 "@xxx" 字符串给下游。
  */
-export function resolveDataRefs(data: Record<string, unknown>): {
+export function resolveDataRefs(data: Record<string, unknown>, app?: string, env?: EnvName): {
   resolved: Record<string, string>;
   errors: RefError[];
 } {
   const resolved: Record<string, string> = {};
   const errors: RefError[] = [];
+  const envs = new Set<EnvName>();
+  let items: Map<string, DataItem> | undefined;
   for (const [key, raw] of Object.entries(data)) {
     if (raw === null || raw === undefined) continue;
     const value = typeof raw === 'string' ? raw : JSON.stringify(raw);
-    if (!isDataRef(value)) {
+    const m = REF_RE.exec(value.trim());
+    if (!m) {
+      if (value.trim().startsWith('@')) {
+        errors.push({ key, ref: 'invalid', message: '数据引用应为 @id.field' });
+        continue;
+      }
       resolved[key] = value;
       continue;
     }
-    const m = REF_RE.exec(value)!;
     const [, id, field] = m;
-    const item = getData(id);
+    if (!items) {
+      const entries = loadData();
+      items = new Map(entries.map(d => [d.id, d]));
+      if (entries.length !== items.size) errors.push({ key, ref: value, message: '数据库存在重复 ID，需先核对' });
+    }
+    const item = items.get(id);
     if (!item) {
       errors.push({ key, ref: value, message: `测试数据条目不存在: ${id}` });
       continue;
     }
-    const v = item.fields[field];
-    if (v === undefined || v === '') {
+    if (item.skip || (app && item.app !== '*' && item.app !== app) || (env && item.env && env !== item.env)) {
+      errors.push({ key, ref: value, message: '条目已禁用，或应用、环境不匹配' });
+      continue;
+    }
+    if (item.env) envs.add(item.env);
+    const v = Object.hasOwn(item.fields, field) ? item.fields[field] : undefined;
+    if (typeof v !== 'string' || !v.trim()) {
       errors.push({ key, ref: value, message: `条目 ${id} 没有字段 ${field}（现有: ${Object.keys(item.fields).join(', ') || '无'}）` });
       continue;
     }
     resolved[key] = v;
   }
+  if (envs.size > 1) errors.push({ key: '*', ref: '*', message: '同一流程引用了多个环境的数据' });
   return { resolved, errors };
 }
 
@@ -278,11 +313,18 @@ export function validateData(): DataIssue[] {
       if (v === '' || v === null || v === undefined) err(`字段 ${k} 为空`, it.id);
       // 长数字最容易抄错，能在本地算的就本地算。
       if (/^(idCard|idNumber)$/i.test(k) && v && !idCardValid(v)) {
-        err(`身份证 ${v} 校验位不通过（抄错了？）`, it.id);
+        err(`身份证校验位不通过（抄错了？）`, it.id);
       }
       if (/^(bankCard|bankCardNo|cardNo)$/i.test(k) && v && !luhnValid(v)) {
-        warn(`银行卡 ${v} 没通过 Luhn（国内借记卡不一定满足，人工确认）`, it.id);
+        warn(`银行卡没通过 Luhn（国内借记卡不一定满足，人工确认）`, it.id);
       }
+    }
+
+    // 环境：stable / sit，两套数据不许混
+    if (it.env !== undefined && !ENVS.includes(it.env)) {
+      err(`env="${it.env}" 不合法（只能是 ${ENVS.join(' / ')}）`, it.id);
+    } else if (it.env === undefined) {
+      warn('未标环境（env: stable / sit），换环境后容易拿错数据', it.id);
     }
 
     // 等级：tagDefs 是唯一词表，fields.walletLevel 不许自创
@@ -310,10 +352,10 @@ export function validateData(): DataIssue[] {
     const convPwd = conv.loginPwd;
     if (convPwd && it.fields.loginPwd && it.fields.loginPwd !== convPwd) {
       if (it.skip === true) {
-        warn(`登录密码与约定不一致（${it.fields.loginPwd} ≠ ${convPwd}），已标 skip`, it.id);
+        warn(`登录密码与约定不一致，已标 skip`, it.id);
       } else {
         err(
-          `登录密码 "${it.fields.loginPwd}" 与本套约定 "${convPwd}" 不一致——疑似他人专用数据；确认后加 skip: true，或改成统一口令`,
+          `登录密码与本套约定 不一致——疑似他人专用数据；确认后加 skip: true，或改成统一口令`,
           it.id,
         );
       }
@@ -350,6 +392,19 @@ export function validateData(): DataIssue[] {
   }
   for (const [w, ids] of walletIds) {
     if (ids.length > 1) err(`钱包编号 ${w} 重复登记为 ${ids.join(' / ')}`, ids[0]);
+  }
+
+  // 安全键盘表引用必须真实存在：FLAG_SECURE 页连看图兜底都没有，漏了只能现场卡死。
+  const tables = kbList();
+  for (const it of items) {
+    if (it.kind !== 'keyboard') continue;
+    const table = it.fields?.table;
+    if (!table) continue;
+    const [name, screen] = String(table).split('@');
+    const exists = tables.some((t) => t.app === it.app && t.name === name && (!screen || t.screen === screen));
+    if (!exists) {
+      warn(`键盘表 ${table} 不存在（assets/kb/${it.app}/${table}.yaml）；对应密码类用例会在 standardize 被拦下`, it.id);
+    }
   }
 
   return issues;

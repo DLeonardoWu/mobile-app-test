@@ -1,0 +1,94 @@
+schemaVersion: "1.0"
+id: CASE-135
+title: 转钱附言
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - manual
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 双方均为项目已核实的 SIT 测试钱包，按登记资料核对完整收款标识
+    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
+    - 付款端为二类或以上，双方可核对受控交易流水和余额
+    - 准备不含真实身份或口令的合成附言，数字边界测试使用 20 位样本
+  data:
+    amount: "@dcep-amount-small.amount"
+steps:
+  - id: entry
+    ai: 从钱包首页打开转钱包
+    actions:
+      - type: tap
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        target:
+          id: cn.gov.pbc.dcep:id/ll_transfer
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/common_view_decp_account_et
+        timeoutMs: 22000
+    expect:
+      - type: textVisible
+        text: 手机号转钱
+      - type: textVisible
+        text: 钱包编号转钱
+  - id: recipient
+    ai: 选择已核实的往来对象或逐位录入收款手机号，回读完整号码并核对机构后进入金额页
+    expect:
+      - type: textVisible
+        text: 收款钱包
+      - type: manualCheck
+        text: 完整号码和预期一致，到账钱包类型和机构符合前置，金额初始为空。如返回查询错误立即停止
+  - id: amount
+    ai: 核对剩余授权和可用余额，按测试数据填入金额并回读
+    expect:
+      - type: elementPresent
+        id: cn.gov.pbc.dcep:id/transfer_item_money_editable_amount_et
+      - type: textVisible
+        text: 立即转钱
+      - type: manualCheck
+        text: 与授权金额精确相等且未选择其他资金来源
+  - id: open
+    ai: 展开添加附言
+    actions:
+      - type: tap
+        guard:
+          text: 收款钱包
+        target:
+          id: cn.gov.pbc.dcep:id/transfer_item_enter_postscript_iv
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/et_transfer_money_postscript
+        timeoutMs: 22000
+    expect:
+      - type: textContains
+        text: 附言最多20个字
+      - type: textVisible
+        text: 0/20
+  - id: memo
+    ai: 选择预设标签或手工填写附言，核对后确定
+    expect:
+      - type: elementPresent
+        id: cn.gov.pbc.dcep:id/transfer_item_enter_postscript_hint
+      - type: manualCheck
+        text: 金额页附言与已选标签或手工内容完全相同，收款信息未改变
+  - id: debit
+    ai: 核对付款钱包、接收对象与获准金额后验密一次
+    expect:
+      - type: textVisible
+        text: 转钱包成功
+      - type: manualCheck
+        text: 金额、对象均正确，结果页显示转钱包成功。结果不明停止提交，核对付款侧流水
+  - id: both
+    ai: 双方分别打开对应交易详情 → 查看更多 → 转钱包附言
+    expect:
+      - type: textVisible
+        text: 转钱包附言
+      - type: manualCheck
+        text: 两端流水号相同，附言与确认前原文逐字一致，无截断或额外符号
+  - id: receipt
+    ai: 回读双方余额，分别打开交易详情，对照交易时间和流水号
+    expect:
+      - type: manualCheck
+        text: 付款侧减少和收款侧增加均等于获准金额，两端同一笔流水仅入账一次。按本次授权完成回转和余额核对

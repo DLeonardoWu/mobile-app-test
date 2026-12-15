@@ -1,0 +1,21 @@
+schemaVersion: "1.0"
+id: CASE-072
+title: 修改登录密码（跑完需改回）
+app: cn.gov.pbc.dcep
+preconditions:
+  app: { state: keep }
+  data:
+    loginPwd: "@sit-tongdong.loginPwd"
+steps:
+  - id: entry
+    ai: 我的→更多设置→账号与安全
+    expect:
+      - { type: textVisible, text: "登录密码" }
+  - id: verify-old
+    ai: 点登录密码并输入旧密码
+    expect:
+      - { type: textVisible, text: "设置新登录密码" }
+  - id: set-new
+    ai: 设置新密码两次并提交
+    expect:
+      - { type: activityEquals, activity: "PreLoginActivity" }

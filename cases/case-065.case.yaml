@@ -1,0 +1,52 @@
+schemaVersion: "1.0"
+id: CASE-065
+title: 钱包名称长度上限及跨页显示
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - manual
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 仅用隔离新号的浙商银行四类钱包，已核对手机号、钱包编号和可用余额
+    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
+    - 预备无敏感信息的普通名称，原名称可恢复
+  data:
+    phone: "@sit-round6-01.phone"
+    wallet: "@sit-round6-01.walletId"
+steps:
+  - id: baseline
+    ai: 核对首页与本地专用钱包资料，记录名称和余额
+    expect:
+      - type: elementPresent
+        id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+      - type: manualCheck
+        text: 机构、钱包编号尾号、手机号掩码均匹配，只有该钱包是本次操作对象
+  - id: name
+    ai: 卡背 → 更多功能 → 钱包名称，进入改名页
+    expect:
+      - type: textContains
+        text: 钱包名称
+      - type: manualCheck
+        text: 修改前页面显示原名称，记录控件限制和当前字符数
+  - id: boundary
+    ai: 逐次录入 9、10、11 个字母数字，比较回读和计数
+    expect:
+      - type: manualCheck
+        text: 本版本最多保留前 10 位，第 11 位被限制。确认拟保存内容与预期前 10 位逐字相同
+  - id: save
+    ai: 保存后重新进入管理页，再返回首页
+    expect:
+      - type: manualCheck
+        text: 管理页名称和首页卡片标题都与保存值相同
+  - id: confirm
+    ai: 从该钱包进入修改支付密码页，仅查看钱包名称后返回
+    expect:
+      - type: manualCheck
+        text: 验密页显示同一名称，不提交任何口令变更
+  - id: reset
+    ai: 将该钱包名称恢复为修改前值并回首页
+    expect:
+      - type: manualCheck
+        text: 管理页和首页都恢复为原名称，钱包编号保持不变

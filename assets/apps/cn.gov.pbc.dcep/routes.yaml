@@ -1,0 +1,137 @@
+# 所有标记同时可见才算命中。只登记不会更改业务数据的路径。
+pages:
+  home:
+    - { id: "cn.gov.pbc.dcep:id/ll_pay_and_collect" }
+    - { id: "cn.gov.pbc.dcep:id/nav_home_item", selected: true }
+  card_back:
+    - { id: "cn.gov.pbc.dcep:id/main_back_rv_function" }
+    - { text: 交易记录 }
+  wallet_top:
+    - { text: 钱包管理 }
+    - { text: 钱包资产 }
+    - { text: 硬钱包管理 }
+  wallet_info:
+    - { text: 钱包管理 }
+    - { text: 协议与隐私政策 }
+    - { textContains: 钱包开通日期, className: android.view.View }
+  identity:
+    - { text: 实名信息 }
+    - { text: 更新证件信息 }
+    - { textContains: 证件类型, className: android.view.View }
+  transactions:
+    - { text: 流水打印 }
+    - { text: 筛选 }
+  transaction_detail:
+    - { text: 交易详情 }
+    - { text: 当前状态 }
+  feedback:
+    - { text: 问题反馈 }
+    - { text: 返回 }
+  my:
+    - { id: "cn.gov.pbc.dcep:id/nav_my_item", selected: true }
+    - { id: "cn.gov.pbc.dcep:id/nav_home_item" }
+  settings:
+    - { text: 更多设置 }
+    - { text: 账号与安全 }
+  offline_error:
+    - { text: 手机好像没有联网，请检查网络情况 }
+    - { text: 刷新重试 }
+  network_error:
+    - { text: 网络连接失败 }
+    - { text: 刷新重试 }
+
+blockers:
+  offline_error: 页面提示手机没有联网，请检查设备网络，先核对上一步是否已生效再继续。
+  network_error: 页面提示网络连接失败，请检查测试环境连通性，不自动重试业务动作。
+
+links:
+  - from: home
+    to: card_back
+    actions:
+      - type: tap
+        target: { id: "cn.gov.pbc.dcep:id/main_front_iv_top_org_bg" }
+  - from: card_back
+    to: home
+    actions:
+      - type: tap
+        target: { id: "cn.gov.pbc.dcep:id/main_back_bottom_tv_return_front" }
+  - from: card_back
+    to: transactions
+    timeoutMs: 25000
+    actions:
+      - { type: tap, target: { text: 交易记录 } }
+  - from: transactions
+    to: card_back
+    actions:
+      - { type: back }
+  - from: transactions
+    to: transaction_detail
+    timeoutMs: 25000
+    actions:
+      # 按屏幕顺序固定选择第二条可见流水，不存储金额、人员或订单号。
+      - type: tap
+        timeoutMs: 10000
+        target: { className: android.widget.Button, textContains: 余额, index: 1 }
+  - from: transaction_detail
+    to: transactions
+    timeoutMs: 25000
+    actions:
+      - { type: back }
+  - from: transaction_detail
+    to: feedback
+    timeoutMs: 25000
+    actions:
+      - type: tap
+        target: { text: 对此订单有疑问, className: android.widget.Button }
+  - from: feedback
+    to: transaction_detail
+    timeoutMs: 25000
+    actions:
+      - { type: back }
+  - from: home
+    to: my
+    actions:
+      - type: tap
+        target: { id: "cn.gov.pbc.dcep:id/nav_my_item" }
+  - from: my
+    to: settings
+    timeoutMs: 30000
+    actions:
+      - type: scrollUntil
+        direction: up
+        maxSwipes: 3
+        timeoutMs: 18000
+        guard: { id: "cn.gov.pbc.dcep:id/nav_my_item", selected: true }
+        target: { text: 更多设置 }
+      - { type: tap, target: { text: 更多设置 } }
+  - from: settings
+    to: my
+    actions:
+      - { type: back }
+  - from: my
+    to: home
+    actions:
+      - type: tap
+        target: { id: "cn.gov.pbc.dcep:id/nav_home_item" }
+  - from: card_back
+    to: wallet_top
+    timeoutMs: 25000
+    actions:
+      - { type: tap, target: { text: 更多功能 } }
+  - from: wallet_top
+    to: wallet_info
+    actions:
+      - { type: swipe, direction: up }
+  - from: wallet_info
+    to: identity
+    timeoutMs: 25000
+    actions:
+      - { type: tap, target: { textContains: "实名信息,", className: android.widget.Button } }
+  - from: identity
+    to: wallet_info
+    actions:
+      - { type: back }
+  - from: wallet_info
+    to: card_back
+    actions:
+      - { type: back }

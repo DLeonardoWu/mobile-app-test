@@ -1,0 +1,54 @@
+id: CASE-087
+app: cn.gov.pbc.dcep
+title: 交易记录（H5 列表 + 收支汇总）
+intent_steps:
+  - stepId: flip
+    intent: 翻转钱包卡片到背面
+    toPage: card_back
+    assertions:
+      - fact: text_visible
+        value: 交易记录
+  - stepId: open
+    intent: 点击交易记录并等待 H5 加载
+    toPage: transactions
+    assertions:
+      - fact: activity_equals
+        value: H5Activity
+  - stepId: check
+    intent: 核对当月收支汇总与逐笔流水
+    actions:
+      - type: wait
+        guard:
+          text: 流水打印
+        target:
+          text: 筛选
+        timeoutMs: 12000
+    assertions:
+      - fact: activity_equals
+        value: H5Activity
+      - fact: text_contains
+        value: 收入
+      - fact: text_contains
+        value: 支出
+      - fact: text_contains
+        value: 余额
+  - stepId: home
+    intent: 从交易记录返回钱包首页
+    toPage: home
+    assertions:
+      - fact: element_present
+        id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+assertions: []
+preconditions:
+  app:
+    state: keep
+  startPage: home
+observations:
+  - ts: 2026-12-08T02:30:00.000Z
+    result: pass
+    note: 2026-12-08 真机通过：交易记录 H5 约 10s 出数据（首屏是骨架屏）；2026年12月 支出¥51.02/收入¥0.01，逐笔带余额
+pages:
+  - home
+  - card_back
+  - transactions
+schemaVersion: 2

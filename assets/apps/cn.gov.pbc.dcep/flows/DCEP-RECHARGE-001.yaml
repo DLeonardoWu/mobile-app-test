@@ -3,14 +3,51 @@ app: cn.gov.pbc.dcep
 title: 银行卡充值浙商银行钱包
 intent_steps:
   - intent: 首页点击充钱包
+    assertions:
+      - fact: activity_equals
+        value: RechargeWalletActivity
+    page: home
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/ll_charge
+        hits: 1
+        misses: 0
   - intent: 输入充值金额
+    assertions:
+      - fact: text_visible
+        value: 本次最多可充
+    input:
+      type: keypad
+      ref: amount
+      keyboard: amount
   - intent: 点击下一步
+    assertions:
+      - fact: text_visible
+        value: 浙商银行储蓄卡
+    page: recharge
+    anchors:
+      - kind: text
+        value: 下一步
+        hits: 1
+        misses: 0
   - intent: 确认充值信息并确定
+    assertions:
+      - fact: activity_equals
+        value: RechargePwdActivity
   - intent: 盲点输入支付密码
+    assertions:
+      - fact: text_visible
+        value: 充钱包成功
+    input:
+      type: secure
+      ref: payPwd
+      keyboard: pwd
+      before: none
   - intent: 点击完成回首页
-assertions:
-  - fact: text_visible
-    value: 充钱包成功
+    assertions:
+      - fact: text_visible
+        value: 钱包资产
+assertions: []
 preconditions:
   app:
     state: keep
@@ -21,9 +58,10 @@ preconditions:
 observations:
   - ts: 2026-12-04T09:20:00.000Z
     result: pass
-    note: 2026-12-04 蒋兰真机执行通过（run-1796372729748）：充值 0.01，余额 352.65→352.66；结果页
+    note: 2026-12-04 测试账户真机执行通过（run-1796372729748）：充值 0.01，余额变动与金额相符；结果页
       RechargeResultActivity，会弹指纹支付推荐框
 pages:
   - home
   - recharge
   - result_recharge
+schemaVersion: 2

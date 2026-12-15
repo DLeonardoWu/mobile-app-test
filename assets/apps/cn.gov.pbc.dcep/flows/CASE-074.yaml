@@ -1,0 +1,40 @@
+id: CASE-074
+app: cn.gov.pbc.dcep
+title: 重置支付密码-实名钱包
+intent_steps:
+  - stepId: open
+    intent: 钱包管理 → 支付密码 → 修改支付密码
+    assertions:
+      - fact: manual_check
+        value: 首页钱包及支付密码页面显示同一对象，存在忘记密码入口
+  - stepId: forget
+    intent: 修改支付密码页点忘记密码
+    assertions:
+      - fact: text_visible
+        value: 请输入验证码
+  - stepId: verify
+    intent: 短信验证后完成实名信息验证
+    assertions:
+      - fact: text_visible
+        value: 验证实名信息
+  - stepId: reset
+    intent: 在完成本账号核验后，按重置页面设置独立测试口令并确认
+    assertions:
+      - fact: manual_check
+        value: 出现设置或重置成功提示，未变更登录凭据
+  - stepId: payment
+    intent: 仅在已批准的隔离支付场景下核验新口令，按恢复方案完成收尾
+    assertions:
+      - fact: manual_check
+        value: 支付实际成功且可对账，钱包状态与预期一致。无独立口令或授权不提交
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
+    - 仅在已核对的测试账号使用项目数据引用，验证异常立即停止，不试错
+    - 具备本人核身资料的独立实名测试钱包
+    - 需独立新口令及验证支付的专门授权
+observations: []
+schemaVersion: 2
