@@ -215,7 +215,7 @@ export function sitSource(id:string): CaseFile {
   if (!spec) throw Error('未登记专用流程');
   return {schemaVersion:'1.0',id,title:spec.title,app:sitApp,tags:['target','single-web','sit-restore'],
     preconditions:{app:{state:'keep',version:sitVersion},requirements:[
-      '项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。',
+      '项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。',
       spec.effect,'禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。',
     ], ...(isProtection(id)||['CASE-063','CASE-065','CASE-067','CASE-069'].includes(id)?{data:{phone:'@sit-round6-01.phone',wallet:'@sit-round6-01.walletId'}}:{})},
     steps:spec.steps.map(([id,ai,text])=>({id,ai,expect:[{type:'sitCheck',text}]}))};

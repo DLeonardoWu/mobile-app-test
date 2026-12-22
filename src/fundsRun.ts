@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { SitDevice, SitStop, guard, check, cents } from './sitDevice.ts';
-import { loadKb } from './kb.ts';
+import {sitKeyboard} from './sitKeyboard.ts';
 import {primaryCalibration} from './deviceProfile.ts';
-import { sitApp, sitScreen, nameAccount } from './sitPlan.ts';
+import { sitApp, nameAccount } from './sitPlan.ts';
 import { PairBook, pairBlock, type Pair } from './pairBook.ts';
 import { fundTests } from './fundsPlan.ts';
 import { loadConventions, type DataItem } from './data.ts';
@@ -33,16 +33,18 @@ export function paymentAccount(ui:SitDevice) {
   verifyWalletData(owners[0]);
   return owners[0];
 }
+function fundLayout(u:SitDevice){
+  const p=u.calibration;
+  guard(p===primaryCalibration&&p.funds,'资金联跑仅允许原校准机型');
+  return p.funds;
+}
 function verifyLayouts(u:SitDevice) {
-  guard(u.calibration===primaryCalibration,'资金联跑仅允许原校准机型');
-  for(const name of ['amount','pwd']){
-    const kb=loadKb(sitApp,name,sitScreen);
-    guard(kb&&[...(name==='amount'?'0123456789.':'0123456789')].every(c=>{
-      const key=kb.keys[c];
-      return key && key.every(Number.isFinite)&&key[0]>0&&key[1]>0&&key[0]<1080&&key[1]<2376
-        &&(name!=='amount'||(key[0]<800&&key[1]>1640&&key[1]<2240));
-    }),'金额或密码键盘校准缺失，禁止交易');
-  }
+  const layout=fundLayout(u),p=u.calibration,keys=[...'0123456789.'];
+  const kb=sitKeyboard(p,'amount',keys);
+  guard(kb&&sitKeyboard(p,'pwd',[...'0123456789'])&&keys.every(c=>{
+    const [x,y]=kb.keys[c];
+    return x<layout.amountRight&&y>p.amount.top&&y<p.amount.bottom;
+  }),'金额或密码键盘校准缺失，禁止交易');
 }
 
 export class FundRun {
@@ -205,7 +207,7 @@ async function cardLeg(s:FundRun) {
     if(charge)await u.tap('#recharge_confirm_btn_ok','#recharge_confirm_card_name',1300);
     else {
       guard(u.one('#deposit_et_amount').attrs.focused==='true'&&!u.has('#deposit_pwd_view_input'),'回存金额栏已失焦');
-      u.input('tap','936','2080');await u.refresh(1300);
+      u.tapPoint(fundLayout(u).confirm);await u.refresh(1300);
     }
     cardAuth(u,charge,a);
   },true);
@@ -317,7 +319,7 @@ export async function memo(u:SitDevice) {
     u.input('keyevent','KEYCODE_MOVE_END',...Array(21).fill('KEYCODE_DEL'));
     await u.refresh();guard(u.one(memoCount).label==='0/20','附言未清空');
   };
-  guard(u.shell('settings','get','secure','default_input_method').startsWith('com.baidu.input_vivo/'),'未校准的输入法');
+  guard(u.shell('settings','get','secure','default_input_method').startsWith(u.calibration.memoIme+'/'),'未校准的输入法');
   const switchLang=async()=>{u.input('keyevent','KEYCODE_SHIFT_LEFT');await wait(680);};
   const chinese=async()=>{
     u.input('text','ceshi');await wait(700);u.input('keyevent','KEYCODE_SPACE');await u.refresh();
@@ -350,7 +352,7 @@ async function selectReturn(u:SitDevice,receiver:DataItem) {
   const field=u.one(accountId);
   guard(field.attrs.focused==='true'&&field.label.replace(/\D/g,'')===receiver.fields.walletId&&
     u.one('钱包编号转钱').attrs.selected==='true','回转钱包编号或键盘焦点变化');
-  u.input('tap','936','2080');await u.refresh(1800);
+  u.tapPoint(fundLayout(u).confirm);await u.refresh(1800);
 }
 function targetCheck(u:SitDevice,a:DataItem,b:DataItem,back:boolean,amount:number,alias:string) {
   const f=b.fields;
@@ -443,8 +445,9 @@ async function verifyTransfer(s:FundRun,receiver:DataItem,back:boolean,alias:str
   guard(u.one(amountId).label==='0.01'&&u.one(memoSummary).label===(back?'添加附言':memoValue),
     '提交前金额或附言发生变化');
   if(u.one(amountId).attrs.focused==='true'){
-    guard(back&&u.one('#transfer_next_bt').bounds[1]>1690,'键盘遮挡了转钱按钮，未提交');
-    u.input('tap','937','2085');await u.refresh(1100);
+    const layout=fundLayout(u);
+    guard(back&&u.one('#transfer_next_bt').bounds[1]>layout.buttonTop,'键盘遮挡了转钱按钮，未提交');
+    u.tapPoint(layout.dismiss);await u.refresh(1100);
     targetCheck(u,receiver,payer,true,1,alias);
     guard(u.one(amountId).attrs.focused==='false'&&u.one(amountId).label==='0.01'&&u.has('添加附言'),'键盘关闭后回读失败');
   }

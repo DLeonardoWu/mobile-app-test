@@ -2,7 +2,8 @@ import { listData } from './data.ts';
 // 只执行显式导航动作。对话框与滚动不会在未知页面自动触发。
 import type { Selector, Step, WaitAfter } from './types.ts';
 import { adbCmd } from './device.ts';
-import { sitProfile } from './deviceProfile.ts';
+import {primaryCalibration,sitProfile} from './deviceProfile.ts';
+import {readSitIdentity} from './deviceIdentity.ts';
 import { sleep, tap } from './executor.ts';
 import { deviceScreen } from './kb.ts';
 import {controlCenter,scrollGesture,viewport,visibleBox,type Viewport} from './screenLayout.ts';
@@ -148,7 +149,9 @@ function calendarValue(raw:string){
 }
 // 交易时间日期轮会暴露视窗外的数字，不能用全局第 N 个数字作为点击目标。
 // 只允许在已校准的右侧日期列点击相邻可见日。每步从起止字段回读，禁止来回盲点。
-export function calendarChoice(nodes:NodeBounds[],target:string,last?:number){
+export function calendarChoice(nodes:NodeBounds[],target:string,last?:number,layout=primaryCalibration.calendar){
+  if(!layout)return;
+  const [left,top,right,bottom]=layout.column;
   const want=calendarValue(target);
   const fields=nodes.map(n=>calendarValue(n.node.attrs.text||'')).filter(d=>d&&d.key===want?.key);
   const read=fields[0];
@@ -157,7 +160,7 @@ export function calendarChoice(nodes:NodeBounds[],target:string,last?:number){
   const distance=want.day-read.day;
   if(last!==undefined&&Math.abs(distance)>=Math.abs(want.day-last))return;
   const days=nodes.filter(({node:{attrs},bounds:[x,y,r,b]})=>attrs.class==='android.widget.Button'&&
-    attrs.enabled!=='false'&&/^[0-9]{1,2}$/.test(attrs.text)&&x>=680&&r<=1080&&y>=1270&&b<=1950);
+    attrs.enabled!=='false'&&/^[0-9]{1,2}$/.test(attrs.text)&&x>=left&&x<r&&r<=right&&y>=top&&y<b&&b<=bottom);
   const current=days.filter(n=>Number(n.node.attrs.text)===read.day);
   if(current.length!==1)return;
   const cy=(current[0].bounds[1]+current[0].bounds[3])/2;
@@ -165,7 +168,7 @@ export function calendarChoice(nodes:NodeBounds[],target:string,last?:number){
     const hits=days.filter(n=>Number(n.node.attrs.text)===read.day+Math.sign(distance)*i);
     if(hits.length!==1)continue;
     const [l,t,r,b]=hits[0].bounds,y=Math.floor((t+b)/2);
-    if((y-cy)*Math.sign(distance)>0&&Math.abs(y-cy)<=260)return {day:read.day,x:Math.floor((l+r)/2),y};
+    if((y-cy)*Math.sign(distance)>0&&Math.abs(y-cy)<=layout.maxJump)return {day:read.day,x:Math.floor((l+r)/2),y};
   }
 }
 export async function navigate(ctx: Screen, app: string, a: NavigationAction, timeout: number, pageError?: () => string | {pending:string} | undefined, reuseFrame = false): Promise<ActionResult> {
@@ -174,7 +177,10 @@ export async function navigate(ctx: Screen, app: string, a: NavigationAction, ti
   const result: ActionResult = { type: a.type, target: describeAction(a), ms: 0, ok: false };
   const end = (message?: string, blocked?: boolean) => ({ ...result, ok: !message, message, blocked, ms: Date.now() - start });
   let lastDay:number|undefined;
-  const screen = a.type === 'scrollUntil' || a.type === 'swipe' || a.type==='calendarDay' ? deviceScreen(ctx.serial) : '';
+  const screen = a.type === 'scrollUntil' || a.type === 'swipe' ? deviceScreen(ctx.serial) : '';
+  const device=a.type==='calendarDay'&&app===sitProfile.app?readSitIdentity(ctx.serial):undefined;
+  const wheel=device?.registered&&device.profile===primaryCalibration?device.profile.calendar:undefined;
+  if(a.type==='calendarDay'&&!wheel)return end('设备未通过日期轮校准检查',true);
   const view=viewport(screen);
   let absentIn='';
   let dismissed = false;
@@ -209,9 +215,9 @@ export async function navigate(ctx: Screen, app: string, a: NavigationAction, ti
       if (a.type === 'dismiss' && !guarded) return end();
       if (guarded && !dismissed) {
         if(a.type==='calendarDay'){
-          if(app!==sitProfile.app||screen!==sitProfile.screen||!focus.endsWith('H5Activity')||
+          if(!wheel||!focus.endsWith('H5Activity')||
             !select(nodes,{text:'选择年月'}).length||!select(nodes,{text:'自定义'}).length)return end('未识别已校准的交易日期面板',true);
-          const choice=calendarChoice(nodes,a.target.text||'',lastDay);
+          const choice=calendarChoice(nodes,a.target.text||'',lastDay,wheel);
           if(!choice)return end('日历未按预期滚动或日期列不可见，请核对年月和起止日',true);
           if(choice.x===undefined||choice.y===undefined)return end();
           if(Date.now()>=deadline||ctx.activity(true)!==focus)return end('日期轮超时或前台变化',true);

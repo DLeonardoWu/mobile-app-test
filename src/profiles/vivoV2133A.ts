@@ -5,6 +5,9 @@ export const vivoV2133A:SitCalibration={
   id:'vivo-v2133a-4239',
   app:'cn.gov.pbc.dcep',model:'V2133A',screen:'1080x2376',version:'1.6.0.4239',
   keyboards:{login:'login','login-num':'login-num',pwd:'pwd',amount:'amount'},
+  memoIme:'com.baidu.input_vivo',
+  calendar:{column:[680,1270,1080,1950],maxJump:260},
+  funds:{amountRight:800,confirm:[936,2080],dismiss:[937,2085],buttonTop:1690},
   amount:{left:20,draftLeft:1,right:790,top:1640,bottom:2240},
   points:{collectConfirm:[935,2090],quickBrowse:[844,506],quotaDelete:[935,1670],quotaCollapse:[675,2100]},
   recipientDigits:[[260,2168],[132,1708],[398,1708],[664,1708],[132,1862],[398,1862],[664,1862],[132,2016],[398,2016],[664,2016]],
@@ -19,7 +22,7 @@ export const vivoV2133A:SitCalibration={
   smallPay:{left:75,right:1005,labelTop:1929,trackTop:1850,lowerTo:735,restoreTo:1009,dragMs:560},
   cards:{offset:22,minGap:80,rowTolerance:125,dragMs:900},
   areas:{
-    qrMin:300,transactionTop:320,transactionBottom:2240,noticeLeft:76,noticeRight:1004,
+    passwordPadding:60,qrMin:300,transactionTop:320,transactionBottom:2240,noticeLeft:76,noticeRight:1004,
     cityIndex:900,cityTop:530,cityBottom:2110,inputTop:100,popupTop:150,popupRight:230,
   },
   marks:{

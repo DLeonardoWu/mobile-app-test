@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync,writeFileSync,readFileSync,existsSync } from 'node:fs';
 import { join,dirname } from 'node:path';
-import { stringify } from 'yaml';
+import { parse,stringify } from 'yaml';
 
 const file=process.env.MTEST_DATA_FILE;
 if (!file||!process.env.MTEST_REPORTS_DIR||!process.env.MTEST_MOCK_STATE) throw Error('请使用 npm test 隔离运行');
@@ -79,6 +79,11 @@ const ids=['CASE-063','CASE-065','CASE-070','CASE-052','CASE-067','CASE-069','CA
 assert.equal(new Set(ids).size,221,'SIT 专用脚本预检应覆盖 221 个不同编号');
 for(const id of ids){
   const source=sitSource(id);
+  // 同时核实工程实际交付的用例及流程，防止生成器自测通过而落盘资产过期。
+  const stored=parse(readFileSync(new URL('../cases/'+id.toLowerCase()+'.case.yaml',import.meta.url),'utf8'));
+  const storedFlow=parse(readFileSync(new URL('../assets/apps/'+sitApp+'/flows/'+id+'.yaml',import.meta.url),'utf8'));
+  assert.deepEqual(stored,source,id+' 用例与当前登记定义不一致');
+  assert.deepEqual(sitErrors(stored,storedFlow,serial),[],id+' 实际资产预检失败');
   writeFileSync(join('cases',id.toLowerCase()+'.case.yaml'),stringify(source));
   saveFlow(toFlowAsset(source));
   assert.ok(checkReplay(planReplay(sitApp,id)).errors.length);

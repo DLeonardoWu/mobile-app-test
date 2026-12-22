@@ -162,7 +162,8 @@ if (a[0] === 'devices') {
     process.stdout.write('mCurrentFocus=null\n');
   } else process.stdout.write(`mCurrentFocus=Window{abc123 u0 ${activityFor(s)}}\n`);
 } else if (a[0] === 'shell' && /^wm size/.test(shell)) {
-  process.stdout.write('Physical size: 1080x2376\n'+(load().overrideSize?'Override size: '+load().overrideSize+'\n':''));
+  const {physicalSize='1080x2376',overrideSize}=load();
+  process.stdout.write('Physical size: '+physicalSize+'\n'+(overrideSize?'Override size: '+overrideSize+'\n':''));
  } else if (load().studio && shell==='getprop ro.product.model') {
   process.stdout.write(load().model||'V2133A');
 } else if (load().studio && shell==='getprop ro.build.version.release') {

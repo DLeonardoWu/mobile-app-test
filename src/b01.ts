@@ -1,4 +1,5 @@
 import {sampleId} from './team.ts';
+import {primaryCalibration} from './deviceProfile.ts';
 import {existsSync,readFileSync} from 'node:fs';
 import {SitDevice,SitStop,guard,check,walletMatches} from './sitDevice.ts';
 import {pendingRestore,sitApp,nameAccount} from './sitPlan.ts';
@@ -102,7 +103,9 @@ export class BusinessAudit{
         ['CASE-087','CASE-088'].includes(this.id),'尚有未恢复的 SIT 任务');
     }
     const u=this.u;
-    u.verify();this.owner=u.uniqueWallet();this.balance=u.balance();
+    u.verify();
+    guard(u.calibration===primaryCalibration,'本批业务复核仅限原校准机型');
+    this.owner=u.uniqueWallet();this.balance=u.balance();
     const history=this.id==='CASE-087'||this.id==='CASE-088';
     guard(this.owner.fields.walletLevel==='二类'&&Number.isFinite(Number(this.owner.fields.balance))&&
       (history||Math.round(Number(this.owner.fields.balance)*100)===this.balance),'需已登记且余额一致的浙商银行二类钱包');

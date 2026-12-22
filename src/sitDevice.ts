@@ -4,11 +4,11 @@ import { createCtx } from './replayRun.ts';
 import { runCmd } from './util.ts';
 import { sleep } from './executor.ts';
 import { listData, loadConventions, type DataItem } from './data.ts';
-import {deviceScreen} from './kb.ts';
+import {readSitIdentity} from './deviceIdentity.ts';
 import {sitKeyboard} from './sitKeyboard.ts';
 import { bankChoiceError } from './navigation.ts';
 import { sitApp, nameAccount } from './sitPlan.ts';
-import {calibrationFor,primaryCalibration,sitViewport,type KeyboardName,type SitCalibration} from './deviceProfile.ts';
+import {primaryCalibration,sitViewport,type KeyboardName,type SitCalibration} from './deviceProfile.ts';
 import { controlCenter, inside, scrollGesture, viewport, type Viewport } from './screenLayout.ts';
 
 export class SitStop extends Error {
@@ -60,13 +60,10 @@ export class SitDevice {
   verify() {
     this.verifiedProfile=undefined;this.size=undefined;
     this.nodes=[];this.focus='';
-    const devices=listData({app:sitApp,kind:'device',env:'sit'}).filter(d=>d.verified&&!d.skip&&d.fields.serial===this.serial);
-    guard(devices.length===1,'当前设备未在 SIT 唯一登记');
-    const screen=deviceScreen(this.serial),model=this.shell('getprop','ro.product.model');
-    const version=this.shell('dumpsys','package',sitApp).match(/versionName=([^\s]+)/)?.[1]??'';
-    const profile=calibrationFor(model,screen,version);
-    guard(profile&&devices[0].fields.model===model&&devices[0].fields.screen===screen,
-      '设备、分辨率或 SIT 版本与校准记录不符');
+    const {registered,screen,native,profile}=readSitIdentity(this.serial);
+    guard(native,'无法确认设备原生分辨率，请检查显示尺寸覆盖');
+    guard(registered,'设备未在 SIT 唯一登记或机型、分辨率不符');
+    guard(profile,'设备、分辨率或 SIT 版本与校准记录不符');
     this.read();
     this.size=viewport(screen)!;
     this.verifiedProfile=profile;

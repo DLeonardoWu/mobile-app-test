@@ -7,6 +7,9 @@ type Mark=readonly [number,number,number,number,string,'text'?];
 export type SitCalibration={
   id:string;app:string;model:string;screen:string;version:string;
   keyboards:Record<KeyboardName,string>;
+  memoIme:string;
+  calendar?:{column:readonly [number,number,number,number];maxJump:number};
+  funds?:{amountRight:number;confirm:Point;dismiss:Point;buttonTop:number};
   amount:{left:number;draftLeft:number;right:number;top:number;bottom:number};
   points:Record<'collectConfirm'|'quickBrowse'|'quotaDelete'|'quotaCollapse',Point>;
   recipientDigits:readonly Point[];
@@ -19,7 +22,7 @@ export type SitCalibration={
   };
   smallPay:{left:number;right:number;labelTop:number;trackTop:number;lowerTo:number;restoreTo:number;dragMs:number};
   cards:{offset:number;minGap:number;rowTolerance:number;dragMs:number};
-  areas:{qrMin:number;transactionTop:number;transactionBottom:number;noticeLeft:number;noticeRight:number;
+  areas:{passwordPadding:number;qrMin:number;transactionTop:number;transactionBottom:number;noticeLeft:number;noticeRight:number;
     cityIndex:number;cityTop:number;cityBottom:number;inputTop:number;popupTop:number;popupRight:number};
   marks:Record<'quotaNumbers'|'quotaDelete'|'keypad'|'heading'|'available'|'browse'|'enable'|'empty',Mark>;
 };
@@ -32,7 +35,7 @@ function freeze<T extends object>(obj:T):T {
 export const primaryCalibration=freeze(vivoV2133A);
 const profiles:readonly SitCalibration[]=[primaryCalibration];
 const {app,model,screen,version}=primaryCalibration;
-// 旧用例的版本前提、通用日期轮及资金联跑仍使用原基线。
+// 用例资产的应用版本前提沿用原基线。
 export const sitProfile=Object.freeze({app,model,screen,version});
 export const sitViewport=Object.freeze(viewport(screen)!);
 
@@ -43,14 +46,22 @@ export function calibrationIssues(p:SitCalibration):string[]{
   const {quota:q,smallPay:s,areas:a,amount:m,cards:c}=p;
   const keys=Object.values(p.keyboards);
   if(keys.length!==4||new Set(keys).size!==4||keys.some(k=>!/^[\w-]+$/.test(k)))errors.push('键盘映射异常');
+  if(!/^[a-zA-Z][\w]*(?:\.[a-zA-Z][\w]*)+$/.test(p.memoIme))errors.push('附言输入法包名异常');
   const validPoints=(points:readonly Point[],count:number)=>points.length===count&&new Set(points.map(x=>x.join())).size===count&&
     points.every(([x,y])=>x>0&&y>0&&inside(v,x,y));
   if(!validPoints(p.recipientDigits,10)||!validPoints([...q.digits,p.points.quotaDelete,p.points.quotaCollapse],12)||
     !validPoints(Object.values(p.points),4))errors.push('固定点位重复或越界');
+  const {calendar,funds}=p;
+  if(calendar&&(!visibleBox(v,calendar.column)||!Number.isSafeInteger(calendar.maxJump)||
+      calendar.maxJump<=0||calendar.maxJump>=calendar.column[3]-calendar.column[1]))errors.push('日期轮列范围或步距异常');
+  if(funds&&(![funds.confirm,funds.dismiss].every(([x,y])=>inside(v,x,y)&&x>=funds.amountRight&&y>m.top&&y<m.bottom)||
+      !inside(v,funds.amountRight,funds.buttonTop)||funds.amountRight<m.right||
+      funds.buttonTop<m.top||funds.buttonTop>=m.bottom))errors.push('资金键盘确认区异常');
   if(!visibleBox(v,[m.left,m.top,m.right,m.bottom])||m.draftLeft<=0||m.draftLeft>m.left||
     !visibleBox(v,[a.noticeLeft,a.transactionTop,a.noticeRight,a.transactionBottom])||
     !visibleBox(v,[a.cityIndex,a.cityTop,v.width,a.cityBottom])||
-    !visibleBox(v,p.openingToast)||!inside(v,a.popupRight,a.popupTop)||!inside(v,0,a.inputTop)||a.qrMin<=0||a.qrMin>v.width)
+    !visibleBox(v,p.openingToast)||!inside(v,a.popupRight,a.popupTop)||!inside(v,0,a.inputTop)||a.qrMin<=0||a.qrMin>v.width||
+    !inside(v,0,a.passwordPadding)||a.passwordPadding<=0)
     errors.push('页面区域越界');
   if(!(q.left<q.right&&s.left<s.right&&q.rowStep>0&&q.minGap>0&&q.rowTolerance>0&&c.offset>0&&c.minGap>c.offset&&c.rowTolerance>0)||
     ![s.dragMs,q.dragMs,c.dragMs].every(ms=>Number.isInteger(ms)&&ms>0&&ms<=3000)||
@@ -68,9 +79,19 @@ export function calibrationIssues(p:SitCalibration):string[]{
   return errors;
 }
 
-export function calibrationFor(model:string,screen:string,version:string):SitCalibration|undefined {
-  const matches=profiles.filter(p=>p.model===model&&p.screen===screen&&p.version===version);
-  if(matches.length===1&&!calibrationIssues(matches[0]).length)return matches[0];
+// 只允许唯一匹配。键盘表按应用、表名及分辨率存储，同屏的不同型号不可共用表名。
+export function selectCalibration(catalog:readonly SitCalibration[],model:string,screen:string,version:string){
+  const matches=catalog.filter(p=>p.model===model&&p.screen===screen&&p.version===version);
+  if(matches.length!==1)return;
+  const p=matches[0];
+  const names=new Set(Object.values(p.keyboards));
+  if(catalog.some(other=>other!==p&&(other.id===p.id||
+    (other.screen===screen&&other.model!==model&&Object.values(other.keyboards).some(name=>names.has(name))))))return;
+  if(!calibrationIssues(p).length)return p;
+}
+
+export function calibrationFor(model:string,screen:string,version:string){
+  return selectCalibration(profiles,model,screen,version);
 }
 
 export function matchesLayout(model:string,screen:string){

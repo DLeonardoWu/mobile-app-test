@@ -46,8 +46,9 @@ async function verifyPassword(s:Session,business:string) {
   const field=passwordField(u);
   guard(!field.label&&u.one('确定').attrs.enabled==='false','入口不是空白登录密码页');
   const [l,top,r,b]=field.bounds;
+  const padding=u.calibration.areas.passwordPadding;
   const area=u.nodes.filter(n=>n.attrs.class==='android.view.View'&&n.bounds[0]===l&&n.bounds[1]<top&&
-    n.bounds[1]>=top-60&&n.bounds[2]>=r&&n.bounds[3]>=b&&n.bounds[3]<=b+60);
+    n.bounds[1]>=top-padding&&n.bounds[2]>=r&&n.bounds[3]>=b&&n.bounds[3]<=b+padding);
   guard(area.length===1,'账号验密输入区域不唯一');
   u.touch(area[0]);await u.refresh(1050);
   checkIdentity(u,t.fields.phone,business);

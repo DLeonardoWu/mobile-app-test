@@ -116,7 +116,7 @@ function deviceCheckCard(d,i){
   if(d.state!=='device')return `<div class="card">设备 ${i+1} · ${esc(d.model)} · ${d.state==='unauthorized'?'未授权，请在手机上确认 USB 调试':'连接不可用，请检查 USB 连接'}</div>`;
   return `<section class="card"><h3>设备 ${i+1} · ${esc(d.model||'型号未知')}
     <span class="badge ${d.issues.length?'b-blocked':'b-pass'}">${d.issues.length?'待处理 '+d.issues.length+' 项':'基础条件匹配'}</span></h3>
-    <div class="device-info">${esc(d.screen||'分辨率未知')}　Android ${esc(d.android||'未知')}　应用 ${esc(d.version||'未识别')}　${d.registered?'本机已登记':'未匹配登记'}</div>
+    <div class="device-info">物理 ${esc(d.physical||'未知')}　当前 ${esc(d.screen||'未知')}　Android ${esc(d.android||'未知')}　应用 ${esc(d.version||'未识别')}　${d.registered?'本机已登记':'未匹配登记'}</div>
     ${d.issues.length?`<ul class="device-issues">${d.issues.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
     ${d.profile?keyboardTable(d.keyboards):''}
     <div class="hint">${d.profile?'匹配配置 '+esc(d.profile)+'。未试按键盘，执行前仍需核对钱包、余额与用例条件。':'没有匹配的机型、分辨率和应用版本组合，未套用其他机型的键位。'}</div>
@@ -170,7 +170,8 @@ async function tabDevices(){
     <section class="card"><h3>当前 SIT 执行配置 <span class="badge b-blue">已核实设备 ${data.profiles.length} 台</span></h3>
       <div class="device-info">vivo ${esc(base.model)}　${esc(base.screen)}　数字人民币 ${esc(base.version)}</div>
       ${cal?`<div class="review-goal" id="calibrationInfo">${esc(cal.id)} · ${cal.issues.length?esc(cal.issues.join('、')):'配置检查通过'}<br>
-        ${cal.points} 个固定点位 · ${cal.digits} 个限额数字键 · ${cal.recipientDigits} 个收款人数字键 · ${cal.regions} 个图像区域 · 开户提示识别 · 免密与限额滑杆 · 卡片排序</div>`:''}
+        ${cal.points} 个固定点位 · ${cal.digits} 个限额数字键 · ${cal.recipientDigits} 个收款人数字键 · ${cal.regions} 个图像区域 · 开户提示识别 · 免密与限额滑杆 · 卡片排序
+        <br>日期轮${cal.calendar?'已配置':'待校准'} · 资金键盘${cal.funds?'已配置':'待校准'} · 业务复核和资金往返仍限原测试机</div>`:''}
       ${keyboardTable(data.keyboards)}
       <div class="hint">换机后请先核对设备登记与应用版本，再校准登录、支付和金额键盘，最后验证滑动、日期选择和图像识别区域。</div>
     </section><section class="card" id="deviceCases">正在读取换机验证清单…</section>`;
