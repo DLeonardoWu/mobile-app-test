@@ -1,81 +1,45 @@
 id: CASE-093
 app: cn.gov.pbc.dcep
-title: 从交易详情发起问题反馈并核对反馈结果
+title: 交易疑问 · 核对反馈类别与订单归属
 intent_steps:
-  - stepId: detail
-    intent: 卡背打开交易记录，选择可见流水并核对凭证
-    actions:
-      - type: tap
-        guard:
-          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
-        target:
-          id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
-      - type: tap
-        guard:
-          text: 更多功能
-        target:
-          text: 交易记录
-      - type: wait
-        target:
-          text: 流水打印
-        timeoutMs: 22000
-      - type: tap
-        guard:
-          text: 筛选
-        target:
-          className: android.widget.Button
-          textContains: 余额
-          index: 1
-      - type: wait
-        target:
-          text: 当前状态
-        timeoutMs: 22000
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
     assertions:
-      - fact: text_visible
-        value: 凭证号
-  - stepId: entry
-    intent: 滚动至对此订单有疑问并打开反馈表单
-    actions:
-      - type: scrollUntil
-        direction: up
-        maxSwipes: 3
-        guard:
-          text: 交易详情
-          index: 0
-        target:
-          text: 对此订单有疑问
-          className: android.widget.Button
-      - type: tap
-        guard:
-          text: 凭证号
-        target:
-          text: 对此订单有疑问
-          className: android.widget.Button
-      - type: wait
-        target:
-          text: 问题反馈
-        timeoutMs: 22000
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核实本次回归账号与钱包
     assertions:
-      - fact: text_visible
-        value: 问题反馈
-      - fact: text_contains
-        value: 问题类别
-  - stepId: check
-    intent: 核对机构、问题类别和说明，记录对应交易的标识
+      - fact: sit_check
+        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - stepId: inspect
+    intent: 打开一笔成功的充钱包收入并核实凭证
     assertions:
-      - fact: manual_check
-        value: 工单对象与交易详情一致，未获提交授权时退出，仅记录入口可达
-  - stepId: submit
-    intent: 按授权提交一次，并在隔离工单系统核对反馈记录
+      - fact: sit_check
+        value: 成功状态、方向、凭证及疑问入口均可读
+  - stepId: exercise
+    intent: 打开反馈核对运营机构和问题类别，返回同一订单
     assertions:
-      - fact: manual_check
-        value: 反馈成功，交易归属、分类和内容与工单一致，无重复工单
+      - fact: sit_check
+        value: 本行反馈表单可达，类别可用，退出后仍为原凭证
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
+    assertions:
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 有可识别历史流水的已登录钱包
-    - 提交环节需可回查的隔离工单系统和提交授权
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。仅查看问题反馈，不填写联系方式、不提交工单。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

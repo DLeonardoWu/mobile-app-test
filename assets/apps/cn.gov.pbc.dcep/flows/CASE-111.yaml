@@ -1,57 +1,45 @@
 id: CASE-111
 app: cn.gov.pbc.dcep
-title: 转银行卡时添加新卡并转出
+title: 转银行卡 · 添加新卡入口与取消
 intent_steps:
-  - stepId: entry
-    intent: 从首页打开转银行卡并展开卡片选择器
-    actions:
-      - type: tap
-        guard:
-          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
-        target:
-          id: cn.gov.pbc.dcep:id/ll_to_bank
-      - type: wait
-        target:
-          id: cn.gov.pbc.dcep:id/deposit_et_amount
-        timeoutMs: 22000
-      - type: tap
-        guard:
-          text: 转银行卡
-        target:
-          id: cn.gov.pbc.dcep:id/deposit_ll_card_name_group
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
     assertions:
-      - fact: text_visible
-        value: 请选择银行卡
-      - fact: text_visible
-        value: 添加新卡
-  - stepId: add
-    intent: 点添加新卡，核对绑卡验密入口及持卡人
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核实本次回归账号与钱包
     assertions:
-      - fact: text_contains
-        value: 支付密码
-      - fact: manual_check
-        value: 可进入绑定银行卡流程，已核对本人测试身份、卡片未绑定
-  - stepId: bound
-    intent: 在专用号完成绑卡并回到转出页
+      - fact: sit_check
+        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - stepId: inspect
+    intent: 核实存银行入口与已绑定储蓄卡，展开银行卡选择器
     assertions:
-      - fact: manual_check
-        value: 选择器新增目标卡，回显机构与卡尾相符，未误选原卡
-  - stepId: deposit
-    intent: 回读金额与新卡后验密一次，完成后回首页
+      - fact: sit_check
+        value: 已绑卡、添加新卡入口均可核对
+  - stepId: exercise
+    intent: 打开添加新卡，检查本行验证或绑卡要求后返回
     assertions:
-      - fact: text_visible
-        value: 转银行卡成功
-      - fact: manual_check
-        value: 转银行卡成功，钱包减少对应金额，新卡端可回查到账记录
+      - fact: sit_check
+        value: 未输入新卡，原已绑卡仍在且未提交转出
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
+    assertions:
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
-    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
-    - 本人同名、未绑定的可用本行测试卡，具备新增绑卡授权
-  data:
-    amount: "@dcep-amount-small.amount"
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。只查看本行转银行卡的新卡要求，不验密、不绑卡、不转出。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

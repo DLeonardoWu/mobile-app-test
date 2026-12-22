@@ -1,0 +1,46 @@
+id: CASE-217
+app: cn.gov.pbc.dcep
+title: 卡背 · 钱包快付的一键开通与双平台
+intent_steps:
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
+    assertions:
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核实本次回归账号与钱包
+    assertions:
+      - fact: sit_check
+        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - stepId: inspect
+    intent: 核对钱包编号和卡背快付管理，查看所有可开通商户
+    assertions:
+      - fact: sit_check
+        value: 打开本行钱包快付，识别一键开通与查看所有
+  - stepId: exercise
+    intent: 核对双平台商户在两个平台的归属
+    assertions:
+      - fact: sit_check
+        value: 同名双平台候选在两个不同平台内均可定位，未推断签约权限
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
+    assertions:
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+assertions: []
+preconditions:
+  app:
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。从指定浙商银行钱包卡背进入，核对一键开通入口和两类平台的商户。不发起签约或推送。
+      仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+observations: []
+schemaVersion: 2

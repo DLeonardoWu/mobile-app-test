@@ -1,0 +1,46 @@
+id: CASE-057
+app: cn.gov.pbc.dcep
+title: 状态回查 · 境外 Mastercard 移除
+intent_steps:
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
+    assertions:
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核对当前钱包及所需历史凭证
+    assertions:
+      - fact: sit_check
+        value: 已核实本行钱包归属和本条所需的唯一业务凭证
+  - stepId: inspect
+    intent: 核实境外 Mastercard 移除对应的银行卡管理
+    assertions:
+      - fact: sit_check
+        value: 依据本行同一钱包的双端回执核对当前状态
+  - stepId: exercise
+    intent: 复读银行卡管理与境外 Mastercard 移除后置条件
+    assertions:
+      - fact: sit_check
+        value: 当前状态与本条凭证相符，不把默认选项当作完成结果
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
+    assertions:
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+assertions: []
+preconditions:
+  app:
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。只核对境外 Mastercard 移除的机构和客户端凭证与当前银行卡管理。不重放原操作、错误输入或授权，不改变钱包或设备设置。
+      仅核对当前已登录的浙商银行测试钱包，不切换账号。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+observations: []
+schemaVersion: 2

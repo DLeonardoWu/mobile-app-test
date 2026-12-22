@@ -1,47 +1,48 @@
 id: CASE-100
 app: cn.gov.pbc.dcep
-title: 本行卡充钱包 0.01
+title: 本行浙商银行储蓄卡充钱包 0.01 元
 intent_steps:
-  - intent: 首页点击充钱包
+  - stepId: identity
+    intent: 核对机构、钱包、余额与已绑卡
     assertions:
-      - fact: activity_equals
-        value: RechargeWalletActivity
-    page: home
-    anchors:
-      - kind: resource-id
-        value: cn.gov.pbc.dcep:id/ll_charge
-        hits: 1
-        misses: 0
-  - intent: 输入充值金额并点下一步
+      - fact: sit_check
+        value: 为唯一已登记的一卡二类测试钱包，银行卡列表仅有一张匹配的浙商银行储蓄卡
+  - stepId: amount
+    intent: 输入充钱包金额后核对确认页
     assertions:
-      - fact: text_visible
-        value: 浙商银行储蓄卡
-    input:
-      type: keypad
-      ref: amount
-      keyboard: amount
-  - intent: 支付密码完成充值
+      - fact: sit_check
+        value: 业务入口、金额 0.01 元、发卡行、卡种和卡尾与专用样本一致
+  - stepId: verify
+    intent: 检查验密对象与剩余额度
     assertions:
-      - fact: text_visible
-        value: 充钱包成功
-  - intent: 完成回首页
+      - fact: sit_check
+        value: 本次已占用一分，金额和验密页所属业务一致
+  - stepId: result
+    intent: 验证一次并查看结果
     assertions:
-      - fact: text_visible
-        value: 钱包资产
+      - fact: sit_check
+        value: 出现充钱包成功
+  - stepId: balance
+    intent: 返回同一钱包核对余额
+    assertions:
+      - fact: sit_check
+        value: 钱包余额比原始余额增加一分
+  - stepId: receipt
+    intent: 核对本次交易记录和详情
+    assertions:
+      - fact: sit_check
+        value: 时间、金额、收支方向、卡尾与交易成功状态均匹配，凭证号可读
 assertions: []
 preconditions:
   app:
     state: keep
-  data:
-    amount: "@dcep-amount-small.amount"
-    payPwd: "@dcep-primary-account.payPwd"
-    keyboard: "@dcep-keyboard-pay.table"
+    version: 1.6.0.4239
+  requirements:
+    - 隔离 SIT，仅限已登记并核实的一卡二类浙商银行钱包，停在首页并显示余额。不得替换为其他机构。
+    - 本轮仅允许固定往返两笔，每笔 0.01 元，总计 0.02 元。未确认的提交禁止重试。
+    - 100 和 109 在同一批次按顺序执行，不能单独扣款。
 observations:
   - ts: 2026-12-08T02:30:00.000Z
     result: pass
     note: 2026-12-08 真机通过：本行卡(浙商8755)充钱包 0.01，余额 317.66→317.67；结果页会弹指纹支付推荐框
-pages:
-  - home
-  - recharge
-  - result_recharge
 schemaVersion: 2

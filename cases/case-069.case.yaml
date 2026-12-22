@@ -1,42 +1,65 @@
 schemaVersion: "1.0"
 id: CASE-069
-title: 匿名钱包解挂后重新在首页展示
+title: 匿名钱包同号解挂与首页展示复查
 app: cn.gov.pbc.dcep
 tags:
   - target
-  - manual
+  - single-web
+  - sit-restore
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
-    - 仅用隔离新号的浙商银行四类钱包，已核对手机号、钱包编号和可用余额
-    - 仅在已核对的测试账号使用项目数据引用，验证异常立即停止，不试错
-    - 该钱包已挂失，账号可正常登录
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 先准备专用匿名钱包挂失状态，再以同号短信验证解挂并恢复原登录。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
   data:
     phone: "@sit-round6-01.phone"
     wallet: "@sit-round6-01.walletId"
 steps:
+  - id: home
+    ai: 确认 SIT 设备与浙商银行钱包
+    expect:
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - id: account
+    ai: 核实专用账号与手机号掩码
+    expect:
+      - type: sitCheck
+        text: 使用可恢复的专用四类钱包，确认初始余额为零，并记录原名称
+  - id: scope
+    ai: 核实单钱包挂失范围
+    expect:
+      - type: sitCheck
+        text: 只有专用浙商银行匿名钱包，余额为零，机构和编号与登记一致，未选择账号挂失
+  - id: loss
+    ai: 确认钱包挂失并在对应业务下验密
+    expect:
+      - type: sitCheck
+        text: 挂失结果明确，原账号仍处于登录状态
   - id: hidden
-    ai: 核对首页，进入我的 → 软钱包，按记录的尾号定位钱包
+    ai: 重新进入我的软钱包核对已挂失分组
     expect:
-      - type: textContains
-        text: 未在首页展示
-      - type: textContains
-        text: 已挂失
-      - type: manualCheck
-        text: 首页没有该钱包，列表中同一钱包在未在首页展示分组内且有已挂失标识
-  - id: restore
-    ai: 在已挂失分组核对钱包，选择解除挂失并完成同号短信验证
+      - type: sitCheck
+        text: 首页无该钱包，专用钱包位于未在首页展示分组，标识已挂失
+  - id: release
+    ai: 核实解挂钱包及同号验证对象
     expect:
-      - type: textContains
-        text: 已在首页展示
-      - type: manualCheck
-        text: 对应尾号回到已在首页展示分组，挂失标识消失，回首页复核名称和原余额
-  - id: baseline
-    ai: 核对首页与本地专用钱包资料，记录名称和余额
+      - type: sitCheck
+        text: 解挂页的机构、编号和手机号掩码与原钱包一致
+  - id: sms
+    ai: 按页面完成同号短信和钱包身份校验
     expect:
-      - type: elementPresent
-        id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
-      - type: manualCheck
-        text: 机构、钱包编号尾号、手机号掩码均匹配，只有该钱包是本次操作对象
+      - type: sitCheck
+        text: 原手机号验证成功，钱包回到已在首页展示分组，已挂失标志消失
+  - id: reset
+    ai: 重进软钱包列表及首页复查
+    expect:
+      - type: sitCheck
+        text: 已核对登录账号、原钱包编号、名称、余额及展示状态
+  - id: return
+    ai: 恢复测试前登录状态
+    expect:
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

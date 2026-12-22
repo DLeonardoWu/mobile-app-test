@@ -1,14 +1,29 @@
 // 本地面板（v2）：总览 / 用例（含调用链）/ 资产（页面·键盘表·已知坑）/ 数据 / 报告。
+import {checkAI,startAI,studio,jobById} from './aiJobs.ts';
+import {board,changeTeam,sampleFor} from './team.ts';
+import {identity} from './teamGit.ts';
+import {DeskError} from './aiPlan.ts';
 import { fork } from 'node:child_process';
 import { BatchError, batchMarkdown, listBatches, loadBatch, requestStop, validateSelection, type Selection } from './batch.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { extname, join, relative, isAbsolute } from 'node:path';
-import { parse } from 'yaml';
+import { parse, stringify } from 'yaml';
+import {receiptIds,receiptTemplate} from './receiptIntake.ts';
 import { listFlows, listPages, loadFlow, loadPageMap, loadIssues } from './assetlib.ts';
-import { loadRun, reportsDir } from './record.ts';
-import { listData, listTags } from './data.ts';
-import { buildCaseReports } from './caseReports.ts';
+import { loadRun, reportsDir, runDir } from './record.ts';
+import { hasAttachment, isFallback, shotSummary } from './shotEvidence.ts';
+import { listData, listTags, loadConventions } from './data.ts';
+import { buildCaseReports, listRuns } from './caseReports.ts';
+import { registeredBatch } from './pairBook.ts';
+import { groups } from './fundsPlan.ts';
+import { planBatch } from './batch.ts';
+import { localFunds } from './sitLedger.ts';
+import { restoreStatus } from './sitRestore.ts';
+import { deviceOverview } from './deviceProbe.ts';
+import { deviceCases } from './deviceCases.ts';
+import { reviewProgress,markReview } from './reviewProgress.ts';
+import { sections, sectionApp } from './sections.ts';
 import { coverage } from './coverage.ts';
 import { caseDetail, caseRows, dataRefIndex, kbGroups, listApps, overview, pagesByApp, routeGroups, timeline } from './panel.ts';
 
@@ -99,28 +114,59 @@ async function batchPost(req: IncomingMessage, res: ServerResponse, path: string
     raw += chunk;
     if (raw.length > 16384) return sendJson(res, { error: '请求过大' }, 413);
   }
-  const body = JSON.parse(raw);
+  let body;
+  try { body = JSON.parse(raw); } catch { return sendJson(res,{error:'请求格式无效'},400); }
+  if (!body || typeof body!=='object' || Array.isArray(body)) return sendJson(res,{error:'请求格式无效'},400);
+  if (!identity().write) return sendJson(res,{error:'当前角色只允许查看'},403);
+  if (path === '/api/batch/confirm-restore') {
+    if(body.confirm!==true || typeof body.runId!=='string' || !/^run-\d+-\d+-\d+$/.test(body.runId) ||
+       Object.keys(body).length!==2) return sendJson(res,{error:'请明确确认当前恢复记录'},400);
+    return startWorker(res,{restoreRunId:body.runId});
+  }
   if (path === '/api/batch/stop') {
     requestStop(body.batchId);
     return sendJson(res, { ok: true });
   }
-  const selection: Selection = { app: body.app, ids: body.ids, retries: body.retries, web: true };
+  const selection: Selection = { app: body.app, ids: body.ids, retries: body.retries, web: true, confirmSit: body.confirmSit === true };
+  if(body.funds!==undefined){
+    if(!['card','phone'].includes(body.funds)||body.confirmPair!==true) return sendJson(res,{error:'需明确确认两笔资金联跑'},400);
+    selection.funds=body.funds;
+  }
   validateSelection(selection);
+  startWorker(res,selection);
+}
+
+function startWorker(res:ServerResponse, request:Selection|{restoreRunId:string}) {
   const child = fork(new URL('./batchWorker.ts', import.meta.url), [], {
     execArgv: ['--experimental-strip-types'], silent: true,
   });
   child.stdout?.resume();
   child.stderr?.resume();
-  child.once('message', (message: { batchId?: string; error?: string }) => {
-    sendJson(res, message, message.batchId ? 202 : 409);
+  child.once('message', (message: { batchId?: string; confirmed?:boolean; error?: string }) => {
+    sendJson(res, message, message.confirmed ? 200 : message.batchId ? 202 : 409);
   });
   const onEnd = () => {
     cache.clear();
-    if (!res.headersSent) sendJson(res, { error: '无法启动回归进程' }, 500);
+    if (!res.headersSent) sendJson(res, { error: 'restoreRunId' in request?'未收到核对结果，请刷新查看恢复状态':'无法启动回归进程' }, 500);
   };
   child.once('error', onEnd);
   child.once('exit', onEnd);
-  child.send(selection);
+  child.send(request);
+}
+
+// ADB 可能等到超时。并发的只读检测共用一个独立进程，不占用面板事件循环。
+let probing:Promise<unknown>|undefined;
+function probeOnce(){
+  if(!probing)probing=new Promise((resolve,reject)=>{
+    const child=fork(new URL('./deviceProbeWorker.ts',import.meta.url),[],{
+      execArgv:['--experimental-strip-types'],silent:true,timeout:30000
+    });
+    child.stdout?.resume();child.stderr?.resume();
+    child.once('message',resolve);
+    child.once('error',reject);
+    child.once('exit',()=>reject(Error('device probe stopped')));
+  }).finally(()=>{probing=undefined;});
+  return probing;
 }
 
 export function startWeb(port: number): { url: string; server: ReturnType<typeof createServer> } {
@@ -134,10 +180,46 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
     const url = (req.url ?? '/').split('?')[0];
     const q = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
     try {
-      if (req.method === 'POST' && ['/api/batch/start', '/api/batch/stop'].includes(url)) {
+      if(['/api/ai/check','/api/ai/run','/api/team/change','/api/review-mark'].includes(url)){
+        if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host||req.headers['x-mtest']!=='studio'
+          ||req.headers['content-type']!=='application/json'||!identity().write)return sendJson(res,{error:'仅允许本机有权限的成员操作'},403);
+        let raw='';
+        for await(const chunk of req.setEncoding('utf8')){
+          raw+=chunk;if(raw.length>16384)return sendJson(res,{error:'请求过大'},413);
+        }
+        let body;
+        try{body=JSON.parse(raw);}catch{}
+        if(!body||typeof body!=='object'||Array.isArray(body))return sendJson(res,{error:'请求格式无效'},400);
+        if(url==='/api/review-mark'){
+          try{
+            const result=markReview(body);
+            return sendJson(res,{...result,canWrite:true},'error' in result?409:200);
+          }catch{return sendJson(res,{error:'未保存，请检查本机人工核对记录和目录权限'},409);}
+        }
+        try{
+          const result=url==='/api/ai/check'?await checkAI(body):url==='/api/ai/run'?startAI(body):await changeTeam(body);
+          return sendJson(res,result,url==='/api/ai/run'?202:200);
+        }catch(e){return sendJson(res,{error:e instanceof DeskError?e.message:'处理失败，请核对本地资产和协作仓库'},409);}
+      }
+      if (req.method === 'POST' && ['/api/batch/start', '/api/batch/stop','/api/batch/confirm-restore'].includes(url)) {
         return await batchPost(req, res, url);
       }
       if (req.method !== 'GET') return sendJson(res, { error: 'method not allowed' }, 405);
+      if(['/studio.js','/team.js','/quality.js','/studio.css'].includes(url))return serveFile(res,join(ROOT,'web',url.slice(1)),url.endsWith('js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8');
+      if(['/api/studio','/api/team','/api/ai/job'].includes(url)){
+        try{return sendJson(res,url==='/api/team'?await board():url==='/api/studio'?await studio():jobById(q.get('id')||''));}
+        catch(e){return sendJson(res,{error:e instanceof DeskError?e.message:'无法读取，请检查本机数据目录和 Git 仓库'},409);}
+      }
+      if (url === '/api/sit-restore') return sendJson(res,{...restoreStatus(),canWrite:identity().write});
+      if (url === '/api/device-profiles') return sendJson(res,deviceOverview());
+      if (url === '/api/device-cases') return sendJson(res,deviceCases(cached('cases',3000,caseRows)));
+      if (url === '/api/review-plan') return sendJson(res,{...reviewProgress(),canWrite:identity().write});
+      if (url === '/api/device-probe') {
+        if(req.headers['x-mtest']!=='inspect'||req.headers['sec-fetch-site']!=='same-origin')
+          return sendJson(res,{error:'请在本机设备适配页面检测'},403);
+        try { return sendJson(res,await probeOnce()); }
+        catch { return sendJson(res,{error:'设备未及时响应，请检查连接。'},503); }
+      }
       if (url === '/api/batches') return sendJson(res, listBatches());
       if (url === '/api/batch' || url === '/api/batch/report') {
         const b = loadBatch(q.get('batchId') ?? '');
@@ -160,6 +242,34 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
       // 总览 / 用例 / 资产 / 数据 / 报告
       if (url === '/api/overview') return sendJson(res, cached('overview', 3000, overview));
       if (url === '/api/coverage') return sendJson(res, cached('coverage', 3000, coverage));
+      if (url === '/api/receipts/template') {
+        const id=q.get('id')??'';
+        if(id!=='all'&&!receiptIds.includes(id))return sendJson(res,{error:'未知凭证类型'},400);
+        // 只用静态规则生成空表，不读取测试库。
+        const items=(id==='all'?receiptIds:[id]).flatMap(receiptTemplate);
+        res.writeHead(200,{'Content-Type':'application/yaml; charset=utf-8',
+          'Content-Disposition':`attachment; filename="receipts-${id}.yaml"`});
+        return res.end(stringify({items}));
+      }
+      if (url === '/api/fund-pairs') {
+        const history=listBatches(), ledger=localFunds();
+        const app='cn.gov.pbc.dcep';
+        return sendJson(res, (['card','phone'] as const).map(funds=>{
+          const ids=groups[funds];
+          const reason=planBatch({app,ids,funds,retries:0}).find(x=>x.reason)?.reason;
+          const recorded=registeredBatch(funds);
+          const last=history.find(h=>h.batchId===recorded)??history.find(h=>h.funds===funds);
+          const balanced=!!recorded&&!!ledger&&ledger.remaining!==null&&!ledger.held&&!ledger.issues.length;
+          return {app,ids,funds,reason,last,balanced};
+        }));
+      }
+      if (url === '/api/sit-funds') return sendJson(res, localFunds());
+      if (url === '/api/sections') {
+        const runs = listRuns().filter(r => r.app === sectionApp && r.caseId?.startsWith('CHECK-'));
+        return sendJson(res, sections.map(({steps, ...s}) => ({
+          ...s, app: sectionApp, steps: steps.map(step => step.intent), runs: runs.filter(r => r.caseId === s.id),
+        })));
+      }
       if (url === '/api/cases') return sendJson(res, cached('cases', 3000, caseRows));
       if (url === '/api/case-detail') {
         const id = q.get('caseId') ?? '';
@@ -174,12 +284,28 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
       if (url === '/api/issues') {
         return sendJson(res, loadIssues(q.get('app') ?? ''));
       }
+      if (url === '/api/data/local') {
+        // 仅供本机测试数据页主动读取。普通 API、用例详情和团队报告仍使用原来的脱敏规则。
+        if (req.headers['x-mtest']!=='data' || req.headers['sec-fetch-site']!=='same-origin' ||
+            (req.headers.origin && req.headers.origin!=='http://'+req.headers.host))
+          return sendJson(res,{error:'请从本机管理台的测试数据页查看'},403);
+        const items=listData().map(item=>{
+          const {id,app,kind,env,tags,verified,verifiedAt,skip,skipReason,fields,note}=item;
+          return {id,app,kind,env,tags,verified,verifiedAt,skip,skipReason,fields,note,sample:sampleFor(item)};
+        });
+        const {loginPwd,payPwd,smsCode}=loadConventions();
+        const refs=cached('datarefs',5000,dataRefIndex);
+        res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cross-Origin-Resource-Policy':'same-origin'});
+        return res.end(JSON.stringify({items,refs,defaults:{loginPwd,payPwd,smsCode}}));
+      }
       if (url === '/api/data') {
         const items = listData({ app: q.get('app') ?? undefined, tag: q.get('tag') ?? undefined, kind: q.get('kind') ?? undefined });
-        const safeItems = items.map(({ id, app, kind, env, tags, verified, skip, fields }) => ({
-          id, app, kind, env, tags, verified, skip,
-          fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, publicField(k, v)])),
-        }));
+        const safeItems = items.map(item => {
+          const {id,app,kind,env,tags,verified,skip,fields}=item;
+          return {id, app, kind, env, tags, verified, skip, sample:sampleFor(item),
+            fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, publicField(k, v)])),
+          };
+        });
         return sendJson(res, { items: safeItems, refs: cached('datarefs', 5000, dataRefIndex) });
       }
       if (url === '/api/datatags') return sendJson(res, cached('datatags', 5000, listTags));
@@ -187,8 +313,14 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
       if (url === '/api/case-reports') return sendJson(res, cached('caseReports', 3000, buildCaseReports));
       if (url === '/api/context') return sendJson(res, buildContext(q.get('app') ?? '', q.get('flow') ?? undefined));
       if (url === '/api/report') {
-        const r = loadRun(q.get('runId') ?? '');
-        return r ? sendJson(res, r) : sendJson(res, { error: 'not found' }, 404);
+        const id=q.get('runId')??'';
+        const r = loadRun(id);
+        if(!r)return sendJson(res,{error:'not found'},404);
+        const dir=runDir(id);
+        const steps=r.steps.map(s=>s.shot&&!hasAttachment(dir,s.shot)
+          ? {...s,shot:undefined,shotReason:'截图文件丢失、为空或路径不可用'}
+          : isFallback(s)?{...s,shotFallback:s.shotFallback||'使用同一步较早画面'}:s);
+        return sendJson(res,{meta:r.meta,steps,images:shotSummary(dir,steps,r.meta.steps)});
       }
       if (url === '/api/case') {
         const safe = (q.get('file') ?? '').replace(/[^a-zA-Z0-9._-]/g, '');

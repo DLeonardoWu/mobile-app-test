@@ -1,11 +1,12 @@
-# 仅验证字段和日历日期合法性。实际开立日需独立台账核对。
 schemaVersion: "1.0"
 id: CASE-079
-title: 钱包开通日期页面检查
+title: 钱包开通日期与独立开立记录核对
 app: cn.gov.pbc.dcep
 tags:
   - batch-web
 preconditions:
+  requirements:
+    - B01 回归。使用已核实的日期样本 SIT-22602A870B28，将页面日期与历史后台开立记录逐日核对
   startPage: home
   app:
     state: keep

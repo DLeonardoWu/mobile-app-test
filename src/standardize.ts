@@ -1,3 +1,4 @@
+import { sitErrors, sitSpec } from './sitPlan.ts';
 import { readBatch } from './readBatch.ts';
 // 标准化：执行前的第一道关卡。把一条用例对着资产库做可执行性预检——
 // 缺前置/断言/引用失效/键盘表缺失就报出来，让执行方「停下问人」，而不是脑补。
@@ -50,6 +51,13 @@ function buildStandardizeCase(caseFile: CaseFile): StandardizeResult {
 
   // 同一 id 的流程资产优先：它的 pages 限定锚点搜索范围，也决定输入绑定是否存在。
   const flow: FlowAsset | null = loadFlow(app, caseFile.id);
+  const preset = sitSpec(app,caseFile.id);
+  if (preset) {
+    const errors = sitErrors(caseFile, flow);
+    return {ok:!errors.length,app,hasAssets,flow:flow?.id,missing:errors,warnings:[],replayReady:!errors.length,replayErrors:errors,
+      steps:preset.steps.map(([id,intent])=>({id,intent,matched:!errors.length,knownAnchors:0,visionOnly:false,
+        hasAssertion:true,needsInput:true,inputBound:true}))};
+  }
   const pagesHint = flow?.pages;
 
   if (!flow) warnings.push(`流程资产 ${caseFile.id} 尚未登记（先 mtest asset import/sync --case），当前按页面资产全量匹配`);

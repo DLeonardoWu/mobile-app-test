@@ -1,39 +1,45 @@
 id: CASE-051
 app: cn.gov.pbc.dcep
-title: 从手机银行导入本人卡并核对绑卡结果
+title: 快捷绑卡 · 手机银行导入并取消
 intent_steps:
-  - stepId: open
-    intent: 翻卡进入银行卡管理，记录卡列表后点绑定银行卡
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
     assertions:
-      - fact: text_contains
-        value: 支付密码
-      - fact: manual_check
-        value: 目标卡原先未绑定，能进入绑卡验证
-  - stepId: verify
-    intent: 输入绑定流程的支付密码，选择浙商银行 → 从手机银行导入
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核实本次回归账号与钱包
     assertions:
-      - fact: text_contains
-        value: 协议
-      - fact: manual_check
-        value: 出现绑定银行卡与兑换数字人民币业务两份协议。未核实账户归属时原路退出
-  - stepId: import
-    intent: 经手机银行确认导入的账户和卡片后返回数字人民币
+      - fact: sit_check
+        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - stepId: inspect
+    intent: 核对原浙商银行卡并通过绑卡入口验密
     assertions:
-      - fact: manual_check
-        value: 两端机构和卡尾一致，导入成功仅新增一条绑定记录
-  - stepId: confirm
-    intent: 重进银行卡管理
+      - fact: sit_check
+        value: 机构和手机号匹配，进入快捷绑卡机构列表
+  - stepId: exercise
+    intent: 选择浙商银行和手机银行导入，核对两份协议后取消
     assertions:
-      - fact: text_contains
-        value: 储蓄卡
-      - fact: manual_check
-        value: 储蓄卡名称、银行及尾号与测试卡资料一致，没有重卡
+      - fact: sit_check
+        value: 两份指定协议同时可见，未授权，取消后原卡不变
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
+    assertions:
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
-    - 未绑定的同名测试卡、已登录的隔离手机银行和有效导入授权
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。验证当前本行钱包支付密码一次，在导入授权前取消，不绑定新卡。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

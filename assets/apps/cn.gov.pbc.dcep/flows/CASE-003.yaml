@@ -1,0 +1,46 @@
+id: CASE-003
+app: cn.gov.pbc.dcep
+title: 找回登录密码 · 短信与实名验证入口
+intent_steps:
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
+    assertions:
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核实本次回归账号与钱包
+    assertions:
+      - fact: sit_check
+        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - stepId: inspect
+    intent: 核实当前登录号码并从忘记密码进入找回登录密码
+    assertions:
+      - fact: sit_check
+        value: 登录手机号与短信掩码一致，旧密码和验证码输入框均为空
+  - stepId: exercise
+    intent: 验证找回短信并核对实名核身要求
+    assertions:
+      - fact: sit_check
+        value: 显示本人姓名及证件号码空表单，未继续或改密
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
+    assertions:
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+assertions: []
+preconditions:
+  app:
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。在本行实名钱包请求并提交一次同号 SIT 短信验证码，只核对姓名及身份证空表单，未填证件、未修改口令。
+      仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+observations: []
+schemaVersion: 2

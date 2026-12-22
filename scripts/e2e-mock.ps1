@@ -2,6 +2,8 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $tempRoot = Join-Path $env:TEMP ("mtest-e2e-" + [guid]::NewGuid())
+$env:MTEST_TEAM_REMOTE = ''
+$env:MTEST_TEAM_ROLE = 'admin'
 $env:MTEST_ADB = Join-Path $PSScriptRoot 'mock-adb.cmd'
 $env:MTEST_ASSETS_DIR = Join-Path $tempRoot 'assets'
 $env:MTEST_REPORTS_DIR = Join-Path $tempRoot 'reports'

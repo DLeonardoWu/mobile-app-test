@@ -1,69 +1,90 @@
 schemaVersion: "1.0"
 id: CASE-004
-title: 同时挂失账号与钱包，分别核验并恢复
+title: 同时挂失账号和钱包并分步恢复
 app: cn.gov.pbc.dcep
 tags:
   - target
-  - manual
+  - single-web
+  - sit-restore
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
-    - 仅用隔离新号的浙商银行四类钱包，已核对手机号、钱包编号和可用余额
-    - 仅在已核对的测试账号使用项目数据引用，验证异常立即停止，不试错
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限登记专用新号的唯一零余额浙商银行四类钱包。将同时挂失专用账号和钱包，使用登录密码验证，检查登录拦截，依次解挂账号和钱包并恢复原登录。不涉及资金。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
   data:
     phone: "@sit-round6-01.phone"
     wallet: "@sit-round6-01.walletId"
 steps:
-  - id: baseline
-    ai: 核对首页与本地专用钱包资料，记录名称和余额
+  - id: home
+    ai: 确认 SIT 设备与浙商银行钱包
     expect:
-      - type: elementPresent
-        id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
-      - type: manualCheck
-        text: 机构、钱包编号尾号、手机号掩码均匹配，只有该钱包是本次操作对象
-  - id: protect
-    ai: 我的 → 用户保护中心 → 账号/钱包挂失，核对手机号后选择挂失账号和钱包
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - id: account
+    ai: 核实专用账号与手机号掩码
     expect:
-      - type: textContains
-        text: 挂失账号和钱包
-      - type: manualCheck
-        text: 所选范围同时包含账号和钱包，选中的为隔离测试号
-  - id: suspend
-    ai: 在确认页按本次选定的验证方式完成核验并确认挂失
+      - type: sitCheck
+        text: 使用可恢复的专用四类钱包，确认初始余额为零，并记录原名称
+  - id: scope
+    ai: 核对本人账号及挂失范围
     expect:
-      - type: textContains
-        text: 账号已挂失
-      - type: manualCheck
-        text: 出现账号已挂失提示，客户端自动退出。若提示钱包信息或密码有误，记录本分支失败并停止
+      - type: sitCheck
+        text: 用户保护中心显示专用号码，所选范围为挂失账号和钱包
+  - id: proof
+    ai: 选择登录密码核验身份
+    expect:
+      - type: sitCheck
+        text: 明确使用登录密码分支，非钱包支付密码，核实待挂失账号
+  - id: loss
+    ai: 确认挂失并核实自动退出
+    expect:
+      - type: sitCheck
+        text: 回到登录页，出现账号已挂失提示
   - id: intercept
-    ai: 关闭提示，以同一手机号重新登录
+    ai: 同号登录并核实拦截
     expect:
-      - type: textContains
-        text: 当前账号已挂失
-      - type: manualCheck
-        text: 登录被拦截，未到达首页，可从提示进入解除挂失
-  - id: recover
-    ai: 从登录拦截提示点解除挂失，核对同号短信及所选凭证完成核验，再次登录
+      - type: sitCheck
+        text: 提示当前账号已挂失，无法到达首页，提供解除挂失入口
+  - id: unlock
+    ai: 核对同一号码并完成短信验证
     expect:
-      - type: elementPresent
-        id: cn.gov.pbc.dcep:id/nav_my_item
-      - type: manualCheck
-        text: 同一账号允许登录。单独记录钱包是否仍归入未在首页展示，不以账号解挂推断钱包已恢复
+      - type: sitCheck
+        text: 验证对象与专用号一致，进入账号解挂身份验证
+  - id: resume
+    ai: 用登录密码确认账号解挂
+    expect:
+      - type: sitCheck
+        text: 解除挂失成功，回到登录入口
+  - id: cooldown
+    ai: 等待解挂短信倒计时后核对登录页
+    expect:
+      - type: sitCheck
+        text: 间隔已满足，仍在同一专用号的登录入口，等待期间未重复发码
   - id: hidden
-    ai: 核对首页，进入我的 → 软钱包，按记录的尾号定位钱包
+    ai: 先核实账号已恢复，再核对原钱包单独挂失状态
     expect:
-      - type: textContains
-        text: 未在首页展示
-      - type: textContains
-        text: 已挂失
-      - type: manualCheck
-        text: 首页没有该钱包，列表中同一钱包在未在首页展示分组内且有已挂失标识
-  - id: restore
-    ai: 在已挂失分组核对钱包，选择解除挂失并完成同号短信验证
+      - type: sitCheck
+        text: 同号已能登录，首页无可用钱包。原钱包仍在未在首页展示分组且标记已挂失
+  - id: release
+    ai: 核实解挂钱包及同号验证对象
     expect:
-      - type: textContains
-        text: 已在首页展示
-      - type: manualCheck
-        text: 对应尾号回到已在首页展示分组，挂失标识消失，回首页复核名称和原余额
+      - type: sitCheck
+        text: 解挂页的机构、编号和手机号掩码与原钱包一致
+  - id: sms
+    ai: 按页面完成同号短信和钱包身份校验
+    expect:
+      - type: sitCheck
+        text: 原手机号验证成功，钱包回到已在首页展示分组，已挂失标志消失
+  - id: reset
+    ai: 重进软钱包列表及首页复查
+    expect:
+      - type: sitCheck
+        text: 已核对登录账号、原钱包编号、名称、余额及展示状态
+  - id: return
+    ai: 恢复测试前登录状态
+    expect:
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

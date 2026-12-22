@@ -7,7 +7,11 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkField, checkPeriod } from './fields.ts';
+import { sectionApp } from './sections.ts';
+import { bankChoiceError } from './navigation.ts';
 import { deviceSnapshot, deviceScreenshot, deviceLogcat, adbCmd } from './device.ts';
+import { checkCapture } from './shotEvidence.ts';
+import { controlCenter,inside,viewport } from './screenLayout.ts';
 import { parseXml, parseBounds, type XmlNode } from './xml.ts';
 import { tap, typeTextSlow, sleep } from './executor.ts';
 import { planReplay, type ReplayStepPlan } from './replay.ts';
@@ -67,10 +71,15 @@ export interface RunOptions {
   evidence?: boolean;
   /** 仅显式启用时附加本机设备日志。 */
   logcat?: boolean;
-  /** 关闭失败时的设备取证，保留结构化报告。 */
+  /** false 时关闭设备取证，保留结构化报告。 */
   capture?: boolean;
+  /** 面板和批量执行只保留步骤图，不采集层级和日志。 */
+  screenshotsOnly?: boolean;
   /** 有输入动作时整条流程在预检阶段阻塞。 */
   noInput?: boolean;
+  verifyEnd?: () => Promise<void>;
+  /** 仅供持有设备锁的 B01 台账专用运行进程核对自己的恢复记录。 */
+  b01Switch?:string;
 }
 
 interface Flat {
@@ -132,7 +141,7 @@ interface ScreenCtx {
   invalidate(): void;
 }
 
-function createCtx(serial: string): ScreenCtx {
+export function createCtx(serial: string): ScreenCtx {
   let xml: string | null | undefined;
   let act: string | undefined;
   let flats: Flat[] | undefined;
@@ -168,7 +177,9 @@ export function inspectPage(app: string, serial: string) {
 }
 
 function textNodes(ctx: ScreenCtx): { text: string; attrs: Record<string, string> }[] {
-  return ctx.nodes().map((f) => ({ text: f.node.attrs?.text ?? '', attrs: f.node.attrs ?? {} }));
+  const pkg=ctx.activity().split('/')[0];
+  return ctx.nodes().filter(f=>!f.node.attrs.package||f.node.attrs.package===pkg)
+    .map((f) => ({ text: f.node.attrs?.text ?? '', attrs: f.node.attrs ?? {} }));
 }
 
 function sameActivity(actual: string, expected: string): boolean {
@@ -182,12 +193,21 @@ function sameActivity(actual: string, expected: string): boolean {
 }
 
 // 目录、重复标题、空网页容器都不能证明协议正文已加载。
-export function readableDocument(texts: string[], title: string): boolean {
+export function documentStatus(texts: string[], title: string) {
   const heading = norm(title);
-  const lines = new Set(texts.map(norm).filter(Boolean));
-  if (!heading || ![...lines].some(t => t.includes(heading))) return false;
-  const body = [...lines].filter(t => t !== heading && t.length >= 12).join('').replaceAll(heading, '');
-  return body.length >= 80 && /[。！？]/.test(body);
+  const lines = [...new Set(texts.map(norm).filter(Boolean))];
+  const found = !!heading && lines.some(t => t.includes(heading));
+  const body = lines.filter(t => t !== heading && t.length >= 12).join('').replaceAll(heading, '');
+  const ok = found && body.length >= 80 && /[。！？]/.test(body);
+  const detail = (found ? '标题匹配' : '未读到指定标题') + '，正文候选 ' + body.length + ' 字';
+  return {ok, detail};
+}
+export function readableDocument(texts: string[], title: string): boolean {
+  return documentStatus(texts, title).ok;
+}
+function documentLines(ctx: ScreenCtx) {
+  const pkg = ctx.activity().split('/')[0];
+  return textNodes(ctx).filter(n => n.attrs.package === pkg).map(n => n.text || n.attrs['content-desc'] || '');
 }
 
 function evalFact(ctx: ScreenCtx, a: Assertion): boolean {
@@ -196,7 +216,7 @@ function evalFact(ctx: ScreenCtx, a: Assertion): boolean {
     case 'activity_equals':
       return sameActivity(ctx.activity(), want);
     case 'transaction_period': return checkPeriod(textNodes(ctx).filter(n => n.attrs.class === 'android.widget.Button').map(n => n.text), want);
-    case 'document_body': return readableDocument(textNodes(ctx).map(n => n.text), want);
+    case 'document_body': return readableDocument(documentLines(ctx), want);
     case 'rows_start_with': {
       const rows = textNodes(ctx).filter(n => n.attrs.class === a.className && norm(n.text).includes(norm(a.contains)));
       return rows.length > 0 && rows.every(n => norm(n.text).startsWith(norm(want)));
@@ -207,8 +227,8 @@ function evalFact(ctx: ScreenCtx, a: Assertion): boolean {
     case 'text_contains':
       return want !== '' && textNodes(ctx).some((n) => norm(n.text).includes(norm(want)));
     case 'text_absent': {
-      if (!ctx.nodes().length) return false; // 读不到层级时不能断言「不存在」
-      return want !== '' && !textNodes(ctx).some((n) => norm(n.text).includes(norm(want)));
+      const visible=textNodes(ctx);
+      return !!visible.length && want !== '' && !visible.some((n) => norm(n.text).includes(norm(want)));
     }
     case 'element_present': {
       if (!a.id && !want && !a.desc) return false;
@@ -265,7 +285,9 @@ async function locate(ctx: ScreenCtx, app: string, anchors: Anchor[], timeoutMs:
   const tried: Anchor[] = [];
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const nodes = ctx.nodes(true);
+    const focus=ctx.activity(true);
+    if(focus&&!focus.startsWith(app+'/'))return {ok:false,tried:[],blocked:'目标应用不在前台'};
+    const nodes = focus?ctx.nodes(true):[];
     if (nodes.length) {
       for (const a of anchors) {
         if (a.kind === 'vision') continue;
@@ -275,14 +297,19 @@ async function locate(ctx: ScreenCtx, app: string, anchors: Anchor[], timeoutMs:
           return { ok: false, tried: [], blocked: `定位匹配 ${hits.length} 个控件，请核对目标页面，优先补唯一 ID 或明确 index` };
         }
         const hit = hits[a.index ?? 0];
-        if (!hit || hit.node.attrs.enabled === 'false') continue;
-        const [l, t, r, b] = hit.bounds;
-        if (r <= l || b <= t) continue;
+        if (!hit) continue;
+        if(hit.node.attrs.enabled==='false')break;
+        const excluded = bankChoiceError(app,hit.node.attrs,a.index !== undefined);
+        if (excluded) return { ok:false, tried:[], blocked:excluded };
         const pkg = hit.node.attrs.package;
-        if ((pkg && pkg !== app) || !ctx.activity(true).startsWith(app + '/')) {
+        if (pkg && pkg !== app) {
           return { ok: false, tried: [], blocked: '目标应用不在前台或控件不属于目标应用' };
         }
-        return { ok: true, x: Math.floor((l + r) / 2), y: Math.floor((t + b) / 2), anchor: a, tried };
+        const size=viewport(deviceScreen(ctx.serial));
+        const point=size&&controlCenter(size,hit.bounds);
+        if(!point)return {ok:false,tried:[],blocked:'定位控件未完整显示或无法确认屏幕尺寸，未点击'};
+        if(ctx.activity(true)!==focus)return {ok:false,tried:[],blocked:'定位后窗口已变化，未点击'};
+        return {ok:true,...point,anchor:a,tried};
       }
     }
     const remaining = deadline - Date.now();
@@ -346,9 +373,36 @@ async function executeInput(
 
 type PlannedFlow = Extract<ReturnType<typeof planReplay>, { ok: true }>;
 
-function captureFailure(ctx: ScreenCtx, plan: PlannedFlow, runId: string, failed: StepResult, logcat = false) {
+type StepImage = { png?: Buffer; reason?: string; screenshotOnly?: boolean };
+
+// 截图是本机步骤证据。敏感标记只限制额外的层级和日志采集，不跳过画面。
+export function stepImage(ctx: ScreenCtx, app: string, screenshotOnly = false, expectedFocus?: string): StepImage {
+  try {
+    const focus = ctx.activity(true);
+    if (!focus.startsWith(app + '/')) return { reason: '未确认目标应用在前台' };
+    if (expectedFocus && expectedFocus !== focus) return { reason: '取图前已离开核验页面' };
+    // 只重读同一前台的画面，绝不重做输入、点击或业务操作。
+    let blank=false;
+    for (let attempt=0; attempt<2; attempt++) {
+      const {ok,png} = deviceScreenshot(ctx.serial);
+      if (ctx.activity(true) !== focus) return { reason: '截图时前台已切换' };
+      const quality=ok && png ? checkCapture(png) : 'invalid';
+      if (quality==='valid')
+        return { png, screenshotOnly: screenshotOnly || /Login|VerifyCode|Password|PwdActivity/i.test(focus) };
+      if(quality==='blank')blank=true;
+    }
+    return { reason: blank?'设备返回纯色画面，重取后仍无有效截图':'设备两次均未返回有效截图' };
+  } catch {
+    return { reason: '截图读取失败，保留步骤结果' };
+  }
+}
+
+export function captureManualStep(serial: string, app: string): StepImage {
+  return stepImage(createCtx(serial), app);
+}
+
+function captureFailure(ctx: ScreenCtx, plan: PlannedFlow, runId: string, failed: StepResult, image: StepImage, logcat = false) {
   const dir = runDir(runId);
-  let shot: string | undefined;
   let proposal: string | undefined;
   if (failed.action === 'locate') {
     const step = plan.steps[failed.seq - 1];
@@ -360,20 +414,19 @@ function captureFailure(ctx: ScreenCtx, plan: PlannedFlow, runId: string, failed
     }, null, 2));
   }
   // 不采集其他应用的画面，也不默认收集全设备日志。
-  if (ctx.activity(true).startsWith(plan.flow.app + '/')) {
-    const screen = deviceScreenshot(ctx.serial);
-    if (screen.ok && screen.png) {
-      shot = join(dir, 'failure-screen.png');
-      writeFileSync(shot, screen.png);
-    }
+  if (image.png && ctx.activity(true).startsWith(plan.flow.app + '/')) {
+    writeFileSync(join(dir, 'failure-screen.png'), image.png);
+    if (image.screenshotOnly) return { proposal };
     const xml = ctx.snapshot(true);
-    if (xml) writeFileSync(join(dir, 'failure-hierarchy.xml'), xml);
+    if (!xml ||
+        /password="true"|请输入.{0,8}(密码|验证码)|支付密码键盘|短信验证码|tv_realName_auth_|tv_realName_id_num_value|获取您钱包关联的实名信息|要求实名一致开通钱包快付|付款码|收款二维码|向我付钱|main_cv_qr_code|id\/[^"]*(?:qr_code|barcode|pay_code)|(?:^|\D)1[3-9]\d{9}(?:\D|$)|\d{15,19}/i.test(xml)) return { proposal };
+    writeFileSync(join(dir, 'failure-hierarchy.xml'), xml);
     if (logcat) {
       const logs = deviceLogcat(ctx.serial);
       if (logs.ok && logs.log) writeFileSync(join(dir, 'failure-logcat.txt'), logs.log.slice(-200_000));
     }
   }
-  return { shot, proposal };
+  return { proposal };
 }
 
 async function executeStep(
@@ -417,8 +470,12 @@ async function executeStep(
       if (!op.ok) return stop('navigation', `子动作 ${result.operations.length}：${op.message}`, op.blocked);
     }
   } else if (s.action) {
-    if (!focused()) return wrongApp();
     const a = s.action;
+    const view=viewport(deviceScreen(ctx.serial));
+    if(!view||!inside(view,a.x!,a.y!)||(a.type==='swipe'&&!inside(view,a.x2!,a.y2!))){
+      return stop('gesture','手势超出当前屏幕或分辨率不可用，未执行',true);
+    }
+    if (!focused()) return wrongApp();
     const args = a.type === 'swipe'
       ? ['swipe', a.x, a.y, a.x2, a.y2, a.ms ?? 300] : ['tap', a.x, a.y];
     result.action = args.join(' ');
@@ -457,19 +514,56 @@ async function executeStep(
   if (checks.length && !ctx.activity().startsWith(app + '/')) return wrongApp();
   if (checks.length) result.assertions = checks;
   const failed = checks.filter(a => !a.ok);
-  if (failed.length) return stop(result.action, '步骤断言未通过：' + failed.map(a => `${a.fact}=${a.value}`).join(', '));
+  if (failed.length) {
+    const describe = (a:AssertionResult) => a.fact === 'document_body'
+      ? a.value + '（' + documentStatus(documentLines(ctx), a.value).detail + '）'
+      : `${a.fact}=${a.value}`;
+    return stop(result.action, '步骤断言未通过：' + failed.map(describe).join(', '));
+  }
   return { ...result, ok: true, ms: Date.now() - started };
+}
+
+// 快付入口缺失时保留失败，只允许从已识别的两份本行协议弹层退出。
+export function missingQuickAgreement(labels:string[]) {
+  return ['浙商银行数字人民币钱包用户服务协议','浙商银行数字人民币钱包个人信息保护政策','取消']
+    .every(s=>labels.includes(s)) && !labels.some(s=>s.includes('快付服务协议')||s.includes('同意并'));
+}
+async function leaveAgreementList(ctx:ScreenCtx,app:string):Promise<StepResult> {
+  const before=Date.now();
+  const operations:ActionResult[]=[];
+  const text=(text:string)=>({text});
+  const id=(id:string)=>({id:app+':id/'+id});
+  const actions:import('./navigation.ts').NavigationAction[]=[
+    {type:'tap',target:text('取消'),guard:text('浙商银行数字人民币钱包个人信息保护政策')},
+    {type:'wait',target:text('协议与隐私政策'),guard:text('小额免密')},
+    {type:'back',guard:text('协议与隐私政策')},
+    {type:'tap',target:id('main_back_bottom_tv_return_front'),guard:text('更多功能')},
+    {type:'wait',target:id('ll_pay_and_collect'),guard:{...id('main_front_ll_org_info'),desc:'浙商银行'}}
+  ];
+  for(const action of actions){
+    const op=await navigate(ctx,app,action,10000);
+    operations.push(op);
+    if(!op.ok)break;
+  }
+  const ok=operations.length===actions.length && operations.every(o=>o.ok);
+  return {seq:3,action:'navigation',intent:'快付协议缺失后取消弹层并复核本行首页',ms:Date.now()-before,operations,ok,
+    message:ok?'已返回浙商银行首页，协议入口仍缺失':'未确认回到钱包首页，已停止'};
 }
 
 export async function runReplay(
   app: string, flowId: string, serial: string, opts: RunOptions = {},
 ): Promise<RunResult> {
+  return runPlannedReplay(app, flowId, serial, planReplay(app, flowId), opts);
+}
+
+// 内部使用。浏览器和模型只可选择受控意图，不能直接提供可执行步骤。
+export async function runPlannedReplay(app:string, flowId:string, serial:string, plan:ReturnType<typeof planReplay>, opts:RunOptions):Promise<RunResult>{
   const started = Date.now();
-  const plan = planReplay(app, flowId);
+  if(plan.ok&&(plan.flow.id!==flowId||plan.flow.app!==app))throw Error('回放标识不匹配');
   const result: RunResult = { ok: false, flowId, totalMs: 0, steps: [], assertions: [] };
   if (!plan.ok) return { ...result, blocked: true, message: plan.message };
   const ctx = createCtx(serial);
-  const runId = opts.evidence === false ? undefined : startRun(`${flowId} replay`, app, flowId, 'replay', opts.batchId);
+  const runId = opts.evidence === false ? undefined : startRun(app === sectionApp && flowId.startsWith('CHECK-') ? plan.flow.title ?? flowId : `${flowId} replay`, app, flowId, 'replay', opts.batchId);
   result.runId = runId;
   const outcomes: StepOutcome[] = [];
   const timeout = opts.stepTimeoutMs ?? plan.flow.stepTimeoutMs ?? 6000;
@@ -515,7 +609,7 @@ export async function runReplay(
       result.failureKind = 'device';
       return finish('blocked', focus ? '目标应用不在前台' : '无法读取前台窗口');
     }
-    if (plan.steps.some(s => s.input?.type === 'secure' || s.input?.type === 'keypad')) {
+    if (plan.steps.some(s => s.action || s.input?.type === 'secure' || s.input?.type === 'keypad')) {
       const screen = deviceScreen(serial);
       if (!screen) return finish('blocked', '不能确认设备分辨率');
       const actual = checkReplay(plan, { serial, screen });
@@ -525,21 +619,62 @@ export async function runReplay(
       const problem = mismatch(ctx, app, plan.routes, String(plan.flow.preconditions.startPage));
       if (problem) return finish('blocked', problem);
     }
+    let audit:import('./b01.ts').BusinessAudit|undefined;
+    if(app===sectionApp&&flowId.startsWith('CASE-')){
+      const {isB01,BusinessAudit}=await import('./b01.ts');
+      if(isB01(app,flowId)){
+        audit=new BusinessAudit(flowId,serial);
+        try{audit.begin(opts.b01Switch);}
+        catch(e){
+          const {SitStop}=await import('./sitDevice.ts');
+          return finish('blocked',e instanceof SitStop?e.message:'缺少独立业务证据或无法读取设备');
+        }
+      }
+    }
     for (const step of plan.steps) {
       if (runId) opts.onStep?.(runId, step.index, step.intent);
-      const s = await executeStep(ctx, app, step, check.data, outcomes, timeout, assertionTimeout, routes);
+      const checkMs = opts.assertionTimeoutMs === undefined && step.assertions.some(a => a.fact === 'document_body')
+        ? 12000 : assertionTimeout;
+      const s = await executeStep(ctx, app, step, check.data, outcomes, timeout, checkMs, routes);
+      if(audit&&s.ok){
+        await audit.step(plan.flow.intent_steps[step.index]?.stepId||'',step.assertions.find(a=>a.fact==='transaction_period')?.value,s,step.index===plan.steps.length-1);
+        ctx.invalidate();
+        if(s.blocked)result.failureKind='environment';
+      }
       result.steps.push(s);
       if (runId) {
-        let shot: string | undefined;
-        if (!s.ok && !s.blocked && opts.capture !== false) {
-          const ev = captureFailure(ctx, plan, runId, s, opts.logcat);
-          shot = ev.shot;
-          result.healProposal = ev.proposal;
+        const image: StepImage = opts.capture === false ? { reason: '执行时已关闭截图' }
+          : stepImage(ctx, app, !!step.input);
+        if (!s.ok && !s.blocked && opts.capture !== false && !opts.screenshotsOnly) {
+          result.healProposal = captureFailure(ctx, plan, runId, s, image, opts.logcat).proposal;
         }
         const { ms, anchor, action, assertions, operations } = s;
-        addStep(runId, s.intent, s.ok ? 'pass' : s.blocked ? 'blocked' : 'fail', shot, s.message, { ms, anchor, action, assertions, operations });
+        addStep(runId, s.intent, s.ok ? 'pass' : s.blocked ? 'blocked' : 'fail', image.png, s.message, { shotReason: image.reason, ms, anchor, action, assertions, operations });
       }
-      if (!s.ok) break;
+      if (!s.ok) {
+        if(app==='cn.gov.pbc.dcep' && flowId==='CASE-082' && step.index===1 && !s.blocked &&
+          s.assertions?.some(a=>!a.ok && a.fact==='text_visible' && a.value==='钱包快付服务协议') &&
+          missingQuickAgreement(textNodes(ctx).filter(n=>n.attrs.package===app).map(n=>n.text.trim()))){
+          const exit=await leaveAgreementList(ctx,app);
+          result.steps.push(exit);
+          if(runId){
+            const img:StepImage=opts.capture===false?{reason:'执行时已关闭截图'}:stepImage(ctx,app);
+            addStep(runId,exit.intent,exit.ok?'pass':'fail',img.png,exit.message,
+              {ms:exit.ms,action:exit.action,operations:exit.operations,shotReason:img.reason});
+          }
+          break;
+        }
+        // 已核实的只读协议页允许在正文空白时按原路径退出，双协议仍要检查另一份。
+        // 前台、页面、导航等任一失败仍立即停止。失败证据始终保留。
+        const next = plan.steps[step.index + 1]?.actions?.[0];
+        const failed = s.assertions?.filter(a => !a.ok);
+        if (app !== 'cn.gov.pbc.dcep' || !['CASE-010','CASE-053','CASE-071','CASE-078','CASE-080','CASE-081','CASE-082'].includes(flowId)
+          || s.blocked || !failed?.length || failed.some(a => a.fact !== 'document_body')
+          || !s.assertions?.some(a => a.ok && a.fact === 'activity_equals' && a.value === 'DcepWebActivity')
+          || !textNodes(ctx).some(n => n.attrs['resource-id'] === app + ':id/web_view')
+          || next?.type !== 'back' || next.guard?.id !== app + ':id/title_left_ly'
+          || !plan.steps.every(v => v.actions?.length && !v.action && !v.input)) break;
+      }
     }
     const last = result.steps.at(-1)!;
     if (last.ok) {
@@ -551,10 +686,20 @@ export async function runReplay(
       }
     }
     if (opts.sediment !== false) result.sediment = applyStepOutcomes(app, outcomes);
-    if (!last.ok) return finish(last.blocked ? 'blocked' : 'fail', last.message);
+    const failures = result.steps.filter(s => !s.ok);
+    if (failures.length) {
+      if (failures.some(s => !s.blocked && s.assertions?.some(a => !a.ok))) result.failureKind = 'assertion';
+      return finish(failures.every(s => s.blocked) ? 'blocked' : 'fail', failures.map(s => s.message).join('；'));
+    }
     if (result.assertions.some(a => !a.ok)) {
-      if (runId && opts.capture !== false) captureFailure(ctx, plan, runId, { ...last, action: 'assert' }, opts.logcat);
+      if (runId && opts.capture !== false && !opts.screenshotsOnly) {
+        captureFailure(ctx, plan, runId, { ...last, action: 'assert' }, stepImage(ctx, app, !!plan.steps.at(-1)?.input), opts.logcat);
+      }
       return finish('fail', '流程级断言未通过');
+    }
+    if(opts.verifyEnd){
+      try { await opts.verifyEnd(); }
+      catch { result.failureKind='environment';return finish('blocked','未确认原钱包及余额，需核实现场'); }
     }
     return finish('pass');
   } catch (e) {

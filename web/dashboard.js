@@ -1,5 +1,9 @@
 // 视图只呈现本地 API 的统计；目标、工程脚本和运行记录各有自己的分母。
 const icons = {
+  review:'M9 4H5v17h14V4h-4M9 2h6v4H9zM8 13l3 3 5-6',
+  devices:'M6 2h12v20H6zM11 18h2M9 5h6',
+  studio:'M11 3c0 5-3 8-8 8 5 0 8 3 8 9 0-6 3-9 8-9-5 0-8-3-8-8Z M19 2v5m-2.5-2.5h5 M19 16v5m-2.5-2.5h5',
+  team:'M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2 M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M16 3a4 4 0 0 1 0 7.5 M17 13a6 6 0 0 1 5 6v1',
   overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   coverage:'M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 9-9m-4 0v4h4',
   cases:'M5 5H3v16h13v-2 M8 3h13v14H8z M11 8h7m-7 4h5',
@@ -35,7 +39,7 @@ function goTargets(filters={}) {
 }
 function goReports(day='',result='') {
   return navigateTo({tab:'reports'},'push',()=>{
-    tlDay=day; tlResult=result; tlQuery=''; LS.timeline.page=1;
+    tlDay=day; tlResult=result; tlQuery=''; tlEvidence=''; LS.timeline.page=1;
   });
 }
 
@@ -58,7 +62,7 @@ function resultRing(s) {
   });
   const parts=rows.map(([key,label])=>`<button onclick="goCases('${key}')" class="result-line">
     <i class="dot" style="background:var(--${key})"></i>${label}<b>${s[key]??inProgress}</b>${icon('right',14)}</button>`);
-  return `<section class="card result-card"><h3>工程用例分布<span class="sub">按最近结果</span></h3>
+  return `<section class="card result-card"><h3>工程脚本分布<span class="sub">每个脚本只取最近一次报告</span></h3>
     <div class="ring-layout"><button class="ring" onclick="goCases()" aria-label="全部 ${s.cases} 个工程用例" style="background:${s.cases?'conic-gradient('+arcs+')':'var(--notRun)'}"><span><strong>${s.cases}</strong>工程用例</span></button>
     <div class="result-legend">${parts.join('')}</div></div></section>`;
 }
@@ -96,28 +100,35 @@ function drawTrend(timeline,day) {
     if(btn?.dataset.day) goReports(btn.dataset.day);
   };
 }
+const explored = row=>['通过','失败','部分验证'].includes(row.status);
 function progressBlock(d) {
   if(!d) return '<section class="card">尚未导入目标用例目录。</section>';
-  const ratio=d.inScope?100*d.scopedAuthored/d.inScope:0;
   const latest=d.latest;
+  const linked=d.rows.filter(r=>r.scriptId&&r.status!=='暂跳').length;
+  const ratio=d.inScope?100*linked/d.inScope:0;
+  const cells=[
+    ['已探索业务步骤',d.rows.filter(explored).length,'含部分验证','covProgress','explored'],
+    ['已关联脚本',linked,'含人工核对脚本','covProgress','linked'],
+    ['可独立回归',d.rows.filter(r=>r.canRun).length,'可启动，含限定范围','covProgress','runnable'],
+    ['目标验收通过',d.counts['通过'],'按原表预期判定','covStatus','通过']
+  ];
   return `<section class="card target-progress"><div class="progress-main">
-    <h3>目标用例进度<span class="sub">共 ${d.total} 条 · 已暂跳 ${d.counts['暂跳']} 条</span><button class="text-action push" onclick="goTargets()">查看全部 ${icon('arrow',15)}</button></h3>
-    <div class="progress-title"><b>${d.scopedAuthored}</b><span> / ${d.inScope} 已编写</span><strong>${ratio.toFixed(1)}%</strong></div>
-    <div class="bar"><i style="width:${ratio}%"></i></div>
-    <div class="key-links"><button onclick="goTargets({covStage:'预检通过'})">预检通过 <b>${d.ready}</b></button>
-      <button onclick="goTargets({covStage:'需人工核对'})">人工核对 <b>${d.rows.filter(r=>r.stage==='需人工核对').length}</b></button>
-      <button onclick="goTargets({covPending:true})">未编写 <b>${d.inScope-d.scopedAuthored}</b></button></div></div>
+    <h3>目标用例进度<span class="sub">共 ${d.total} 条 · 暂跳 ${d.counts['暂跳']} 条 · 当前范围 ${d.inScope} 条</span><button class="text-action push" onclick="goTargets()">查看全部 ${icon('arrow',15)}</button></h3>
+    <div class="milestones">${cells.map(([name,n,hint,field,value])=>`<button onclick="goTargets({${field}:'${value}'})"><span>${name}</span><b>${n}</b><small>${hint}</small></button>`).join('')}</div>
+    ${sectionSummary(d)}<div class="hint stage-note">脚本覆盖按已关联目标计算，包含需补凭证和人工核对的脚本。目标验收单独按原表预期判定。</div>
+    <div class="progress-title"><span>脚本覆盖 ${linked} / ${d.inScope} · ${ratio.toFixed(1)}%</span>${d.pending?`<button class="text-action push" onclick="goTargets({covPending:true})">待编写 ${d.pending} ${icon('right',13)}</button>`:`<span class="push">目标验收通过 ${d.counts['通过']} / ${d.inScope}</span>`}
+      ${d.unresolved?`<button class="text-action" onclick="goTargets({covStage:'编号冲突'})">编号冲突 ${d.unresolved} ${icon('right',13)}</button>`:''}</div>
+    <div class="bar"><i style="width:${ratio}%"></i></div></div>
     ${latest?`<button class="latest" id="roundCard" onclick="goTargets({covLatest:true})">
       <span>第 ${latest.round} 批核查 ${icon('arrow',16)}</span>
-      <b>${latest.total} <small>条</small></b>
+      <b>${latest.total} <small>条目标</small></b>
       <span>${Object.entries(latest.counts).filter(([,v])=>v).map(([k,v])=>esc(k)+' '+v).join(' · ')}</span>
       <small>${esc(d.date)}</small></button>`:''}</section>`;
 }
-
 async function tabOverview() {
   loading();
   const view=currentView;
-  const [panel,targets,timeline]=await Promise.allSettled(['/api/overview','/api/coverage','/api/timeline'].map(api));
+  const [panel,targets,timeline]=await Promise.allSettled([api('/api/overview'),api('/api/coverage'),api('/api/timeline'),loadSections()]);
   if(view!==currentView) return;
   if(panel.status==='rejected') throw panel.reason;
   const o=panel.value, s=o.summary, t=o.today;
@@ -136,8 +147,8 @@ async function tabOverview() {
     <button class="primary push" onclick="switchTab('batch')">${icon('play',17)} 批量回归</button></div>
     <div class="metrics">
      ${kpi('今日执行',t?.runs??'—',t?`覆盖 ${t.cases} 个 · 首次执行 ${t.first} 个`:'按本地报告统计','play','blue',`goReports('${date}')`,'daily')}
-     ${kpi('累计执行',s.runs,'关联 '+s.executed+' 个工程用例','reports','violet','goReports()')}
-     ${kpi('最近通过率',(s.pass+s.fail+s.blocked)?s.passRate+'%':'—',`${s.pass} 通过 / ${s.pass+s.fail+s.blocked} 个已有结论`,'check','green',"goCases('pass')")}
+     ${kpi('累计执行次数',s.runs,'关联 '+s.executed+' 个工程用例','reports','violet','goReports()')}
+     ${kpi('工程最近通过率',(s.pass+s.fail+s.blocked)?s.passRate+'%':'—',`${s.pass} 通过 / ${s.pass+s.fail+s.blocked} 个已有结论`,'check','green',"goCases('pass')")}
      ${kpi('待处理',s.fail+s.blocked,`${s.fail} 失败 · ${s.blocked} 阻塞`,'alert','amber',"goCases('attention')")}
     </div>
     <div class="chart-grid"><section id="executionTrend" class="card"><h3>执行趋势</h3><div class="empty">趋势加载失败</div></section>${resultRing(s)}</div>
@@ -164,27 +175,28 @@ async function tabOverview() {
 function targetHeader(d) {
   const latest=d.latest, counts=d.counts;
   return `<div class="target-info">
-    <span>目标 <b>${d.total}</b></span><span>当前范围 <b>${d.inScope}</b></span><span>已写脚本 <b>${d.authored}</b></span>
-    <span>已建流程 <b>${d.flows}</b></span><span>预检通过 <b>${d.ready}</b></span><span>待对齐 <b>${d.unresolved}</b></span>
+    <span>目标 <b>${d.total}</b></span><span>当前范围 <b>${d.inScope}</b></span><span>已关联脚本 <b>${d.authored}</b></span>
+    <span>已建流程 <b>${d.flows}</b></span><span title="预检通过后还需满足运行时的设备和账号条件">预检通过 <b>${d.ready}</b> · 仅命令行 ${d.rows.filter(r=>r.ready&&!r.canRun).length}</span>${d.unresolved?`<button class="text-action" onclick="goTargets({covStage:'编号冲突'})">编号冲突 ${d.unresolved}</button>`:''}
     <span class="push">${esc(d.date)}</span>
-   </div><div class="filter-pills" id="targetStates">
+   </div>${sectionSummary(d)}<div class="filter-pills" id="targetStates">
    ${Object.entries({'全部':d.total,...counts}).filter(([,n])=>n).map(([name,n])=>`<button class="chip" data-status="${name==='全部'?'':esc(name)}">${esc(name)} <b>${n}</b></button>`).join('')}
    </div>
    <div class="filter-pills">
     ${latest?`<label id="roundCard"><input id="covLatest" type="checkbox"> 第 ${latest.round} 批核查 · ${latest.total} 条</label>`:''}
-    <label><input type="checkbox" id="covAdded"> 最近新增脚本 · ${d.added}</label>
-    <label><input type="checkbox" id="covPending"> 范围内未编写 · ${d.inScope-d.scopedAuthored}</label>
+    <label><input type="checkbox" id="covAdded" ${d.added?'':'disabled'}> 本批新增脚本 · ${d.added}</label>
+    <label><input type="checkbox" id="covPending"> 待编写 · ${d.pending}</label>
     <button class="text-action push" onclick="goTargets()">清空条件</button>
    </div>`;
 }
 
 // 每次切页保存可见位置。筛选词保留在当前页面内存，不写入地址栏。
 let currentView=0, refreshRequested=false, navController, openRoute=null;
-const tabTitles={overview:'测试总览',cases:'工程用例',coverage:'目标用例',batch:'批量回归',assets:'资产库',data:'测试数据',reports:'执行报告'};
+const tabTitles={studio:'AI 自主测试',team:'多人协作',overview:'测试总览',cases:'工程用例',coverage:'目标用例',batch:'批量回归',assets:'资产库',data:'测试数据',reports:'执行报告',review:'脚本复核',devices:'设备适配'};
 function readLocation(){
   const args=location.hash.slice(1).split('/').map(x=>{try{return decodeURIComponent(x)}catch{return ''}});
   const tab=Object.hasOwn(tabTitles,args[0])?args[0]:'overview';
   const [type,...values]=args.slice(1);
+  if(tab==='review'&&/^B\d{2}$/.test(type))return {tab,group:type};
   if(['case','report','page'].includes(type)&&values.length&&values.every(x=>/^[a-zA-Z0-9._-]+$/.test(x)))
     return {tab,type,values};
   return {tab};
@@ -192,7 +204,7 @@ function readLocation(){
 function rememberList(){
   if(!openRoute) return;
   const view={...openRoute,scroll:$('.pane-body')?.scrollTop||0,
-    lists:structuredClone(LS),filters:{...targetFilters},caseQ,caseApp,caseScope,tlDay,tlResult,tlQuery,pageQ,pageApp,assetSub,dataKind,dataEnv,dataTag,multiCard};
+    lists:structuredClone(LS),filters:{...targetFilters},caseQ,caseApp,caseScope,tlDay,tlResult,tlQuery,tlEvidence,pageQ,pageApp,assetSub,dataKind,dataEnv,dataTag,multiCard};
   history.replaceState(view,'');
 }
 function switchTab(tab){return navigateTo({tab});}
@@ -210,19 +222,22 @@ async function navigateTo(route,mode='push',applyFilters){
     if(route.type) route.returnTo=true;
   }
   const {tab,type,values=[]}=route;
-  openRoute={tab,type,values,returnTo:!!route.returnTo};
+  openRoute={tab,type,values,group:route.group,returnTo:!!route.returnTo};
+  if(tab==='devices'&&!type)openRoute.deviceFilter=route.deviceFilter;
   if(mode==='pop'&&route.lists){
     Object.assign(LS,route.lists);
     Object.keys(targetFilters).forEach(k=>delete targetFilters[k]);
     Object.assign(targetFilters,route.filters);
-    ({caseQ,caseApp,caseScope,tlDay,tlResult,tlQuery,pageQ,pageApp,assetSub,dataKind,dataEnv,dataTag,multiCard}=route);
+    ({caseQ,caseApp,caseScope,tlDay,tlResult,tlQuery,tlEvidence,pageQ,pageApp,assetSub,dataKind,dataEnv,dataTag,multiCard}=route);
   }
-  const url='#'+[tab,...(type?[type,...values]:[])].map(encodeURIComponent).join('/');
+  const url='#'+[tab,...(type?[type,...values]:route.group?[route.group]:[])].map(encodeURIComponent).join('/');
   if(mode!=='pop') history[mode==='push'?'pushState':'replaceState'](openRoute,'',url);
   clearTimeout(batchTimer);batchView++;currentBatch='';
   navController?.abort();navController=new AbortController();
   const view=++currentView;
   refreshRequested=mode==='refresh';
+  if(tab!=='review'||type)reviewSnapshot=null;
+  if(TAB==='data' && tab!=='data'){dataCache=null;dataQuery='';}
   TAB=tab;
   document.body.dataset.view=type||tab;
   document.title=tabTitles[tab]+' · mtest';
@@ -234,8 +249,9 @@ async function navigateTo(route,mode='push',applyFilters){
     } else b.removeAttribute('aria-current');
   });
   $('#currentTab').textContent=tabTitles[tab];
+  refreshRestoreNotice();
   const fn=type?{case:loadCaseDetail,report:loadReport,page:loadPageDetail}[type]
-    :{overview:tabOverview,cases:tabCases,coverage:tabCoverage,batch:tabBatch,assets:tabAssets,data:tabData,reports:tabReports}[tab];
+    :{overview:tabOverview,cases:tabCases,coverage:tabCoverage,batch:tabBatch,assets:tabAssets,data:tabData,reports:tabReports,studio:tabStudio,team:tabTeam,review:tabReview,devices:tabDevices}[tab];
   rerender=()=>{};
   loading();
   $('#refresh').classList.add('busy');
@@ -259,7 +275,57 @@ function refreshView(){
   navigateTo({...openRoute,scroll:$('.pane-body')?.scrollTop||0},'refresh');
 }
 
+let restoreBusy=false,restoreVersion=0;
+async function refreshRestoreNotice(){
+  if(restoreBusy)return;
+  const version=++restoreVersion,box=$('#restoreNotice');
+  try{
+    const res=await fetch('/api/sit-restore',{cache:'no-store'});
+    if(!res.ok)throw Error();
+    const info=await res.json();
+    if(version!==restoreVersion || restoreBusy)return;
+    if(!info.pending){
+      if(!box.classList.contains('resolved'))box.hidden=true;
+      return;
+    }
+    box.classList.remove('resolved');
+    box.hidden=false;
+    const prompt=info.problem||`请手动切回浙商银行${info.level}钱包（尾号 ${info.tail}），在正面首页显示余额。核对一致后归档标记，不会切换账号或重跑。`;
+    box.innerHTML=`<div><strong>${esc(info.id||'SIT')} · 恢复待确认</strong>
+      <span class="restore-time">${esc(fmtTime(info.time))}</span><div>${esc(prompt)}</div>
+      <div id="restoreFeedback">${info.canWrite?'':'当前为只读角色，请联系有操作权限的成员。'}</div></div>
+      <div class="case-tools">${info.runId?'<button class="chip" id="restoreReport">查看报告</button>':''}
+      ${!info.problem&&info.canWrite?'<button class="run-one" id="confirmRestore">核对并解除</button>':''}</div>`;
+    if($('#restoreReport'))$('#restoreReport').onclick=()=>showReport(info.runId,info.id);
+    if($('#confirmRestore'))$('#confirmRestore').onclick=async function(){
+      if(restoreBusy)return;
+      restoreBusy=true;
+      this.disabled=true;
+      this.textContent='正在核对…';
+      const feedback=$('#restoreFeedback');
+      feedback.textContent='正在读取已登记测试机的当前钱包，请保持亮屏。';
+      try{
+        const result=await postBatch('confirm-restore',{runId:info.runId,confirm:true});
+        if(!result.confirmed)throw Error('未收到确认结果，请刷新查看恢复状态。');
+        box.classList.add('resolved');
+        box.innerHTML=`<div><strong>${esc(info.id)} · 已解除</strong><div>原钱包及余额已核实，恢复记录已归档。原报告保留，未启动回归。</div></div><button class="chip">关闭</button>`;
+        box.querySelector('button').onclick=()=>{box.hidden=true;box.classList.remove('resolved');};
+        if(!activeSingle&&$('#singleStatus').textContent.includes('上次恢复尚未确认'))$('#singleStatus').hidden=true;
+      }catch(err){
+        feedback.textContent=err.message;
+        this.disabled=false;
+        this.textContent='核对并解除';
+      }finally{restoreBusy=false;}
+    };
+  }catch{
+    if(version===restoreVersion&&!restoreBusy&&!box.hidden && $('#restoreFeedback'))
+      $('#restoreFeedback').textContent='未能更新恢复状态，请刷新页面。';
+  }
+}
+
 function initDashboard(){
+  setupSingle();
+  restoreSingleProgress();
   document.querySelectorAll('nav button').forEach(b=>{
     b.innerHTML=icon(b.dataset.tab,19)+tabTitles[b.dataset.tab];
     b.onclick=()=>switchTab(b.dataset.tab);
@@ -311,4 +377,191 @@ function initDashboard(){
   });
   window.addEventListener('popstate',e=>{dialog.close();navigateTo(e.state?.tab?e.state:readLocation(),'pop');});
   navigateTo(readLocation(),'replace');
+}
+
+// 单条和批量使用相同的工作进程、设备锁与服务端预检。切页不中断任务。
+let activeSingle=false;
+let sectionList=[], sectionById=new Map();
+async function loadSections() {
+  sectionList=await api('/api/sections');
+  sectionById=new Map(sectionList.flatMap(s=>s.targets.map(id=>[id,s])));
+}
+function hasSection(row) {
+  return row.status!=='暂跳' && !row.fundGroup && !row.canRun && sectionById.has(row.scriptId);
+}
+function sectionSummary(d) {
+  const linked=d.rows.filter(r=>r.scriptId&&r.status!=='暂跳');
+  const runnable=linked.filter(r=>r.canRun);
+  const auto=runnable.length;
+  const verified=runnable.filter(r=>r.lastReplay?.result==='pass').length;
+  const blocked=runnable.filter(r=>r.lastReplay?.result==='blocked').length;
+  const failed=runnable.filter(r=>r.lastReplay?.result==='fail').length;
+  const accepted=runnable.filter(r=>r.status==='通过').length;
+  const sit=runnable.filter(r=>r.sitEffect).length;
+  const pending=runnable.filter(r=>!r.lastReplay).length;
+  const limited=runnable.filter(r=>r.replayScope).length;
+  const receiptMissing=runnable.filter(r=>r.receiptCheck&&!r.receiptCheck.matched).length;
+  const pairs=linked.filter(r=>r.fundGroup);
+  const parts=linked.filter(hasSection);
+  const checks=[...new Set(parts.map(r=>sectionById.get(r.scriptId)))];
+  const passed=checks.filter(s=>s.runs[0]?.result==='pass').length;
+  return `<div class="case-tools sections-info">
+    <button class="chip" onclick="goTargets({covProgress:'runnable'})">独立回归 ${auto}</button>
+    ${pairs.length?`<button class="chip" onclick="goTargets({covProgress:'pairs'})">限资金往返 ${pairs.length}</button>`:''}
+    <button class="chip" onclick="goTargets({covProgress:'section'})">仅可分段 ${parts.length}</button>
+    <button class="chip" onclick="goTargets({covProgress:'manual'})">尚需人工 ${linked.length-auto-parts.length-pairs.length}</button>
+    ${sit?`<button class="chip" onclick="goTargets({covProgress:'sit'})">其中 SIT 专用 ${sit} ${icon('right',13)}</button>`:''}
+    ${limited?`<button class="chip" title="可单条执行，覆盖设置、草稿或指定分支，详见目标行" onclick="goTargets({covProgress:'limited'})">限定范围回归 ${limited}</button>`:''}
+    ${receiptMissing?`<button class="chip" title="独立脚本中还缺历史订单、钱包事件或快付回执的条目，补齐后才能核对设备业务页面" onclick="goTargets({covProgress:'receiptMissing'})">待补历史凭证 ${receiptMissing}</button>`:''}
+    <small>最近自动回放通过 ${verified} / ${auto}　·　原表验收通过 ${accepted} / ${auto}${parts.length?`　·　${parts.length} 条共用 ${checks.length} 个只读检查，最近通过 ${passed} 个。`:'　·　脚本结果只对应标注的回归范围。'}</small>
+    ${blocked?`<button class="chip" onclick="goTargets({covProgress:'autoBlocked'})">查看自动阻塞 ${blocked}</button>`:''}
+    ${pending?`<button class="chip" onclick="goTargets({covProgress:'noReplay'})">尚无自动回放记录 ${pending}</button>`:''}
+    ${failed?`<button class="chip" onclick="goTargets({covProgress:'autoFailed'})">查看自动失败 ${failed}</button>`:''}</div>`;
+}
+function partButton(s) {
+  if (!s) return '';
+  return `<button class="chip part-open" type="button" data-section="${s.id}" title="${esc(s.scope)}">${icon('play',13)} 分段检查</button>`;
+}
+function sectionDetails(s) {
+  return `<p>${esc(s.scope)}</p><p><b>起始条件</b>　${esc(s.start)}</p>
+    <p><b>未覆盖</b>　${esc(s.remaining)}</p>
+    <p><b>最近分段结果</b>　${s.runs[0]?badge(s.runs[0].result)+' '+esc(fmtTime(s.runs[0].time)):'尚无独立真机记录'}</p>
+    <div class="hint">关联 ${s.targets.length} 条脚本 · 只记录本段结果，不计入整条回放或目标验收。</div>`;
+}
+function openSection(id) {
+  const s=sectionList.find(p=>p.id===id);
+  if (!s) return;
+  const box=$('#sectionDialog');
+  box.innerHTML=`<h3 id="sectionName">${esc(s.title)}</h3>${sectionDetails(s)}
+    <ol>${s.steps.map(t=>'<li>'+esc(t)+'</li>').join('')}</ol>
+    <div class="case-tools"><button class="run-one" data-execute="${s.id}" data-package="${s.app}" ${activeSingle?'disabled':''}>${icon('play',14)} 执行本段</button>
+    <button class="chip" onclick="this.closest('dialog').close()">取消</button></div>`;
+  box.onclose=()=>{if (!box.open) box.replaceChildren();};
+  box.showModal();
+}
+function fundsSummary(f) {
+  if(!f) return '';
+  const yuan=n=>'¥'+(n/100).toFixed(2);
+  const balance=f.remaining===null?'待核账':'剩余 '+yuan(f.remaining);
+  return `<details class="card check-log"><summary>SIT 资金核对 · 累计 ${yuan(f.spent)} / ${yuan(f.cap)} · ${balance}</summary>
+    <p>按本机台账逐笔汇总，回转也计入额度。已核对双方 ${f.matched} 笔，未扣款 ${f.cleared} 笔，待确认 ${f.held} 笔。</p>
+    <p class="hint">依据本机已有记录核对收付款方向、余额变化和回转。台账中有 ${f.saved} 笔记录了本地保存通知。未独立核对银行侧账单。</p>
+    ${f.evidence?`<p>${esc(fmtTime(f.evidence.at))} 充钱包输入 0.01 元并回读后关闭，未提交，余额未变。第八批通知图片元数据${f.evidence.media?'与保存记录一致':'尚未核实'}。</p>`:''}
+    ${f.issues.map(msg=>'<p>'+esc(msg)+'</p>').join('')}
+    <div class="case-tools">${f.entries.map(e=>'<span class="badge b-none">'+esc(e.id)+' · '+esc(e.state)+'</span>').join('')}</div></details>`;
+}
+function sectionHistory(only) {
+  const items=(only?[only]:sectionList).flatMap(s=>s.runs.map(r=>({...r,title:s.title})))
+    .sort((a,b)=>b.time.localeCompare(a.time));
+  if (!items.length && !only) return '';
+  return `<details class="card check-log" ${only?'open':''}><summary>分段检查记录 · ${items.length} 次</summary>
+    ${only?sectionDetails(only):'<p class="hint">共享检查只记一次，不影响下方的完整脚本记录。</p>'}
+    ${items.map(r=>`<button class="runrow" data-part-report="${esc(r.runId)}" data-part-id="${esc(r.caseId)}">
+      ${badge(r.result)}<b class="mono">${esc(r.caseId)}</b><span class="nm">${esc(r.title)}</span>
+      <small>${r.steps} 步</small><small>${esc(fmtTime(r.time))}</small></button>`).join('')}</details>`;
+}
+function singleEligible(row) {
+  return row.singleWeb && row.sedimented && !row.manualChecks && !row.replayErrors?.length;
+}
+const newAccountRun=id=>['CASE-012','CASE-084','CASE-085','CASE-388'].includes(id);
+function runControl(row,compact=false) {
+  if(singleEligible(row)) {
+    if(row.sitEffect) return `<button type="button" class="run-one sit-launch" data-sit="${esc(row.id)}" data-package="${esc(row.app)}" data-scope="${esc(row.sitEffect)}" title="${esc(row.sitEffect)}" ${activeSingle?'disabled':''}>${icon('play',14)}${newAccountRun(row.id)?'新号回归':'执行并恢复'}</button>`;
+    return `<button type="button" class="run-one" data-execute="${esc(row.id)}" data-package="${esc(row.app)}"
+      aria-label="执行 ${esc(row.id)}" title="在唯一在线的测试机上立即回放本条导航脚本，执行前请确认应用和起始页" ${activeSingle?'disabled':''}>${icon('play',14)}执行</button>`;
+  }
+  if(row.fundGroup)return `<button class="chip" onclick="navigateTo({tab:'batch'},'push')">查看资金往返</button>`+partButton(sectionById.get(row.id));
+  const part=sectionById.get(row.id);
+  if (part && row.app===part.app) return partButton(part);
+  const why=!row.sedimented?'缺少流程':row.manualChecks?'需人工核对':row.replayErrors?.length?'预检未通过':'限命令行';
+  const help=row.replayErrors?.[0] || '仅开放已登记的无输入导航流程';
+  return `<span class="unavailable" title="${esc(help)}">${why}${compact?'':' · '+esc(help)}</span>`;
+}
+
+// 刷新或重开管理台时只订阅已有任务。恢复进度不提交任何动作。
+async function restoreSingleProgress() {
+  try {
+    const res=await fetch('/api/batches',{cache:'no-store'});
+    if(!res.ok||activeSingle)return;
+    const current=(await res.json()).find(b=>b.result==='running'&&b.summary?.total===1&&!b.funds);
+    if(!current?.batchId||activeSingle)return;
+    const response=await fetch('/api/batch?batchId='+encodeURIComponent(current.batchId),{cache:'no-store'});
+    if(!response.ok||activeSingle)return;
+    const b=await response.json();
+    if(b.batchId!==current.batchId||b.result!=='running'||b.funds||b.items?.length!==1||!b.items[0].id||activeSingle)return;
+    await executeOne(null,{batchId:b.batchId,id:b.items[0].id});
+  } catch { /* 初始检查不影响页面加载 */ }
+}
+
+async function executeOne(btn,observed) {
+  if(activeSingle || btn?.disabled)return;
+  const id=observed?.id??btn.dataset.execute;
+  activeSingle=true;
+  const box=$('#singleStatus');
+  const toggle=()=>document.querySelectorAll('[data-execute],[data-sit]').forEach(b=>b.disabled=activeSingle);
+  toggle();
+  let batchId=observed?.batchId;
+  function paint(message,item=null) {
+    box.hidden=false;
+    box.innerHTML=`<div><strong>${id.startsWith('CHECK-')?'分段 · ':''}${esc(id)}</strong> ${item?badge(item.status):''}
+      <div class="hint">${esc(message)}</div></div>
+      ${item?.runId&&!activeSingle?'<button class="chip" id="openSingle">查看报告</button>':''}
+      ${activeSingle?'':'<button class="chip" id="closeSingle" aria-label="关闭执行提示">关闭</button>'}`;
+    if($('#openSingle')) $('#openSingle').onclick=()=>{box.hidden=true;showReport(item.runId,id);};
+    if($('#closeSingle')) $('#closeSingle').onclick=()=>{box.hidden=true;};
+  }
+  paint(observed?'正在读取已有回归进度…':'正在检查设备与运行条件…');
+  try {
+    if(!observed){
+      const launched=await postBatch('start',{app:btn.dataset.package,ids:[id],retries:0,confirmSit:btn.dataset.confirmSit==='yes'});
+      batchId=launched.batchId;
+    }
+    if(!batchId) throw Error('未收到执行任务编号');
+    for(;;) {
+      const res=await fetch('/api/batch?batchId='+encodeURIComponent(batchId),{cache:'no-store'});
+      if(!res.ok)throw Error('无法读取任务进度');
+      const batch=await res.json(), item=batch.items?.[0];
+      if(!item || item.id!==id)throw Error('执行信息不匹配');
+      if(batch.result!=='running') {
+        activeSingle=false;
+        paint(item.reason || (item.status==='pass'?'执行完成，已记录报告':'请查看步骤结果'),item);
+        if((!openRoute?.type && ['overview','cases','coverage','reports'].includes(TAB)) || openRoute?.type==='case') refreshView();
+        break;
+      }
+      paint(item.step?'第 '+item.step+' / '+item.stepCount+' 步 · '+item.intent:'正在确认应用和起始页面',item);
+      await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+  } catch(err) {
+    activeSingle=false;
+    paint((batchId?'进度读取中断，请到批量回归核查，勿重复执行。':'')+err.message);
+  } finally {activeSingle=false;toggle();refreshRestoreNotice();}
+}
+
+function setupSingle() {
+  document.addEventListener('click',e=>{
+    const sit=e.target.closest('[data-sit]');
+    if (sit) {
+      e.stopPropagation();
+      if (activeSingle||sit.disabled) return;
+      const box=$('#sectionDialog');
+      box.innerHTML=`<h3 id="sectionName">${esc(sit.dataset.sit)} · SIT 独立回归</h3>
+        ${newAccountRun(sit.dataset.sit)?'<p><strong>会创建测试账号。执行后只恢复原登录，新号将保留。</strong></p>':''}
+        <p>${esc(sit.dataset.scope)}</p><p>请保持登记的 vivo 测试机亮屏，数字人民币停在浙商银行钱包首页并展示余额。</p>
+        <p>只使用本机已验证的 SIT 数据，不发生交易。执行期间请勿操作手机。若恢复未确认，请按报告核对，勿重复执行。</p>
+        <div class="case-tools"><button class="run-one" data-execute="${esc(sit.dataset.sit)}" data-package="${esc(sit.dataset.package)}" data-confirm-sit="yes">${newAccountRun(sit.dataset.sit)?(sit.dataset.sit==='CASE-388'?'创建新号并验证错误提示':sit.dataset.sit==='CASE-012'?'创建新号并开立钱包':'创建新号并注销本次新钱包'):'执行并核对恢复'}</button>
+        <button class="chip" onclick="this.closest('dialog').close()">取消</button></div>`;
+      box.onclose=()=>{if(!box.open)box.replaceChildren();};
+      box.showModal();
+      return;
+    }
+    const part=e.target.closest('[data-section]');
+    if (part) { e.stopPropagation(); openSection(part.dataset.section); return; }
+    const log=e.target.closest('[data-part-report]');
+    if (log) { e.stopPropagation(); showReport(log.dataset.partReport,log.dataset.partId); return; }
+    const button=e.target.closest('[data-execute]');
+    if(!button)return;
+    e.stopPropagation();
+    button.closest('dialog')?.close();
+    executeOne(button);
+  },true);
 }

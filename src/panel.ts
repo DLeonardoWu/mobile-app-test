@@ -16,10 +16,13 @@ import {
   type KnownIssue,
 } from './assetlib.ts';
 import { reportsDir } from './record.ts';
+import { shotSummary } from './shotEvidence.ts';
 import { loadRoutes } from './routes.ts';
 import { describeAction } from './navigation.ts';
 import { planReplay } from './replay.ts';
 import { standardizeCase } from './standardize.ts';
+import { groups, validFunds } from './fundsPlan.ts';
+import { sitSpec, replayScope } from './sitPlan.ts';
 import { validateCase } from './validate.ts';
 import type { CaseFile } from './types.ts';
 import { buildCaseReports } from './caseReports.ts';
@@ -157,7 +160,13 @@ export function manualHistory(app:string): Map<string,PriorCheck[]> {
 export interface CaseRow extends CaseMeta {
   priorChecks: PriorCheck[];
   manualChecks: number;
+  sitEffect?: string;
+  replayScope?: string;
+  fundGroup?: 'card'|'phone';
   batchWeb: boolean;
+  singleWeb: boolean;
+  lastSource?: string;
+  lastReplay?: {runId:string; result:string; steps:number; time:string; blocker?:string; failure?:string};
   sedimented: boolean;
   replayErrors: string[];
   flowSteps: number;
@@ -187,14 +196,21 @@ function buildCaseRows(): CaseRow[] {
   return files.map((f) => {
     const flow = flows.get(`${f.app}/${f.id}`);
     const rep = byId.get(f.id);
+    const replay=rep?.runs.find(run=>run.source==='replay'&&run.app===f.app);
     // 列表不需要整份 yaml，剥掉 raw 让 /api/cases 保持轻量
     const { raw: _raw, ...light } = f;
     return {
       ...light,
+      fundGroup: (['card','phone'] as const).find(g=>groups[g].includes(f.id)&&f.raw&&validFunds(f.raw as unknown as CaseFile,loadFlow(f.app,f.id),g)),
+      sitEffect: sitSpec(f.app, f.id)?.effect,
+      replayScope: sitSpec(f.app,f.id)?replayScope(f.id):undefined,
       priorChecks: history.get(f.app)?.get(f.id) ?? [],
       manualChecks: (Array.isArray(f.raw?.steps) ? f.raw.steps : []).filter(s =>
         Array.isArray(s?.expect) && s.expect.some((a: {type?: string}) => a?.type === 'manualCheck')).length,
       batchWeb: Array.isArray(f.raw?.tags) && f.raw.tags.includes('batch-web'),
+      singleWeb: Array.isArray(f.raw?.tags) && f.raw.tags.some((t: string) => ['batch-web','single-web'].includes(t)),
+      lastSource: rep?.runs[0]?.source,
+      lastReplay: replay&&{runId:replay.runId,result:replay.result,steps:replay.steps,time:replay.time,blocker:replay.blocker,failure:replay.failure},
       sedimented: Boolean(flow),
       replayErrors: flow ? readiness(f) : ['缺少流程资产'],
       flowSteps: flow?.steps ?? 0,
@@ -212,6 +228,9 @@ function buildCaseRows(): CaseRow[] {
 function readiness(meta: CaseMeta): string[] {
   try {
     if (!validateCase(meta.raw).ok) return ['用例格式错误'];
+    const group=(['card','phone'] as const).find(g=>groups[g].includes(meta.id));
+    if(group&&meta.raw&&validFunds(meta.raw as unknown as CaseFile,loadFlow(meta.app,meta.id),group))
+      return ['仅限批量回归的资金往返组，需核实本轮额度，禁止单条扣款'];
     return standardizeCase(meta.raw as unknown as CaseFile).replayErrors;
   } catch {
     return ['用例或流程无法解析'];
@@ -405,15 +424,25 @@ export function overview(): Overview {
   };
 }
 
+// 同时兼容尚未记录截图数量的旧版报告。只统计指向本地文件的步骤。
+function countShots(runId: string, expected:number) {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(runId)) return shotSummary('',[],expected);
+  const dir = join(reportsDir(),runId);
+  try {
+    const steps = JSON.parse(readFileSync(join(dir,'steps.json'),'utf8'));
+    return shotSummary(dir,steps,expected);
+  } catch { return shotSummary(dir,[],expected); }
+}
+
 export interface TimelineDay {
   date: string;
-  runs: { runId: string; caseId: string; name: string; result: string; time: string; steps: number }[];
+  runs: ({ runId: string; caseId: string; name: string; result: string; time: string; source: string } & ReturnType<typeof shotSummary>)[];
 }
 
 export function timeline(): TimelineDay[] {
   const bundle = buildCaseReports();
   const all = bundle.cases.flatMap((c) =>
-    c.runs.map((r) => ({ runId: r.runId, caseId: c.caseId, name: c.title, result: r.result, time: r.time, steps: r.steps })),
+    c.runs.map((r) => ({ source:r.source, ...countShots(r.runId,r.steps), runId: r.runId, caseId: c.caseId, name: c.title, result: r.result, time: r.time })),
   );
   const days = new Map<string, TimelineDay['runs']>();
   for (const r of all.sort((a, b) => (a.time < b.time ? 1 : -1))) {

@@ -1,6 +1,6 @@
 id: CASE-079
 app: cn.gov.pbc.dcep
-title: 钱包开通日期页面检查
+title: 钱包开通日期与独立开立记录核对
 intent_steps:
   - stepId: date
     intent: 查看钱包管理的开通日期
@@ -19,6 +19,8 @@ intent_steps:
         id: cn.gov.pbc.dcep:id/ll_pay_and_collect
 assertions: []
 preconditions:
+  requirements:
+    - B01 回归。使用已核实的日期样本 SIT-22602A870B28，将页面日期与历史后台开立记录逐日核对
   app:
     state: keep
   startPage: home

@@ -3,6 +3,7 @@ id: SMOKE-NAV
 title: 无钱包首页进入开通钱包机构列表
 app: cn.gov.pbc.dcep
 tags:
+  - single-web
   - smoke
 preconditions:
   app:

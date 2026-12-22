@@ -5,6 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { inferCaseId, reportsDir } from './record.ts';
+import { sectionApp } from './sections.ts';
 
 const ROOT = process.cwd();
 
@@ -18,7 +19,37 @@ export interface CaseRef {
 
 export type RunSource = 'manual' | 'replay' | 'unknown';
 
+// 只归类最近一次自动阻塞的实际原因。原始设备返回、账号标识及凭证不进入列表接口。
+export function blockerGroup(reason:unknown){
+  const text=typeof reason==='string'?reason:'';
+  if(/钱包事件凭证/.test(text))return '钱包事件凭证';
+  if(/收支凭证/.test(text))return '钱包收支凭证';
+  if(/数字身份尚未开通/.test(text))return '数字身份';
+  if(/系统通知摘要/.test(text))return '风险通知';
+  if(/工会会费入口/.test(text))return '工会会费';
+  if(/快付凭证/.test(text))return '快付回执';
+  if(/已核实消费订单|收银台分支|原消费和关联退款/.test(text))return '历史消费凭证';
+  if(/口径冲突|需先澄清/.test(text))return '原表口径';
+  if(/缺本行受控商户|缺同额历史商户凭证|缺少.*消费订单/.test(text))return '支付订单';
+  if(/没有转钱收款检查|缺少可恢复的关闭样本|缺少相应开关状态/.test(text))return '开关或授权';
+  if(/缺少已挂失实名|未登记唯一可核实的浙商银行境外钱包/.test(text))return '钱包样本';
+  if(/无发出记录/.test(text))return '红包记录';
+  if(/已开通列表为暂无|缺少签约商户/.test(text))return '快付签约';
+  if(/元管家列表为空/.test(text))return '元管家卡片';
+  if(/仍在同一(?:开立)?短信页/.test(text))return '验证码提示';
+  if(/未在前台|不在前台|未载入|未加载|服务入口不稳定|等待预期页面超时|控件缺失|设备|网络异常/.test(text))return '设备或页面';
+  return '其他待核实';
+}
+// 只显示已知的失败断言类别。正文可读性与入口缺失分开，原因中可能含有设备数据。
+export function failureGroup(reason:unknown){
+  const text=typeof reason==='string'?reason:'';
+  if(text.includes('text_visible=钱包快付服务协议'))return '快付协议入口未找到';
+  if(text.includes('未读到指定标题，正文候选 0 字')||text.includes('协议正文检查未通过'))return '协议正文未读到';
+  return '其他待核实';
+}
 export interface RunRef {
+  blocker?:string;
+  failure?:string;
   source: RunSource;
   batchId?: string;
   runId: string;
@@ -80,6 +111,8 @@ export function listRuns(): RunRef[] {
         caseId: (m.caseId as string | undefined) ?? inferCaseId(name) ?? null,
         app: String(m.app ?? ''),
         result: String(m.result ?? '?'),
+        ...(m.result==='blocked'&&m.source==='replay'?{blocker:blockerGroup(m.reason)}:{}),
+        ...(m.result==='fail'&&m.source==='replay'?{failure:failureGroup(m.reason)}:{}),
         steps: Number(m.steps ?? 0),
         time: String(m.startedAt ?? ''),
         finishedAt: m.finishedAt ? String(m.finishedAt) : undefined,
@@ -112,7 +145,7 @@ export interface CaseReportBundle {
 
 export function buildCaseReports(): CaseReportBundle {
   const cases = listCaseRefs();
-  const runs = listRuns();
+  const runs = listRuns().filter(r => r.app !== sectionApp || !/^(CHECK-|AI-)/.test(r.caseId||''));
   const byCase = new Map<string, RunRef[]>();
   for (const r of runs) {
     if (!r.caseId) continue;

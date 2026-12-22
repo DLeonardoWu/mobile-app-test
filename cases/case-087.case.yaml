@@ -1,9 +1,11 @@
 schemaVersion: "1.0"
 id: CASE-087
-title: 交易记录（H5 列表 + 收支汇总）
+title: 交易记录与独立台账逐笔对账
 app: cn.gov.pbc.dcep
 tags: [batch-web]
 preconditions:
+  requirements:
+    - B01 回归。需登录第七、八、十三批资金台账对应的一卡二类钱包，核对 2026 年 12 月的 10 笔收支、汇总及指定详情
   startPage: home
   app: { state: keep }
 steps:

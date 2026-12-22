@@ -1,6 +1,8 @@
 // record 子命令：步骤级测试记录（start / step / finish）
 import { EXIT } from '../exit.ts';
-import { addStep, finishRun, resultLabel, startRun } from '../record.ts';
+import { captureManualStep } from '../replayRun.ts';
+import { pickSerial } from './serial.ts';
+import { addStep, finishRun, loadRun, resultLabel, startRun } from '../record.ts';
 import { getOpt } from './args.ts';
 
 export function recordCmd(args: string[], json: boolean): number {
@@ -21,13 +23,24 @@ export function recordCmd(args: string[], json: boolean): number {
     const shot = getOpt(args, '--shot');
     const note = getOpt(args, '--note');
     if (!runId || !name) {
-      console.error('用法: mtest record step --run <runId> --name <步骤名> [--status pass|fail] [--shot <png>] [--note "..."]');
+      console.error('用法: mtest record step --run <runId> --name <步骤名> [--status pass|fail] [--shot <png> | --capture] [--note "..."]');
       return EXIT.USAGE;
     }
     try {
-      const seq = addStep(runId, name, status, shot, note);
-      if (json) console.log(JSON.stringify({ ok: true, runId, seq, name, status, shot: !!shot, note }));
-      else console.log(`✓ 步骤 ${seq}: ${name} ${resultLabel[status]}${shot ? '（含截图）' : ''}`);
+      if (shot && args.includes('--capture')) throw Error('--shot 和 --capture 只能选一个');
+      const run = loadRun(runId);
+      if (!run || run.meta.result !== 'running') throw Error('记录不存在或已结束');
+      let image: { png?: Buffer; reason?: string } = {};
+      if (args.includes('--capture')) {
+        if (!run.meta.app) throw Error('现场截图需在 record start 时指定 --app');
+        const device = pickSerial(getOpt(args,'--serial'));
+        if (!device.ok) throw Error(device.message);
+        image = captureManualStep(device.serial, run.meta.app);
+      }
+      const seq = addStep(runId, name, status, shot ?? image.png, note, {shotReason:image.reason});
+      const step = loadRun(runId)?.steps.at(-1);
+      if (json) console.log(JSON.stringify({ ok: true, runId, seq, name, status, shot: !!step?.shot, shotReason: step?.shotReason, note }));
+      else console.log(`✓ 步骤 ${seq}: ${name} ${resultLabel[status]}${step?.shot ? '（含截图）' : step?.shotReason ?? ''}`);
       return EXIT.OK;
     } catch (e) {
       console.error(`✗ ${(e as Error).message}`);

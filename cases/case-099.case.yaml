@@ -1,51 +1,47 @@
 schemaVersion: "1.0"
 id: CASE-099
-title: 充钱包-余额不足更换银行卡
+title: 充钱包换卡 · 双卡预览与草稿
 app: cn.gov.pbc.dcep
 tags:
   - target
-  - manual
+  - single-web
+  - sit-restore
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 本人名下两张已绑定的卡，预置首卡可用余额不足且第二张可扣款
-    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
-    - 需另核实当前卡种及变更范围对应的操作授权
-  data:
-    amount: "@dcep-amount-small.amount"
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。仅在 0.01 元充值草稿预览换卡列表，只切换到与测试库记录匹配的本行已绑卡。不确认充值，不制造余额不足。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 steps:
-  - id: baseline
-    ai: 核对钱包和银行卡的基线资料
+  - id: home
+    ai: 确认 SIT 设备与浙商银行钱包
     expect:
-      - type: manualCheck
-        text: 记录钱包编号、当前等级、余额及各卡状态。仅在已获许可的测试范围内操作
-  - id: charge
-    ai: 首页点充钱包
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - id: owner
+    ai: 核实本次回归账号与钱包
     expect:
-      - type: textVisible
-        text: 本次最多可充
-  - id: short
-    ai: 在受控样本上选择第一张卡，确认余额不足提示后打开换卡入口
+      - type: sitCheck
+        text: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - id: inspect
+    ai: 核对双卡钱包后填写一分钱充值草稿
     expect:
-      - type: textVisible
-        text: 选择银行卡
-      - type: manualCheck
-        text: 第一张未扣款且无在途订单才可切换。核实第二张卡与预期一致
-  - id: confirm
-    ai: 选择第二张测试卡，填写授权金额，核对确认页
+      - type: sitCheck
+        text: 本行充值金额框准确回显 0.01 元
+  - id: exercise
+    ai: 进入金额确认，展开换卡列表并核对两张本行卡
     expect:
-      - type: manualCheck
-        text: 金额、付款钱包、收款对象以及卡尾均与该测试计划一致，无额外扣费
-  - id: pay
-    ai: 验证一次支付密码并检查结果页
+      - type: sitCheck
+        text: 核实两张本行储蓄卡，返回确认页后为指定已绑卡且金额不变，不确认扣款
+  - id: leave
+    ai: 退出业务页面并核对原钱包
     expect:
-      - type: textVisible
-        text: 充钱包成功
-      - type: manualCheck
-        text: 本次充钱包显示成功且金额正确
-  - id: reconcile
-    ai: 退出重进原钱包，核对余额、交易列表和对应卡账
+      - type: sitCheck
+        text: 已回到同一钱包，余额与操作前一致
+  - id: return
+    ai: 恢复测试前登录状态
     expect:
-      - type: manualCheck
-        text: 钱包余额增加恰好等于获准金额，目标卡只有对应一笔变动，非目标卡无变动
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

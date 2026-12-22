@@ -75,7 +75,7 @@ export function toFlowAsset(c: CaseFile, prev?: FlowAsset | null): FlowAsset {
       const list = Array.isArray(s.ai) ? s.ai : [s.ai as string];
       const intent = list.join(' → ');
       const step: FlowStep = { stepId: s.id, waitAfter: s.waitAfter, unsupported: list.length > 1 ? '复合动作需拆分' : undefined, intent, assertions: (s.expect ?? []).map(toAssertion) };
-      const input = s.expect?.some(a => a.type === 'manualCheck') ? undefined : inferInput(intent, c);
+      const input = s.expect?.some(a => a.type === 'manualCheck' || a.type === 'sitCheck') ? undefined : inferInput(intent, c);
       if (input) step.input = input;
       intent_steps.push(step);
       continue;

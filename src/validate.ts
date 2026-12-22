@@ -32,6 +32,7 @@ const STEP_ALLOWED: Record<string, string[]> = {
 
 const ASSERTION_KEYS: Record<string, string[]> = {
   transactionPeriod: ['type','text'],
+  sitCheck: ['type', 'text'],
   manualCheck: ['type', 'text'],
   documentBody: ['type', 'text'],
   rowsStartWith: ['type', 'className', 'contains', 'prefix'],
@@ -122,7 +123,7 @@ function checkAssertion(a: Assertion | undefined, base: string, declared: Set<st
   if (a.type === 'transactionPeriod' && !validPeriod(a.text)) {
     errors.push({ severity:'error', path:base, message:'无效的交易年月、区间或快捷项' });
   }
-  if ((a.type === 'manualCheck' || a.type === 'documentBody') && (typeof a.text !== 'string' || !a.text.trim())) {
+  if ((a.type === 'sitCheck' || a.type === 'manualCheck' || a.type === 'documentBody') && (typeof a.text !== 'string' || !a.text.trim())) {
     errors.push({ severity:'error', path:base, message:'需提供人工核对条件或文档标题' });
   }
   if (a.type === 'rowsStartWith' && [a.className, a.contains, a.prefix].some(s => typeof s !== 'string' || !s.trim())) {

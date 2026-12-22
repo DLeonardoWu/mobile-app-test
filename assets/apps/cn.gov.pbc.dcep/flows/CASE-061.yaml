@@ -1,18 +1,55 @@
 id: CASE-061
 app: cn.gov.pbc.dcep
-title: 设置转钱包限额（单笔/日/年）
+title: 调整转钱包单笔、日累计和年累计限额并复原
 intent_steps:
-  - intent: 卡背点钱包限额并切到转钱包页签
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
     assertions:
-      - fact: text_visible
-        value: 转钱包单笔限额
-  - intent: 点调整转钱包限额拖动滑杆后确定
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: baseline
+    intent: 核实转钱包限额页签并记录三项基线
     assertions:
-      - fact: text_visible
-        value: 限额设置成功
+      - fact: sit_check
+        value: 读取设置限额而非剩余可用额，三项均符合可恢复的测试基线
+  - stepId: edit
+    intent: 调整单笔、日累计和年累计限额
+    assertions:
+      - fact: sit_check
+        value: 三个设置值均低于原值，单笔不大于日累计，日累计不大于年累计
+  - stepId: apply
+    intent: 核对调低提示、验密并检查成功页
+    assertions:
+      - fact: sit_check
+        value: 提交前核对三个目标值，验密后页面显示限额设置成功
+  - stepId: readback
+    intent: 退出并重新进入转钱包限额页
+    assertions:
+      - fact: sit_check
+        value: 三项设定值保存后均可回读
+  - stepId: restore
+    intent: 恢复单笔、日累计和年累计限额
+    assertions:
+      - fact: sit_check
+        value: 三项恢复到执行前读数，未发起交易
+  - stepId: verify
+    intent: 重进转钱包限额页并回到首页
+    assertions:
+      - fact: sit_check
+        value: 三项设置复核一致，原钱包及余额未变
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 仅验证浙商银行二类钱包的转钱包限额设置。临时调低单笔、日、年限额，重新进入核对后还原。不发起支付或转账，交易边界未验收。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

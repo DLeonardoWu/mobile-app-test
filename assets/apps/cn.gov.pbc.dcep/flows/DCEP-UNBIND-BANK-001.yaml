@@ -68,7 +68,7 @@ preconditions:
   data:
     bank: "@dcep-primary-account.bank"
     payPwd: "@dcep-primary-account.payPwd"
-  notes: 需已绑定浙商银行卡。实测建议移除虚拟运营机构卡、保住浙商主卡（重绑要手机银行登录，不一定能恢复）。
+  notes: 仅限获准解绑且可恢复的专用浙商银行卡。必须先核对发卡行和卡尾，不得替换为其他机构的卡。缺少专用样本时停止。
 observations:
   - ts: 2026-12-04T09:20:00.000Z
     result: pass

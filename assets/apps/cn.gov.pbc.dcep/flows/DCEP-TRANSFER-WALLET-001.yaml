@@ -25,7 +25,7 @@ intent_steps:
         value: cn.gov.pbc.dcep:id/common_view_decp_account_et
         hits: 1
         misses: 0
-  - intent: 选择收款人开通钱包的运营机构
+  - intent: 仅选择已核实的浙商银行收款钱包
     assertions:
       - fact: element_present
         id: cn.gov.pbc.dcep:id/transfer_item_money_editable_amount_et

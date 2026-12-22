@@ -1,42 +1,52 @@
 schemaVersion: "1.0"
 id: CASE-016
-title: 关闭小额免密-消费看是否免密
+title: 支付设置 · 关闭小额免密并核对持久化
 app: cn.gov.pbc.dcep
 tags:
   - target
-  - manual
+  - single-web
+  - sit-restore
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 已登录可恢复设置的二类钱包，记录开关和限额
-    - 仅使用受控商户测试订单及可独立核对的收单侧记录，未获该场景授权时停止
-    - 三组边界订单均需单独获准，当前小额转账授权不覆盖消费
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 仅限免密已打开且限额 500 元的浙商银行二类测试钱包。会先关闭，重进验证后重新开启。恢复时输入支付密码即同意页面所列小额免密支付服务协议及风险提示。未验证实际消费。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 steps:
+  - id: home
+    ai: 确认 SIT 设备与浙商银行钱包
+    expect:
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
   - id: open
-    ai: 我的 → 支付设置 → 小额免密，选择目标钱包
+    ai: 支付设置选择唯一浙商银行钱包
     expect:
-      - type: textContains
-        text: 小额免密
-      - type: manualCheck
-        text: 记录原开关和额度，核对当前钱包
-  - id: toggle
-    ai: 将小额免密切换为关闭，按页面核验
+      - type: sitCheck
+        text: 核对登录号码、浙商银行及唯一钱包，小额免密已打开且限额 500 元
+  - id: disable
+    ai: 确认关闭小额免密
     expect:
-      - type: manualCheck
-        text: 当前开关状态为关，已核对钱包和免密额度
-  - id: readback
-    ai: 保存并退出，再次打开同一钱包的设置页
+      - type: sitCheck
+        text: 提示付钱需验证支付密码，只确认一次，开关变为已关闭
+  - id: closed
+    ai: 重新进入同一钱包检查关闭状态
     expect:
-      - type: manualCheck
-        text: 当前值与提交值逐项一致，其他配置未改变
-  - id: checkout
-    ai: 在受控消费端分别使用小于、等于和高于当前免密限额的订单
+      - type: sitCheck
+        text: 开关已关闭，限额入口已隐藏
+  - id: enable
+    ai: 验密恢复原免密状态
     expect:
-      - type: manualCheck
-        text: 核对每笔是否要求验密及付款结果。关闭后检查低于限额也需验密，单列与通用细化步骤的差异
-  - id: restore
-    ai: 按本次开始前的快照恢复全部变更项并退出重进
+      - type: sitCheck
+        text: 机构和手机尾号正确，免密重新开启并显示原额度
+  - id: enabled
+    ai: 重进小额免密检查开启状态
     expect:
-      - type: manualCheck
-        text: 回读每个原始开关、额度或顺序。若恢复失败，记录差异并停止后续用例
+      - type: sitCheck
+        text: 开关已打开，免密限额 500 元，未发起实际消费
+  - id: return
+    ai: 恢复测试前登录状态
+    expect:
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

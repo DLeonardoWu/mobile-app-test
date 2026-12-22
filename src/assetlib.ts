@@ -35,7 +35,7 @@ export interface Assertion {
   format?: import('./fields.ts').FieldFormat;
   className?: string;
   contains?: string;
-  fact: 'transaction_period' | 'manual_check' | 'document_body' | 'rows_start_with' | 'field_format' | 'text_visible' | 'text_absent' | 'text_contains' | 'element_present' | 'value_equals' | 'activity_equals';
+  fact: 'transaction_period' | 'sit_check' | 'manual_check' | 'document_body' | 'rows_start_with' | 'field_format' | 'text_visible' | 'text_absent' | 'text_contains' | 'element_present' | 'value_equals' | 'activity_equals';
   value?: string;
   id?: string;
   desc?: string;

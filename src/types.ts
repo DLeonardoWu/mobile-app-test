@@ -36,6 +36,7 @@ export interface WaitAfter {
 }
 
 export type Assertion =
+  | { type: 'sitCheck'; text: string }
   | { type: 'manualCheck'; text: string }
   | { type: 'transactionPeriod'; text: string }
   | { type: 'documentBody'; text: string }

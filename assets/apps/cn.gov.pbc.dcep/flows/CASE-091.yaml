@@ -118,13 +118,10 @@ intent_steps:
           text: "10"
           className: android.widget.Button
           index: 0
-      - type: tap
-        guard:
-          text: 交易时间
-        target:
-          text: "2"
-          className: android.widget.Button
-          index: 1
+      - type: calendarDay
+        timeoutMs: 65000
+        guard: { text: 交易时间 }
+        target: { text: 开始时间 2026年10月2日 }
     assertions:
       - fact: text_visible
         value: 开始时间 2026年10月2日
@@ -150,12 +147,10 @@ intent_steps:
           text: "12"
           className: android.widget.Button
           index: 0
-      - type: tap
-        guard:
-          text: 交易时间
-        target:
-          text: "13"
-          className: android.widget.Button
+      - type: calendarDay
+        timeoutMs: 65000
+        guard: { text: 交易时间 }
+        target: { text: 结束时间 2026年12月13日 }
     assertions:
       - fact: text_visible
         value: 开始时间 2026年10月2日
@@ -207,6 +202,7 @@ preconditions:
   app:
     state: keep
   requirements:
+    - B01 回归。从原列表按闭区间独立推导预期交易，日期轮按日列可见项选择并回读
     - 固定 SIT 流水样本。预置 2026 年 9 月 10 日、10 月 31 日和 11 月 11 日三笔可见交易
     - 日期控件需支持选择 2026 年 11 月及 2026 年 10 月 2 日至 12 月 13 日。年月及日期回读不符时停止
 observations: []

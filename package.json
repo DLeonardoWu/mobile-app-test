@@ -9,6 +9,8 @@
   },
   "scripts": {
     "targets:check": "node --experimental-strip-types scripts/check-targets.mjs",
+    "sit:evidence": "node --experimental-strip-types scripts/check-sit-evidence.mjs",
+    "receipts": "node --experimental-strip-types scripts/receipt-intake.mjs",
     "coverage:report": "node --experimental-strip-types scripts/report-coverage.mjs",
     "doctor": "node --experimental-strip-types src/cli.ts doctor",
     "test": "node --experimental-strip-types scripts/test.mjs",

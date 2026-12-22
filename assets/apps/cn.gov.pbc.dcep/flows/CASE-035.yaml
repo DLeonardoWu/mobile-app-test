@@ -1,34 +1,45 @@
 id: CASE-035
 app: cn.gov.pbc.dcep
-title: 开启-转钱收款检查
+title: 转钱收款检查 · 开启状态核查
 intent_steps:
-  - stepId: settings
-    intent: 我的 → 支付设置 → 转钱收钱设置，记录原开关
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
     assertions:
-      - fact: manual_check
-        value: 可见转钱收款检查。仅有手机号收款设置时停止，不切换其他功能
-  - stepId: toggle
-    intent: 开启转钱收款检查并重新进入
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核实本次回归账号与钱包
     assertions:
-      - fact: manual_check
-        value: 回读同一收款钱包的目标状态
-  - stepId: receive
-    intent: 使用另一个已核实测试号发起受控转入并核对双方流水
+      - fact: sit_check
+        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - stepId: inspect
+    intent: 从我的进入支付设置，检查当前版本收款功能
     assertions:
-      - fact: manual_check
-        value: 记录收款前是否要求确认，按开启规则核对确认前后状态
-  - stepId: restore
-    intent: 按本次开始前的快照恢复全部变更项并退出重进
+      - fact: sit_check
+        value: 本机账号一致，能核实收款设置入口
+  - stepId: exercise
+    intent: 核对转钱收款检查是否开启
     assertions:
-      - fact: manual_check
-        value: 回读每个原始开关、额度或顺序。若恢复失败，记录差异并停止后续用例
+      - fact: sit_check
+        value: 仅直接核对同名开关的开启状态，缺少开关或样本时阻塞
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
+    assertions:
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 双方均为项目已核实的 SIT 测试钱包，按登记资料核对完整收款标识
-    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
-    - 具备转钱收款检查配置，须与允许手机号收款开关区分
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。查找原表的转钱收款检查开关，不改动手机号收款或默认钱包，未做转入。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

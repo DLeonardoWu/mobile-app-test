@@ -4,49 +4,57 @@ title: 钱包名称长度上限及跨页显示
 app: cn.gov.pbc.dcep
 tags:
   - target
-  - manual
+  - single-web
+  - sit-restore
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 仅用隔离新号的浙商银行四类钱包，已核对手机号、钱包编号和可用余额
-    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
-    - 预备无敏感信息的普通名称，原名称可恢复
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 切换至专用四类钱包，测试 9、10、11 位边界并恢复原名和原登录账号。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
   data:
     phone: "@sit-round6-01.phone"
     wallet: "@sit-round6-01.walletId"
 steps:
-  - id: baseline
-    ai: 核对首页与本地专用钱包资料，记录名称和余额
+  - id: home
+    ai: 确认 SIT 设备与浙商银行钱包
     expect:
-      - type: elementPresent
-        id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
-      - type: manualCheck
-        text: 机构、钱包编号尾号、手机号掩码均匹配，只有该钱包是本次操作对象
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - id: account
+    ai: 核实专用账号与手机号掩码
+    expect:
+      - type: sitCheck
+        text: 使用可恢复的专用四类钱包，确认初始余额为零，并记录原名称
   - id: name
-    ai: 卡背 → 更多功能 → 钱包名称，进入改名页
+    ai: 卡背进入钱包管理并打开名称编辑页
     expect:
-      - type: textContains
-        text: 钱包名称
-      - type: manualCheck
-        text: 修改前页面显示原名称，记录控件限制和当前字符数
+      - type: sitCheck
+        text: 管理页的名称、浙商银行和钱包编号匹配，编辑框与原名称一致且可恢复
   - id: boundary
-    ai: 逐次录入 9、10、11 个字母数字，比较回读和计数
+    ai: 逐次录入 9、10、11 位字母数字
     expect:
-      - type: manualCheck
-        text: 本版本最多保留前 10 位，第 11 位被限制。确认拟保存内容与预期前 10 位逐字相同
+      - type: sitCheck
+        text: 第 9、10 位正确，追加第 11 位后保持原 10 位
   - id: save
-    ai: 保存后重新进入管理页，再返回首页
+    ai: 保存并重新进入钱包管理
     expect:
-      - type: manualCheck
-        text: 管理页名称和首页卡片标题都与保存值相同
-  - id: confirm
-    ai: 从该钱包进入修改支付密码页，仅查看钱包名称后返回
+      - type: sitCheck
+        text: 重新核对管理页及首页的名称与保存值一致，原钱包和余额不变
+  - id: password
+    ai: 核对修改支付密码页面的钱包名
     expect:
-      - type: manualCheck
-        text: 验密页显示同一名称，不提交任何口令变更
+      - type: sitCheck
+        text: 同一名称出现在修改支付密码页，未输入支付密码
   - id: reset
-    ai: 将该钱包名称恢复为修改前值并回首页
+    ai: 恢复钱包原名并复查
     expect:
-      - type: manualCheck
-        text: 管理页和首页都恢复为原名称，钱包编号保持不变
+      - type: sitCheck
+        text: 退出重进后管理页、编辑框和首页均显示原名，钱包编号和余额不变
+  - id: return
+    ai: 恢复测试前登录状态
+    expect:
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

@@ -24,7 +24,22 @@ assert.equal(parseFocus('mCurrentFocus=null\n mCurrentFocus=Window{aaa u0 com.ex
 assert.equal(parseFocus('mCurrentFocus=Window{bbb u0 com.example/.Main}'), 'com.example/.Main');
 assert.equal(parseFocus('mCurrentFocus=null'), '');
 const app = 'com.example';
-const { navigate } = await import('../src/navigation.ts');
+const { navigate, bankChoiceError } = await import('../src/navigation.ts');
+const dcep = 'cn.gov.pbc.dcep';
+for (const choice of ['中国工商银行','兴业银行','其他银行,信用卡,1234','储蓄卡','虚拟运营机构','浙商银行,已添加','浙商银行储蓄卡','未知,储蓄卡,1234','从兴业银行手机银行导入']) {
+  assert.ok(bankChoiceError(dcep,{text:choice}), choice);
+  assert.ok(bankChoiceError(dcep,{'content-desc':choice}), choice);
+}
+for (const choice of ['浙商银行','银行卡管理','转银行卡','从浙商银行手机银行导入','浙商银行数字人民币钱包用户服务协议','银行卡扣款管理']) {
+  assert.equal(bankChoiceError(dcep,{text:choice}), undefined, choice);
+}
+assert.ok(bankChoiceError(dcep,{text:'浙商银行'},true));
+assert.equal(bankChoiceError(app,{text:'其他银行'}),undefined);
+const wrongBank = {activity:()=>dcep+'/.Main', invalidate(){},
+  nodes:()=>[{node:{attrs:{text:'其他银行',class:'android.widget.Button'}},bounds:[1,1,5,5]}]};
+const blockedBank = await navigate(wrongBank,dcep,{type:'tap',target:{textContains:'银行',className:'android.widget.Button'}},30);
+assert.ok(blockedBank.blocked);
+assert.match(blockedBank.message,/浙商银行/);
 let reads = 0;
 const screen = {
   activity: () => ++reads === 1 ? '' : 'com.example/.Main',
@@ -111,5 +126,6 @@ reset({});
 const noCapture = await runReplay(app, id, 'mock-1', { capture: false, stepTimeoutMs: 3000 });
 assert.equal(noCapture.ok, false);
 assert.equal(loadRun(noCapture.runId).meta.result, 'fail');
+assert.ok(loadRun(noCapture.runId).steps.every(step=>!step.shot && step.shotReason?.includes('已关闭截图')));
 assert.ok(!readdirSync(runDir(noCapture.runId)).some(f => f.startsWith('failure-')));
 console.log('selftest-navigation OK：窗口、复合动作、页面校验、弹窗、滚动、等待、返回、重复定位与报告');

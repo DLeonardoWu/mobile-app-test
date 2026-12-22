@@ -1,6 +1,6 @@
 id: CASE-092
 app: cn.gov.pbc.dcep
-title: 交易记录快捷时间范围及可见流水日期
+title: 上月、近三月、近一年逐笔核对
 intent_steps:
   - stepId: records
     intent: 从卡背打开交易记录，确认存在带日期的流水
@@ -124,7 +124,8 @@ preconditions:
   app:
     state: keep
   requirements:
+    - B01 回归。按查询当天计算起止日，逐笔核对三个区间的完整可滚动列表
     - 测试机日期与香港时区一致，钱包在上月、近三月、近一年均有流水
-    - 从钱包首页进入，按自然月和当天校验，不核对未加载的历史明细
+    - 从已核实的二类钱包正面首页进入，须能完整取得交易记录
 observations: []
 schemaVersion: 2

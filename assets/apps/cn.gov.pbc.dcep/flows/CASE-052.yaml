@@ -1,66 +1,59 @@
 id: CASE-052
 app: cn.gov.pbc.dcep
-title: 绑卡时的两份银行卡服务协议
+title: 绑卡入口核对浙商银行的两份服务协议
 intent_steps:
-  - intent: 翻转卡片进入银行卡管理
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
     assertions:
-      - fact: text_visible
-        value: 绑定银行卡
-    page: card_back
-    anchors:
-      - kind: text
-        value: 银行卡管理
-        hits: 1
-        misses: 0
-  - intent: 点绑定银行卡并输入钱包支付密码
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: cards
+    intent: 核对卡背机构及绑卡入口
     assertions:
-      - fact: text_visible
-        value: 免输卡号
-    input:
-      type: secure
-      ref: payPwd
-      keyboard: pwd
-      before: tap
-    page: bank_cards
-    anchors:
-      - kind: text
-        value: 绑定银行卡
-        hits: 1
-        misses: 0
-  - intent: 选浙商银行并选择从手机银行导入
+      - fact: sit_check
+        value: 银行卡管理显示绑定入口，记录已有卡列表
+  - stepId: auth
+    intent: 核实掩码与绑卡业务并验证支付密码
     assertions:
-      - fact: text_visible
-        value: 银行卡服务协议
-    page: bind_card_method
-    anchors:
-      - kind: text
-        value: 从浙商银行手机银行导入
-        hits: 1
-        misses: 0
-  - intent: 点开《浙商银行数字人民币钱包绑定银行卡服务协议》
+      - fact: sit_check
+        value: 验证对象为当前钱包，进入快捷绑卡银行列表
+  - stepId: choose
+    intent: 选择浙商银行并核对手机银行导入方式
     assertions:
-      - fact: activity_equals
-        value: DcepWebActivity
-    page: bank_cards
-    anchors:
-      - kind: text
-        value: 银行卡服务协议
-        hits: 1
-        misses: 0
+      - fact: sit_check
+        value: 浙商银行导入入口唯一，协议弹层显示两份指定协议和取消按钮
+  - stepId: bind
+    intent: 打开浙商银行绑定银行卡服务协议
+    assertions:
+      - fact: sit_check
+        value: 标题匹配且正文可读
+  - stepId: exchange
+    intent: 打开浙商银行绑定银行卡兑换数字人民币业务服务协议
+    assertions:
+      - fact: sit_check
+        value: 标题匹配且正文可读
+  - stepId: cancel
+    intent: 取消协议，逐级返回并复核列表
+    assertions:
+      - fact: sit_check
+        value: 没有同意协议或导入银行卡，返回后原卡列表未变
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
-  data:
-    payPwd: "@dcep-primary-account.payPwd"
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 仅在已核实的浙商银行二类钱包进行一次入口验密。查看两份协议后取消，不同意协议、不导入、不绑定。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations:
   - ts: 2026-12-08T02:30:00.000Z
     result: pass
     note: 2026-12-08 真机通过：绑定银行卡→支付密码→选浙商→从手机银行导入→弹「银行卡服务协议」，两份协议名正确，点开跳
       DcepWebActivity 正文可读
-pages:
-  - home
-  - card_back
-  - bank_cards
-  - bind_card_method
 schemaVersion: 2

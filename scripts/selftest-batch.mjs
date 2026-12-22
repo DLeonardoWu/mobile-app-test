@@ -28,7 +28,7 @@ const read = () => JSON.parse(readFileSync(state, 'utf8'));
 const choose = (...ids) => ({ ids, app, retries:1 });
 mkdirSync('cases');
 function fixture(id, action, text, web=true) {
-  const c = { schemaVersion:'1.0', app, id, title:id, tags:web?['batch-web']:[], preconditions:{app:{state:'keep'}},
+  const c = { schemaVersion:'1.0', app, id, title:id, tags:web==='single'?['single-web']:web?['batch-web']:[], preconditions:{app:{state:'keep'}},
     steps:[{ id:'go', ai:'navigate', actions:[action], expect:[{ type:'textVisible', text }] }] };
   writeFileSync('cases/'+id.toLowerCase()+'.case.yaml', JSON.stringify(c));
   saveFlow(toFlowAsset(c));
@@ -38,6 +38,10 @@ fixture('NAV-GO',tap,'详情页');
 fixture('NAV-BACK',{type:'back'},'首页');
 fixture('NAV-BAD',tap,'不存在');
 fixture('NAV-LOCAL',tap,'详情页',false);
+fixture('NAV-ONE',tap,'详情页','single');
+const one = {...choose('NAV-ONE'),web:true};
+assert.equal(planBatch(one)[0].status,'queued');
+assert.equal(planBatch({...choose('NAV-ONE','NAV-BACK'),web:true})[0].status,'blocked');
 const pair = choose('NAV-GO','NAV-BACK');
 assert.throws(() => planBatch(choose()));
 assert.throws(() => planBatch(choose('NAV-GO','NAV-GO')));
@@ -55,6 +59,26 @@ assert.ok(events.some(b => b.items[0].step===1 && b.items[0].status==='running' 
 assert.equal(loadRun(passed.items[0].runId).meta.batchId,passed.batchId);
 assert.match(readFileSync(join(batchDir(passed.batchId),'report.md'),'utf8'), /NAV-BACK/);
 // 读到运行中快照后，工作进程恰好写入终态并退出。读者必须重新读盘。
+const stepShot = loadRun(passed.items[0].runId).steps[0].shot;
+assert.match(stepShot, /^steps\/01-.*\.png$/);
+assert.ok(readFileSync(join(process.env.MTEST_REPORTS_DIR,passed.items[0].runId,stepShot)).length > 0);
+const { captureManualStep, stepImage } = await import('../src/replayRun.ts');
+reset({screen:'detail',field:'短信验证码'});
+const sensitive = captureManualStep(serial,app);
+assert.ok(sensitive.png);
+assert.equal(sensitive.reason,undefined);
+for(const page of ['LoginActivity','VerifyCodeActivity','VerifyPwdActivity','ChooseWalletActivity']){
+  const ctx={serial,activity:()=>app+'/.'+page};
+  assert.ok(stepImage(ctx,app).png);
+  assert.ok(stepImage(ctx,app,true).png);
+}
+let focusReads=0;
+const moved=stepImage({serial,activity:()=>++focusReads===1?app+'/.VerifyCodeActivity':'com.other/.Main'},app);
+assert.ok(!moved.png);
+assert.match(moved.reason,/前台已切换/);
+assert.ok(!captureManualStep(serial,'com.other').png);
+reset();
+assert.ok(captureManualStep(serial,app).png);
 const snapshot = join(batchDir(passed.batchId),'batch.json');
 const finalSnapshot = readFileSync(snapshot,'utf8');
 writeFileSync(snapshot, JSON.stringify({ ...passed, result: 'running', finishedAt:undefined }));
@@ -112,5 +136,12 @@ try {
   assert.equal(b.summary.pass,2);
   const report=await fetch(origin+'/api/batch/report?batchId='+start.batchId);
   assert.match(await report.text(),/NAV-GO/);
+  const before = buildCaseReports().summary;
+  const checkId = startRun('分段检查 · 只读', 'cn.gov.pbc.dcep', 'CHECK-TRANSFER','replay');
+  addStep(checkId,'只读步骤','pass');
+  finishRun(checkId,'pass');
+  const sections = await (await fetch(origin+'/api/sections')).json();
+  assert.equal(sections.find(s=>s.id==='CHECK-TRANSFER').runs[0].runId,checkId);
+  assert.deepEqual(buildCaseReports().summary,before);
   console.log('selftest-batch OK：串行执行、设备独占、重试边界、失败分类、停止、来源统计、面板进度和下载');
 } finally { server.close(); }

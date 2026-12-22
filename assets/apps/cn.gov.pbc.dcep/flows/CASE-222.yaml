@@ -1,46 +1,45 @@
 id: CASE-222
 app: cn.gov.pbc.dcep
-title: 钱包快付服务协议
+title: 钱包快付 · 签约商户服务协议
 intent_steps:
-  - stepId: manage
-    intent: 从首页翻卡进入钱包快付管理
-    actions:
-      - type: tap
-        guard:
-          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
-        target:
-          id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
-      - type: tap
-        guard:
-          text: 更多功能
-        target:
-          text: 钱包快付管理
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
     assertions:
-      - fact: activity_equals
-        value: SubWalletManagerHomeActivity
-  - stepId: merchant
-    intent: 核对已开通分组，进入已签约的目标商户
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核实本次回归账号与钱包
     assertions:
-      - fact: manual_check
-        value: 核对商户及签约钱包。已开通显示暂无时记录阻塞，可开通数量不能作为签约证据
-  - stepId: agreement
-    intent: 查看该商户快付服务协议及对应授权
+      - fact: sit_check
+        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - stepId: inspect
+    intent: 从本行钱包进入钱包快付管理，核对已开通列表
     assertions:
-      - fact: manual_check
-        value: 协议标题与正文可读，适用商户、授权范围及限额与签约端一致，能返回
+      - fact: sit_check
+        value: 已开通和可开通商户可区分，不把推荐当签约
+  - stepId: exercise
+    intent: 查看指定签约商户的快付协议
+    assertions:
+      - fact: sit_check
+        value: 本行快付协议标题和正文可读
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
+    assertions:
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
   - stepId: return
-    intent: 返回快付管理，再回钱包首页
+    intent: 恢复测试前登录状态
     assertions:
-      - fact: element_present
-        id: cn.gov.pbc.dcep:id/ll_pay_and_collect
-      - fact: manual_check
-        value: 已开通列表、签约配置和原钱包保持不变
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 已核实存在已开通快付的商户，可用同一钱包核对商户侧授权或流水
-    - 只读验证，不代为开通、支付或解除签约
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。仅检查已签约的浙商银行商户和协议正文。不签约、不支付。未签约时阻塞。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

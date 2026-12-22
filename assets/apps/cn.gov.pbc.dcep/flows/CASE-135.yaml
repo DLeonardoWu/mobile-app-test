@@ -1,93 +1,61 @@
 id: CASE-135
 app: cn.gov.pbc.dcep
-title: 转钱附言
+title: 转钱附言 · 标签、手输和历史双方核对
 intent_steps:
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
+    assertions:
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核对本行测试双方及原余额
+    assertions:
+      - fact: sit_check
+        value: 唯一已登记的浙商银行二类钱包和专用匿名测试钱包，余额与基线相同
   - stepId: entry
-    intent: 从钱包首页打开转钱包
-    actions:
-      - type: tap
-        guard:
-          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
-        target:
-          id: cn.gov.pbc.dcep:id/ll_transfer
-      - type: wait
-        target:
-          id: cn.gov.pbc.dcep:id/common_view_decp_account_et
-        timeoutMs: 22000
+    intent: 从最近转钱选择专用匿名钱包
     assertions:
-      - fact: text_visible
-        value: 手机号转钱
-      - fact: text_visible
-        value: 钱包编号转钱
-  - stepId: recipient
-    intent: 选择已核实的往来对象或逐位录入收款手机号，回读完整号码并核对机构后进入金额页
+      - fact: sit_check
+        value: 完整收款手机号与登记数据一致，预填对象为浙商银行专用钱包，金额为空
+  - stepId: draft
+    intent: 只填写草稿金额并回读
     assertions:
-      - fact: text_visible
-        value: 收款钱包
-      - fact: manual_check
-        value: 完整号码和预期一致，到账钱包类型和机构符合前置，金额初始为空。如返回查询错误立即停止
-  - stepId: amount
-    intent: 核对剩余授权和可用余额，按测试数据填入金额并回读
-    assertions:
-      - fact: element_present
-        id: cn.gov.pbc.dcep:id/transfer_item_money_editable_amount_et
-      - fact: text_visible
-        value: 立即转钱
-      - fact: manual_check
-        value: 与授权金额精确相等且未选择其他资金来源
-  - stepId: open
-    intent: 展开添加附言
-    actions:
-      - type: tap
-        guard:
-          text: 收款钱包
-        target:
-          id: cn.gov.pbc.dcep:id/transfer_item_enter_postscript_iv
-      - type: wait
-        target:
-          id: cn.gov.pbc.dcep:id/et_transfer_money_postscript
-        timeoutMs: 22000
-    assertions:
-      - fact: text_contains
-        value: 附言最多20个字
-      - fact: text_visible
-        value: 0/20
+      - fact: sit_check
+        value: 0.01 元与收付双方信息回读正确，未点击立即转钱
   - stepId: memo
-    intent: 选择预设标签或手工填写附言，核对后确定
+    intent: 核对已有附言标签、清空及手工混合输入
     assertions:
-      - fact: element_present
-        id: cn.gov.pbc.dcep:id/transfer_item_enter_postscript_hint
-      - fact: manual_check
-        value: 金额页附言与已选标签或手工内容完全相同，收款信息未改变
-  - stepId: debit
-    intent: 核对付款钱包、接收对象与获准金额后验密一次
+      - fact: sit_check
+        value: 标签正确，19 和 20 字回读成功，第 21 字被限制，附言写回草稿
+  - stepId: discard
+    intent: 退出草稿核实余额
     assertions:
-      - fact: text_visible
-        value: 转钱包成功
-      - fact: manual_check
-        value: 金额、对象均正确，结果页显示转钱包成功。结果不明停止提交，核对付款侧流水
-  - stepId: both
-    intent: 双方分别打开对应交易详情 → 查看更多 → 转钱包附言
+      - fact: sit_check
+        value: 回到原钱包，余额不变，没有发起交易
+  - stepId: sent
+    intent: 核对第十三批原支出的附言和流水号
     assertions:
-      - fact: text_visible
-        value: 转钱包附言
-      - fact: manual_check
-        value: 两端流水号相同，附言与确认前原文逐字一致，无截断或额外符号
-  - stepId: receipt
-    intent: 回读双方余额，分别打开交易详情，对照交易时间和流水号
+      - fact: sit_check
+        value: 历史支付详情的时间、方向、金额、附言全文和流水号符合记录
+  - stepId: received
+    intent: 重登原收款方核对同一历史订单
     assertions:
-      - fact: manual_check
-        value: 付款侧减少和收款侧增加均等于获准金额，两端同一笔流水仅入账一次。按本次授权完成回转和余额核对
+      - fact: sit_check
+        value: 历史收款记录流水号一致，完整附言相同，未创建新订单
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 双方均为项目已核实的 SIT 测试钱包，按登记资料核对完整收款标识
-    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
-    - 付款端为二类或以上，双方可核对受控交易流水和余额
-    - 准备不含真实身份或口令的合成附言，数字边界测试使用 20 位样本
-  data:
-    amount: "@dcep-amount-small.amount"
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限登记的浙商银行一卡二类钱包和专用四类匿名钱包。需要时切换并恢复原账号。只在转账草稿中填写 0.01
+      元，不点立即转钱，不验密、不提交交易。同时检查已对账的一笔历史收支和双方完整附言。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

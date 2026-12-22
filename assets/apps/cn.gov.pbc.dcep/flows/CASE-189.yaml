@@ -1,0 +1,45 @@
+id: CASE-189
+app: cn.gov.pbc.dcep
+title: 手机充值 · 授权告知与拒绝返回
+intent_steps:
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
+    assertions:
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核实本次回归账号与钱包
+    assertions:
+      - fact: sit_check
+        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - stepId: inspect
+    intent: 从服务进入手机充值，核对手机号掩码和账单查询用途
+    assertions:
+      - fact: sit_check
+        value: 提示向缴费单位或其授权第三方提供当前账号手机号
+  - stepId: exercise
+    intent: 核对云缴费协议、隐私和未成年人规则，拒绝授权
+    assertions:
+      - fact: sit_check
+        value: 返回服务页，手机充值与生活缴费仍为两个独立入口
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
+    assertions:
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+assertions: []
+preconditions:
+  app:
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。只检查服务页的手机充值入口与手机号授权用途，拒绝返回，不查询或充值。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+observations: []
+schemaVersion: 2

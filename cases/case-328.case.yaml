@@ -1,0 +1,40 @@
+schemaVersion: "1.0"
+id: CASE-328
+title: 元管家 · 二次退卡消息及跳转
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - manual
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 已登记的隔离 SIT 元管家卡片，商户可提供对应事件、卡片状态和消息记录
+    - 有首次退卡记录，符合再次退卡条件并具备第二笔退卡和退款订单
+    - 仅核查已获授权的联调事件，缺少事件、授权或对账依据时停止。不得自行购卡、扣款或触发退款、退卡、注销
+steps:
+  - id: card
+    ai: 服务 → 元管家，核实测试账户、商户和卡片
+    expect:
+      - type: manualCheck
+        text: 核对指定商户、测试卡标识、起始状态和本次事件条件。无卡片时记录空态并停止
+  - id: event
+    ai: 在获准的联调环境执行或调取指定的「二次退卡」事件
+    expect:
+      - type: manualCheck
+        text: 确认商户提供了本次事件的可追溯受理记录。对照事件类型与业务对象，不能复用其他案例的结果
+  - id: state
+    ai: 按机构回执核对元管家卡片、订单和变动记录
+    expect:
+      - type: manualCheck
+        text: 核对第二次申请与首次申请的关系及最终退卡状态，核对退款订单和实际入账，不可把首次退款当成本次到账
+  - id: message
+    ai: 检查应用消息中心是否收到本次事件的通知
+    expect:
+      - type: manualCheck
+        text: 只核对与该事件、卡片、时间相符的通知。没有对应事件时不判消息发送失败
+  - id: link
+    ai: 逐条打开本次通知并返回消息中心
+    expect:
+      - type: manualCheck
+        text: 分别核对退卡成功和退款通知，跳转信息指向本次申请及对应退款

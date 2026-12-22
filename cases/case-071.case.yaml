@@ -3,6 +3,7 @@ id: CASE-071
 title: 小额免密服务协议及风险提示正文与返回
 app: cn.gov.pbc.dcep
 tags:
+  - single-web
   - target
 preconditions:
   app:

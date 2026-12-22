@@ -2,6 +2,7 @@
 // 与旧 report.ts 的区别：旧的是"跑完拍一张"的证据包；这个记录**每一步**的截图与断言结果。
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { shotSummary } from './shotEvidence.ts';
 
 const ROOT = process.cwd();
 export function reportsDir(): string {
@@ -32,7 +33,7 @@ export interface RunMeta {
 }
 
 export type CheckRecord = { fact: string; value: string; ok: boolean };
-export type StepEvidence = { operations?: import('./navigation.ts').ActionResult[]; ms?: number; anchor?: string; assertions?: CheckRecord[]; action?: string };
+export type StepEvidence = { shotReason?: string; shotFallback?: string; operations?: import('./navigation.ts').ActionResult[]; ms?: number; anchor?: string; assertions?: CheckRecord[]; action?: string };
 export interface StepRec extends StepEvidence {
   seq: number;
   name: string;
@@ -81,7 +82,7 @@ export function startRun(name: string, app?: string, caseId?: string, source: Ru
   return runId;
 }
 
-export function addStep(runId: string, name: string, status: 'pass' | 'fail' | 'blocked', shotPath?: string, note?: string, evidence: StepEvidence = {}): number {
+export function addStep(runId: string, name: string, status: 'pass' | 'fail' | 'blocked', shotPath?: string | Buffer, note?: string, evidence: StepEvidence = {}): number {
   const dir = runDir(runId);
   if (!existsSync(dir)) throw new Error(`run 不存在: ${runId}`);
   if (!['pass','fail','blocked'].includes(status)) throw new Error('步骤状态无效');
@@ -89,11 +90,16 @@ export function addStep(runId: string, name: string, status: 'pass' | 'fail' | '
   const steps = JSON.parse(readFileSync(join(dir, 'steps.json'), 'utf8')) as StepRec[];
   const seq = steps.length + 1;
   let rel: string | undefined;
-  if (shotPath && existsSync(shotPath)) {
+  if (shotPath && (Buffer.isBuffer(shotPath) || existsSync(shotPath))) {
     const dest = join(dir, 'steps', `${String(seq).padStart(2, '0')}-${sanitize(name)}.png`);
-    copyFileSync(shotPath, dest);
-    rel = `steps/${basename(dest)}`;
-  }
+    try {
+      if (Buffer.isBuffer(shotPath)) writeFileSync(dest, shotPath);
+      else copyFileSync(shotPath, dest);
+      rel = `steps/${basename(dest)}`;
+    } catch {
+      evidence = { ...evidence, shotReason: '截图写入失败' };
+    }
+  } else if (shotPath) evidence = { ...evidence, shotReason: '指定的图片不存在' };
   steps.push({ ...evidence, seq, name, status, note, shot: rel, ts: new Date().toISOString() });
   writeFileSync(join(dir, 'steps.json'), JSON.stringify(steps, null, 2), 'utf8');
   return seq;
@@ -124,6 +130,7 @@ function writeMarkdown(runId: string): void {
   const dir = runDir(runId);
   const meta = readJson<RunMeta>(join(dir, 'meta.json'), { runId, name: runId, startedAt: '', result: 'running', steps: 0 });
   const steps = readJson<StepRec[]>(join(dir, 'steps.json'), []);
+  const images=shotSummary(dir,steps);
   const lines = [
     `# 测试报告 — ${meta.name}`,
     '',
@@ -132,6 +139,7 @@ function writeMarkdown(runId: string): void {
     `- 结果: ${resultLabel[meta.result]}`,
     ...(meta.reason ? [`- 原因: ${meta.reason}`] : []),
     `- 步骤: ${steps.length}`,
+    `- 截图附件 ${images.shots} / ${images.steps}，缺图 ${images.missing} 步，同一步较早画面 ${images.fallback} 步`,
     `- 开始: ${meta.startedAt}`,
     `- 结束: ${meta.finishedAt ?? '-'}`,
     '',
@@ -142,11 +150,12 @@ function writeMarkdown(runId: string): void {
     const mark = s.status === 'pass' ? '✅' : s.status === 'blocked' ? '⛔' : '❌';
     lines.push(`### ${s.seq}. ${s.name} ${mark}`);
     if (s.ms !== undefined) lines.push(`耗时 ${s.ms} ms`);
-    for (const op of s.operations ?? []) lines.push(`- ${op.ok ? '✓' : '✗'} ${op.route ? op.route + ' · ' : ''}${op.target} · ${op.ms} ms`);
+    for (const op of s.operations ?? []) lines.push(`- ${op.ok ? '✓' : '✗'} ${op.route ? op.route + ' · ' : ''}${op.target} · ${op.ms} ms${op.frames&&op.frames>1?' · 读取 '+op.frames+' 次':''}${op.swipes?' · 滑动 '+op.swipes+' 次':''}`);
     if (s.anchor) lines.push(`定位 ${s.anchor}`);
     for (const a of s.assertions ?? []) lines.push(`- ${a.ok ? '✅' : '❌'} ${a.fact} ${a.value}`);
     if (s.note) lines.push('', `> ${s.note}`);
-    if (s.shot) lines.push('', `![${s.name}](${s.shot})`);
+    if (s.shot) lines.push('', `![${s.name}](<${s.shot}>)`);
+    else if (s.shotReason) lines.push('', `未附截图 · ${s.shotReason}`);
     lines.push('');
   }
   if (meta.assertions?.length) {

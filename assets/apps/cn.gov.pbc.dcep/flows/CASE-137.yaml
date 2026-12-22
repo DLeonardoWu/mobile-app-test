@@ -1,57 +1,50 @@
 id: CASE-137
 app: cn.gov.pbc.dcep
-title: 通知收款人-保存图片
+title: 成功交易通知 · 保存到本机相册
 intent_steps:
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
+    assertions:
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: history
+    intent: 打开已核实的成功交易详情
+    assertions:
+      - fact: sit_check
+        value: 同机构二类钱包向专用匿名钱包转出一分钱，收款手机号、成功状态及流水号可核实
   - stepId: open
-    intent: 从转钱包成功页进入通知收款人
-    actions:
-      - type: tap
-        guard:
-          text: 转钱包成功
-        target:
-          id: cn.gov.pbc.dcep:id/cashier_tv_result_notify
-      - type: wait
-        target:
-          text: 通知收款人
-        timeoutMs: 22000
+    intent: 打开通知收款人，核对转钱包详情
     assertions:
-      - fact: activity_equals
-        value: TransferMoneyShareActivity
-      - fact: text_visible
-        value: 保存
-      - fact: text_visible
-        value: 转钱包详情
-  - stepId: preview
-    intent: 选择幸福美满，核对预览及本地图片基线
+      - fact: sit_check
+        value: 当前预览的金额、收款对象、手机掩码、机构与交易流水匹配
+  - stepId: templates
+    intent: 切换至幸福美满模板
     assertions:
-      - fact: text_visible
-        value: 保存
-      - fact: manual_check
-        value: 金额和收款钱包与已核实的成功交易一致，保存入口存在
+      - fact: sit_check
+        value: 每个选择与当前预览一致，金额、收款方、手机掩码和流水号不变
   - stepId: save
-    intent: 在允许保存的测试机本地保存一张，按时间和应用归属比对媒体库
+    intent: 仅在本机保存所选通知图片
     assertions:
-      - fact: manual_check
-        value: 新增一张非空图片，宽高有效，预览对应所选模板。不得点击外部分享渠道
+      - fact: sit_check
+        value: 按应用归属和时间核对新增一张非空有效图片，不调用外部渠道
+  - stepId: close
+    intent: 返回原交易详情和钱包正面
+    assertions:
+      - fact: sit_check
+        value: 找到同一笔成功交易，原钱包余额不变
   - stepId: return
-    intent: 从通知页回到转账结果
-    actions:
-      - type: back
-        guard:
-          text: 通知收款人
-      - type: wait
-        target:
-          text: 转钱包成功
-        timeoutMs: 22000
+    intent: 恢复测试前登录状态
     assertions:
-      - fact: element_present
-        id: cn.gov.pbc.dcep:id/cashier_result_finish
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 双方均为项目已核实的 SIT 测试钱包，按登记资料核对完整收款标识
-    - 复用已核对的成功交易结果页，记录金额和收款对象。无结果页时需先独立完成已授权的转账用例，不自动交易
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 复用项目已核实的浙商银行一分钱成功流水。需要时切换测试账号后复原。会在本机相册新增一张通知图，不新转账，不向外部发送。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

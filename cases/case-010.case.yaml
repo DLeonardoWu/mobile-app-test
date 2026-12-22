@@ -1,19 +1,234 @@
 schemaVersion: "1.0"
 id: CASE-010
-title: 开通钱包时的协议弹窗
+title: 开通浙商银行钱包前查看用户协议与隐私政策
 app: cn.gov.pbc.dcep
+tags:
+  - target
+  - single-web
 preconditions:
-  app: { state: keep }
+  app:
+    state: keep
+  requirements:
+    - 使用登记的隔离测试账号，登录后位于无钱包首页。已有钱包时停止，不能改选其他机构。
+    - 只读协议，不点击同意并开通。不提交开立、不更改钱包。
 steps:
-  - id: open
-    ai: 首页点开通或添加数字钱包
+  - id: home
+    ai: 无钱包首页进入我的，检查开通钱包入口
+    actions:
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/cl_main_no_wallet
+        timeoutMs: 8000
+        guard:
+          id: cn.gov.pbc.dcep:id/cl_main_no_wallet
+      - type: tap
+        target:
+          id: cn.gov.pbc.dcep:id/nav_my_item
+        guard:
+          id: cn.gov.pbc.dcep:id/cl_main_no_wallet
+        timeoutMs: 15000
+      - type: wait
+        target:
+          text: 开通/添加钱包
+        timeoutMs: 25000
     expect:
-      - { type: textVisible, text: "开通钱包" }
-  - id: pick
-    ai: 选择运营机构（如兴业银行）
+      - type: textVisible
+        text: 开通/添加钱包
+      - type: textVisible
+        text: 软钱包
+  - id: list
+    ai: 展开全部运营机构
+    actions:
+      - type: tap
+        target:
+          text: 开通/添加钱包
+        guard:
+          id: cn.gov.pbc.dcep:id/nav_my_item
+        timeoutMs: 15000
+      - type: wait
+        target:
+          text: 开通钱包
+        timeoutMs: 25000
+      - type: scrollUntil
+        guard:
+          text: 软钱包
+        target:
+          textContains: 全部运营机构
+          className: android.widget.Button
+        direction: up
+        maxSwipes: 6
+        timeoutMs: 60000
+      - type: tap
+        target:
+          textContains: 全部运营机构
+          className: android.widget.Button
+        guard:
+          text: 软钱包
+        timeoutMs: 15000
+      - type: wait
+        target:
+          text: 选择运营机构
+        timeoutMs: 25000
     expect:
-      - { type: textVisible, text: "同意并开通" }
-  - id: protocol
-    ai: 点开钱包用户服务协议
+      - type: textVisible
+        text: 选择运营机构
+  - id: bank
+    ai: 仅定位浙商银行，核对机构及协议名称
+    actions:
+      - type: scrollUntil
+        guard:
+          text: 选择运营机构
+        target:
+          text: 浙商银行
+          className: android.widget.Button
+        direction: up
+        maxSwipes: 6
+        timeoutMs: 60000
+      - type: tap
+        target:
+          text: 浙商银行
+          className: android.widget.Button
+        guard:
+          text: 选择运营机构
+        timeoutMs: 15000
+      - type: wait
+        target:
+          text: 同意并开通
+        timeoutMs: 25000
     expect:
-      - { type: activityEquals, activity: "DcepWebActivity" }
+      - type: textVisible
+        text: 取消
+      - type: textVisible
+        text: 同意并开通
+      - type: textVisible
+        text: 浙商银行数字人民币钱包用户服务协议
+      - type: textVisible
+        text: 浙商银行数字人民币钱包个人信息保护政策
+  - id: privacy
+    ai: 核对浙商银行数字人民币钱包个人信息保护政策的标题与正文
+    actions:
+      - type: tap
+        target:
+          text: 浙商银行数字人民币钱包个人信息保护政策
+          className: android.widget.Button
+        guard:
+          text: 同意并开通
+        timeoutMs: 15000
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/web_view
+        timeoutMs: 25000
+    expect:
+      - type: activityEquals
+        activity: DcepWebActivity
+      - type: documentBody
+        text: 浙商银行数字人民币钱包个人信息保护政策
+  - id: back-privacy
+    ai: 关闭协议并核对原页
+    actions:
+      - type: back
+        guard:
+          id: cn.gov.pbc.dcep:id/title_left_ly
+        timeoutMs: 12000
+      - type: wait
+        target:
+          text: 同意并开通
+        timeoutMs: 25000
+    expect:
+      - type: textVisible
+        text: 同意并开通
+  - id: service
+    ai: 核对浙商银行数字人民币钱包用户服务协议的标题与正文
+    actions:
+      - type: tap
+        target:
+          text: 浙商银行数字人民币钱包用户服务协议
+          className: android.widget.Button
+        guard:
+          text: 同意并开通
+        timeoutMs: 15000
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/web_view
+        timeoutMs: 25000
+    expect:
+      - type: activityEquals
+        activity: DcepWebActivity
+      - type: documentBody
+        text: 浙商银行数字人民币钱包用户服务协议
+  - id: back-service
+    ai: 关闭协议并核对原页
+    actions:
+      - type: back
+        guard:
+          id: cn.gov.pbc.dcep:id/title_left_ly
+        timeoutMs: 12000
+      - type: wait
+        target:
+          text: 同意并开通
+        timeoutMs: 25000
+    expect:
+      - type: textVisible
+        text: 同意并开通
+  - id: cancel
+    ai: 取消开户并返回我的
+    actions:
+      - type: tap
+        target:
+          text: 取消
+          className: android.widget.Button
+        guard:
+          text: 同意并开通
+        timeoutMs: 15000
+      - type: wait
+        target:
+          text: 同意并开通
+        timeoutMs: 10000
+        absent: true
+      - type: tap
+        target:
+          text: 返回
+          className: android.widget.Button
+          index: 1
+        guard:
+          text: 选择运营机构
+        timeoutMs: 15000
+      - type: wait
+        target:
+          text: 返回
+          className: android.widget.Button
+          index: 1
+        timeoutMs: 13000
+        absent: true
+      - type: tap
+        target:
+          text: 返回
+          className: android.widget.Button
+        guard:
+          text: 软钱包
+        timeoutMs: 15000
+      - type: wait
+        target:
+          text: 开通/添加钱包
+        timeoutMs: 25000
+    expect:
+      - type: textVisible
+        text: 开通/添加钱包
+  - id: restore
+    ai: 返回无钱包首页
+    actions:
+      - type: tap
+        target:
+          id: cn.gov.pbc.dcep:id/nav_home_item
+        guard:
+          text: 开通/添加钱包
+        timeoutMs: 15000
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/cl_main_no_wallet
+        timeoutMs: 25000
+    expect:
+      - type: elementPresent
+        id: cn.gov.pbc.dcep:id/cl_main_no_wallet
+      - type: textVisible
+        text: 开通或添加数字钱包

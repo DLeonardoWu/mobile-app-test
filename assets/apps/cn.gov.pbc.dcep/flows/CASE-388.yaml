@@ -1,22 +1,51 @@
 id: CASE-388
 app: cn.gov.pbc.dcep
-title: 输入错误验证码应报错
+title: 浙商银行开立钱包 · 错误短信验证码拦截
 intent_steps:
-  - intent: 手机号登录并请求验证码
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
     assertions:
-      - fact: text_visible
-        value: 请输入验证码
-  - intent: 输入错误验证码并触发提交
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: fresh
+    intent: 生成专用新号并核实名下注册页
     assertions:
-      - fact: text_visible
-        value: 验证码输入有误
-    input:
-      type: text
+      - fact: sit_check
+        value: 号码未见于本地登记，短信和注册须知对应同一号码，未进入存量账号
+  - stepId: register
+    intent: 按项目约定注册新号并核实空首页
+    assertions:
+      - fact: sit_check
+        value: 账号手机号匹配，注册后软钱包为零，尚无钱包卡片
+  - stepId: bank
+    intent: 展开全部运营机构，选择浙商银行
+    assertions:
+      - fact: sit_check
+        value: 钱包手机号掩码正确，浙商银行用户服务协议和个人信息保护政策均可见
+  - stepId: negative
+    intent: 核实开立钱包短信对象并提交一次错误测试码
+    assertions:
+      - fact: sit_check
+        value: 明确提示验证码错误，未进入支付密码设置或开立成功页
+  - stepId: empty
+    intent: 退出本次开立，核对同号软钱包为零
+    assertions:
+      - fact: sit_check
+        value: 手机号、无钱包首页及软钱包数量一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
-  data:
-    phone: "@sit-tongdong.phone"
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 隔离 SIT
+      单次新号。将创建并保留一个新测试账号，选浙商银行后点同意并开通。只在开立钱包短信页提交一次无效测试码，不重试、不设置支付密码、不付款。核实原号仍无钱包并恢复原登录。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

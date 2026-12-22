@@ -3,6 +3,7 @@ id: CASE-081
 title: 钱包个人信息保护政策正文与返回
 app: cn.gov.pbc.dcep
 tags:
+  - single-web
   - target
 preconditions:
   app:

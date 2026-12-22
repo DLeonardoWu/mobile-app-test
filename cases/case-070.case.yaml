@@ -4,34 +4,44 @@ title: 卡背调整小额免密限额并复原
 app: cn.gov.pbc.dcep
 tags:
   - target
-  - manual
+  - single-web
+  - sit-restore
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 已登录可恢复设置的二类钱包，记录开关和限额
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 仅限免密已开且原额度为 500 元的已核实二类钱包。临时下调额度，按页面验密并恢复至 500 元。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 steps:
+  - id: home
+    ai: 确认 SIT 设备与浙商银行钱包
+    expect:
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
   - id: open
-    ai: 首页翻卡，从小额免密进入
+    ai: 从卡背进入小额免密
     expect:
-      - type: textContains
-        text: 小额免密
-      - type: manualCheck
-        text: 记录原开关和额度，核对当前钱包
+      - type: sitCheck
+        text: 当前钱包为二类，免密开关已打开，当前限额为 500 元
   - id: limit
-    ai: 记录小额免密开关和限额，再将滑杆调至不同的合法值
+    ai: 将滑杆调低并回读
     expect:
-      - type: textContains
-        text: 免密限额
-      - type: manualCheck
-        text: 滑杆显示预选数值，未修改其他限额
+      - type: sitCheck
+        text: 在已校准的调节范围内选中较低限额，开关状态不变
   - id: readback
-    ai: 保存并退出，再次打开同一钱包的设置页
+    ai: 确认并重新进入限额页
     expect:
-      - type: manualCheck
-        text: 当前值与提交值逐项一致，其他配置未改变
-  - id: restore
-    ai: 按本次开始前的快照恢复全部变更项并退出重进
+      - type: sitCheck
+        text: 提交的限额与重进读数一致，开关保持打开
+  - id: reset
+    ai: 恢复初始免密额度并重新进入
     expect:
-      - type: manualCheck
-        text: 回读每个原始开关、额度或顺序。若恢复失败，记录差异并停止后续用例
+      - type: sitCheck
+        text: 重进后开关与原额度均已复原
+  - id: return
+    ai: 恢复测试前登录状态
+    expect:
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

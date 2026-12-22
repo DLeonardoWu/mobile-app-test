@@ -1,39 +1,47 @@
 schemaVersion: "1.0"
 id: CASE-072-PAY
-title: 通过原支付密码修改钱包支付密码
+title: 支付密码修改 · 原密码核验后取消
 app: cn.gov.pbc.dcep
 tags:
   - target
-  - manual
+  - single-web
+  - sit-restore
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
-    - 仅在已核对的测试账号使用项目数据引用，验证异常立即停止，不试错
-    - 需独立的新支付口令和批准的恢复方案。只有一套支付口令时止于设置页
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。专用匿名测试号只核验原支付密码一次，不设置新密码、不付款。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 steps:
-  - id: entry
-    ai: 从钱包管理 → 支付密码 → 修改支付密码进入
+  - id: home
+    ai: 确认 SIT 设备与浙商银行钱包
     expect:
-      - type: textContains
-        text: 支付密码
-      - type: manualCheck
-        text: 验密对象为该钱包，当前要求原支付密码
-  - id: current
-    ai: 验证当前支付密码
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - id: owner
+    ai: 核实本次回归账号与钱包
     expect:
-      - type: textContains
-        text: 设置
-      - type: manualCheck
-        text: 通过后进入设置新支付密码页，仍为原钱包
-  - id: update
-    ai: 核对新测试口令后设置并再次确认
+      - type: sitCheck
+        text: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - id: inspect
+    ai: 核对专用钱包并进入原支付密码验证
     expect:
-      - type: manualCheck
-        text: 客户端确认修改成功。不得把登录密码变更计入此用例
-  - id: restore
-    ai: 按授权验证新口令生效并恢复原配置
+      - type: sitCheck
+        text: 唯一匿名钱包且原密码框为空
+  - id: exercise
+    ai: 按登记资料验证原支付密码并取消
     expect:
-      - type: manualCheck
-        text: 记录两次验密结果，核实最终状态。不能恢复时停止复用该样本
+      - type: sitCheck
+        text: 出现新支付密码设置页，未输入新密码
+  - id: leave
+    ai: 退出业务页面并核对原钱包
+    expect:
+      - type: sitCheck
+        text: 已回到同一钱包，余额与操作前一致
+  - id: return
+    ai: 恢复测试前登录状态
+    expect:
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

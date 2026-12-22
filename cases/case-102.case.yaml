@@ -1,49 +1,47 @@
 schemaVersion: "1.0"
 id: CASE-102
-title: 充钱包-四类钱包绑卡充钱包
+title: 四类钱包 · 充钱包绑卡条件
 app: cn.gov.pbc.dcep
 tags:
   - target
-  - manual
+  - single-web
+  - sit-restore
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 四类专用新号，拥有该身份独立的实名和本人可绑卡资料，已允许升级
-    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
-    - 需另核实当前卡种及变更范围对应的操作授权
-  data:
-    amount: "@dcep-amount-small.amount"
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。按原表标题使用四类钱包，仅核查绑卡或升级要求，未核身、绑卡、交易。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 steps:
-  - id: baseline
-    ai: 核对钱包和银行卡的基线资料
+  - id: home
+    ai: 确认 SIT 设备与浙商银行钱包
     expect:
-      - type: manualCheck
-        text: 记录钱包编号、当前等级、余额及各卡状态。仅在已获许可的测试范围内操作
-  - id: upgrade
-    ai: 四类钱包发起升级并绑定银行卡
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - id: owner
+    ai: 核实本次回归账号与钱包
     expect:
-      - type: textVisible
-        text: 实名
-  - id: bound
-    ai: 在专用新号按指引完成核身及绑卡，重进银行卡管理
+      - type: sitCheck
+        text: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - id: inspect
+    ai: 验证唯一匿名测试钱包及充钱包入口
     expect:
-      - type: manualCheck
-        text: 同一钱包升级成功，新卡尾号与资料相符，其他测试钱包无变更
-  - id: confirm
-    ai: 选择新绑的卡，填写授权金额，核对确认页
+      - type: sitCheck
+        text: 同一未实名本行四类测试钱包，余额与登记相符
+  - id: exercise
+    ai: 识别充值卡选择前置条件
     expect:
-      - type: manualCheck
-        text: 金额、付款钱包、收款对象以及卡尾均与该测试计划一致，无额外扣费
-  - id: pay
-    ai: 验证一次支付密码并检查结果页
+      - type: sitCheck
+        text: 出现绑卡、实名升级或本人银行卡验证提示
+  - id: leave
+    ai: 退出业务页面并核对原钱包
     expect:
-      - type: textVisible
-        text: 充钱包成功
-      - type: manualCheck
-        text: 本次充钱包显示成功且金额正确
-  - id: reconcile
-    ai: 退出重进原钱包，核对余额、交易列表和对应卡账
+      - type: sitCheck
+        text: 已回到同一钱包，余额与操作前一致
+  - id: return
+    ai: 恢复测试前登录状态
     expect:
-      - type: manualCheck
-        text: 钱包余额增加恰好等于获准金额，目标卡只有对应一笔变动，非目标卡无变动
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

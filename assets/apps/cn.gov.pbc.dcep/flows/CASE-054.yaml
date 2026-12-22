@@ -1,24 +1,45 @@
 id: CASE-054
 app: cn.gov.pbc.dcep
-title: 银行卡详情移除银行卡
+title: 移除银行卡 · 本行储蓄卡确认与取消
 intent_steps:
-  - intent: 翻转卡片进入银行卡管理
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
     assertions:
-      - fact: text_visible
-        value: 绑定银行卡
-  - intent: 点开已绑定的银行卡
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核实本次回归账号与钱包
     assertions:
-      - fact: text_visible
-        value: 移除银行卡
-  - intent: 点移除银行卡并确认
+      - fact: sit_check
+        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - stepId: inspect
+    intent: 打开登记尾号对应的唯一储蓄卡
     assertions:
-      - fact: text_visible
-        value: 移除尾号
+      - fact: sit_check
+        value: 机构、卡种、移除按钮及服务协议可核对
+  - stepId: exercise
+    intent: 点移除入口核对风险说明或验证要求，随后取消
+    assertions:
+      - fact: sit_check
+        value: 可安全取消，返回后原卡仍在
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
+    assertions:
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
-  data:
-    payPwd: "@sit-yujianping.payPwd"
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。仅检查解绑确认，取消后核实原卡，不提交移除或输入密码。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

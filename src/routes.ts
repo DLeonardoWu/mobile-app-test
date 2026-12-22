@@ -94,7 +94,7 @@ export function identify(ctx: Screen, app: string, book: Routes) {
   const page = matches.length === 1 ? matches[0] : undefined;
   const problem = !focus ? '窗口切换中或无法读取前台' : !foreground ? '应用不在前台' : !nodes.length ? '没有可读控件'
     : matches.length > 1 ? '同时匹配 ' + matches.join('、') : !page ? '未识别页面' : undefined;
-  return { page, problem, candidates, blocker: page && book.blockers?.[page] };
+  return { page, problem, candidates, blocker: page && book.blockers?.[page], incomplete:foreground&&matches.length===0, empty:!nodes.length };
 }
 
 export function mismatch(ctx: Screen, app: string, book: Routes, expected: string,
@@ -114,7 +114,15 @@ export async function followPath(ctx: Screen, app: string, book: Routes, path: L
   for (const link of path) {
     const name = link.from + ' → ' + link.to;
     for (const action of link.actions) {
-      const op = await navigate(ctx, app, action, timeout, () => mismatch(ctx, app, book, link.from), justArrived);
+      const op = await navigate(ctx, app, action, timeout, () => {
+        const state=identify(ctx,app,book);
+        const problem=mismatch(ctx,app,book,link.from,state);
+        // 加载中的空层级、部分标记可补读。其他已识别页面、阻塞页或歧义页不能继续。
+        if(problem&&state.incomplete&&(state.empty||state.candidates.some(c=>c.page===link.from&&c.matched>0))){
+          return {pending:problem};
+        }
+        return problem;
+      }, justArrived);
       justArrived = false;
       op.route = name;
       operations.push(op);
@@ -122,14 +130,16 @@ export async function followPath(ctx: Screen, app: string, book: Routes, path: L
     }
     const start = Date.now();
     const deadline = start + (link.timeoutMs ?? timeout);
+    let frames=0;
     for (;;) {
+      frames++;
       ctx.invalidate();
       const state = identify(ctx, app, book);
       const message = mismatch(ctx, app, book, link.to, state);
       // 页面跳转时 mCurrentFocus 可能短暂为 null。只重读窗口，禁止重发已完成的点击。
       const focus = ctx.activity();
       if (!message || state.blocker || (focus && !focus.startsWith(app + '/')) || Date.now() >= deadline) {
-        operations.push({ type:'wait', target:'到达 ' + link.to, route:name, ms:Date.now()-start,
+        operations.push({ type:'wait', target:'到达 ' + link.to, route:name, frames,ms:Date.now()-start,
           ok: !message, message, blocked: !!message, blockerPage: state.blocker ? state.page : undefined });
         if (message) return operations;
         justArrived = true;

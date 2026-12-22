@@ -1,0 +1,47 @@
+schemaVersion: "1.0"
+id: CASE-145
+title: 专属红包 · 领取提醒与收款钱包
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - single-web
+  - sit-restore
+preconditions:
+  app:
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。核对专属红包领取规则和当前领取顺序，不领取红包或调整设置。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+steps:
+  - id: home
+    ai: 确认 SIT 设备与浙商银行钱包
+    expect:
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - id: owner
+    ai: 核实本次回归账号与钱包
+    expect:
+      - type: sitCheck
+        text: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - id: inspect
+    ai: 核对现金红包入口及本行收款钱包
+    expect:
+      - type: sitCheck
+        text: 只有已核实的本行钱包，手机号尾号相符
+  - id: exercise
+    ai: 核实专属红包接收方式、手机号和领取提醒
+    expect:
+      - type: sitCheck
+        text: 收款设置明确按钱包顺序领取，专属红包指向指定手机号和登录提醒
+  - id: leave
+    ai: 退出业务页面并核对原钱包
+    expect:
+      - type: sitCheck
+        text: 已回到同一钱包，余额与操作前一致
+  - id: return
+    ai: 恢复测试前登录状态
+    expect:
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

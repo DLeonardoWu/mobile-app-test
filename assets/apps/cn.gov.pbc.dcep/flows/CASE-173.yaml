@@ -1,0 +1,46 @@
+id: CASE-173
+app: cn.gov.pbc.dcep
+title: 历史消费核对 · 被扫本行 POS
+intent_steps:
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
+    assertions:
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核对当前钱包及所需历史凭证
+    assertions:
+      - fact: sit_check
+        value: 已核实本行钱包归属和本条所需的唯一业务凭证
+  - stepId: inspect
+    intent: 查找被扫本行 POS的对应历史支出
+    assertions:
+      - fact: sit_check
+        value: 当前本行钱包的商户、实付金额、方向、凭证号和交易状态与登记一致
+  - stepId: exercise
+    intent: 复核被扫本行 POS详情并返回列表
+    assertions:
+      - fact: sit_check
+        value: 凭证状态稳定，同商户实付金额与返回后的列表一致
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
+    assertions:
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+assertions: []
+preconditions:
+  app:
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。只读核对被扫、POS、本行的已登记收银台凭证和本行设备流水。不发起支付或退款，不验证新交易流程。
+      仅核对当前已登录的浙商银行测试钱包，不切换账号。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+observations: []
+schemaVersion: 2

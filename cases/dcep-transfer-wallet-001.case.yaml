@@ -21,7 +21,7 @@ steps:
     expect:
       - { type: elementPresent, id: "cn.gov.pbc.dcep:id/common_view_decp_account_et" }
   - id: bank
-    ai: 选择收款人开通钱包的运营机构
+    ai: 仅选择已核实的浙商银行收款钱包
     expect:
       - { type: elementPresent, id: "cn.gov.pbc.dcep:id/transfer_item_money_editable_amount_et" }
   - id: amount

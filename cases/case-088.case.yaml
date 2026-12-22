@@ -1,10 +1,12 @@
 # 收款记录也进入交易记录页，但返回到收钱页，不能复用从卡背进入时的返回路径。
 schemaVersion: "1.0"
 id: CASE-088
-title: 钱包首页下拉查看收款码和收款记录
+title: 下拉收款码与指定历史入账核对
 app: cn.gov.pbc.dcep
 tags: [batch-web]
 preconditions:
+  requirements:
+    - B01 回归。需登录历史台账对应的一卡二类钱包，按指定回转的对方、时间、金额和成功状态核对记录，未发起新收款
   app: { state: keep }
 steps:
   - id: pull

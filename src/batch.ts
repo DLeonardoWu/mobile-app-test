@@ -1,3 +1,6 @@
+import { pairBlock, type Pair } from './pairBook.ts';
+import { groups, validFunds } from './fundsPlan.ts';
+import { FundRun } from './fundsRun.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -6,6 +9,10 @@ import { listCaseFiles } from './panel.ts';
 import { readBatch } from './readBatch.ts';
 import { validateCase } from './validate.ts';
 import { standardizeCase } from './standardize.ts';
+import { sectionApp, sectionFlow, sections } from './sections.ts';
+import { sitErrors, sitSpec } from './sitPlan.ts';
+import { runSit } from './sitRun.ts';
+import { loadFlow } from './assetlib.ts';
 import { planReplay } from './replay.ts';
 import { checkReplay } from './preflight.ts';
 import { reportsDir } from './record.ts';
@@ -17,6 +24,8 @@ export interface Selection {
   ids: string[];
   retries: number;
   web?: boolean;
+  confirmSit?: boolean;
+  funds?: Pair;
 }
 export interface BatchItem {
   id: string;
@@ -40,6 +49,7 @@ export interface Batch {
   items: BatchItem[];
   summary: ReturnType<typeof totals>;
   retryLimit: number;
+  funds?: Pair;
   pid: number;
 }
 
@@ -49,6 +59,8 @@ export function validateSelection(s: Selection): void {
   if (typeof s.app !== 'string' || !/^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)+$/.test(s.app)
     || !Array.isArray(s.ids) || !s.ids.length || s.ids.some(id => typeof id !== 'string' || !/^[A-Z][A-Z0-9-]{2,63}$/.test(id))
     || new Set(s.ids).size !== s.ids.length) throw new BatchError('请指定应用及不重复的用例 ID');
+  if (s.funds!==undefined && (s.app!==sectionApp || !['card','phone'].includes(s.funds)
+    || s.ids.join(',')!==groups[s.funds].join(',') || s.retries!==0)) throw new BatchError('资金联跑必须使用固定用例组合，不能重试');
   if (!Number.isInteger(s.retries) || s.retries < 0 || s.retries > 2) throw new BatchError('重试次数必须为 0、1 或 2');
 }
 
@@ -56,16 +68,46 @@ export function planBatch(selection: Selection, serial?: string): BatchItem[] {
   validateSelection(selection);
   return readBatch(() => {
     const files = listCaseFiles();
+    if(selection.funds) {
+      const group=selection.funds;
+      const ids=groups[group];
+      const pairs=ids.map(id=>files.filter(f=>f.app===selection.app&&f.id===id));
+      const ready=pairs.every(set=>set.length===1&&set[0].raw&&validateCase(set[0].raw).ok&&
+        validFunds(set[0].raw as unknown as CaseFile,loadFlow(selection.app,set[0].id),group));
+      const reason=!ready?'资金脚本未完成登记或定义有变化':pairBlock(group);
+      return ids.map((id,i):BatchItem=>({id,title:pairs[i][0]?.title??id,stepCount:pairs[i][0]?.steps??0,step:0,retries:0,
+        status:reason?'blocked':'queued',kind:reason?'preflight':undefined,reason}));
+    }
     return selection.ids.map(id => {
       const matches = files.filter(c => c.id === id && c.app === selection.app);
       const c = matches[0];
       const item: BatchItem = { id, title: c?.title ?? id, status: 'queued', step: 0, stepCount: c?.steps ?? 0, retries: 0 };
       const block = (reason: string): BatchItem => ({ ...item, status: 'blocked', kind: 'preflight', reason });
+      if (selection.app === sectionApp && id.startsWith('CHECK-')) {
+        const section = sections.find(s => s.id === id);
+        const flow = sectionFlow(selection.app, id);
+        if (!section || !flow || selection.ids.length !== 1 || matches.length) return block('只能单独执行已登记的分段检查');
+        if (section.targets.some(t => files.filter(f => f.id === t && f.app === selection.app).length !== 1)) return block('关联的用例缺失或重复');
+        item.title = flow.title!;
+        item.stepCount = flow.intent_steps.length;
+        const plan = planReplay(selection.app, id);
+        if (!plan.ok || !plan.steps.every(s => s.actions?.length && !s.input && !s.action && s.assertions.length)) return block('仅允许只读导航和明确断言');
+        const {errors} = checkReplay(plan, { serial, noInput: true });
+        return errors.length ? block(errors.join('；')) : item;
+      }
       if (matches.length !== 1 || !c.raw || !validateCase(c.raw).ok) return block('用例缺失、重复或格式错误');
       const source = c.raw as unknown as CaseFile;
       try {
+        if (sitSpec(c.app,c.id)) {
+          if (selection.ids.length!==1) return block('可恢复 SIT 流程只能单独执行');
+          if (selection.web && selection.confirmSit!==true) return block('请先核对并确认本次 SIT 设置变更及恢复范围');
+          const errors=sitErrors(source,loadFlow(c.app,c.id),serial);
+          return errors.length ? block(errors.join('；')) : item;
+        }
         const plan = planReplay(c.app, c.id);
-        if (selection.web && (!Array.isArray(source.tags) || !source.tags.includes('batch-web')
+        const allowed = Array.isArray(source.tags) && (source.tags.includes('batch-web') ||
+          (selection.ids.length === 1 && source.tags.includes('single-web')));
+        if (selection.web && (!allowed
           || !plan.ok || !plan.steps.every(s => s.actions?.length && !s.input && !s.action))) {
           return block('面板只执行已登记的导航用例');
         }
@@ -164,7 +206,9 @@ export function listBatches() {
   });
 }
 export function requestStop(id: string) {
-  if (loadBatch(id)?.result !== 'running') throw new BatchError('批次未在运行');
+  const batch=loadBatch(id);
+  if (batch?.funds) throw new BatchError('资金往返不可中途停止，请等待核账');
+  if (batch?.result !== 'running') throw new BatchError('批次未在运行');
   writeFileSync(join(batchDir(id), 'stop'), '');
 }
 
@@ -178,8 +222,16 @@ export async function withDevice<T>(serial: string, run: () => Promise<T>): Prom
   }
   try { writeFileSync(lock, String(process.pid), { flag: 'wx' }); }
   catch { throw new BatchError('设备正在执行其他任务或无法取得设备锁'); }
-  try { return await run(); }
-  finally { unlinkSync(lock); }
+  try {
+    if(!process.env.MTEST_TEAM_REMOTE&&!process.env.MTEST_TEAM_ROLE)return await run();
+    const {withTeamLock}=await import('./team.ts');
+    try{return await withTeamLock(run);}
+    catch(e){
+      const {DeskError}=await import('./aiPlan.ts');
+      if(e instanceof DeskError)throw new BatchError(e.message);
+      throw e;
+    }
+  } finally { unlinkSync(lock); }
 }
 
 export async function runBatch(selection: Selection, serial: string, notify?: (batch: Batch) => void): Promise<Batch> {
@@ -188,14 +240,15 @@ export async function runBatch(selection: Selection, serial: string, notify?: (b
     const batchId = `batch-${Date.now()}-${randomUUID().slice(0,8)}`;
     const dir = batchDir(batchId);
     mkdirSync(dir, { recursive: true });
-    const b: Batch = { batchId, items, app: selection.app, retryLimit: selection.retries, pid: process.pid,
+    const b: Batch = { batchId, items, app: selection.app, funds:selection.funds, retryLimit: selection.retries, pid: process.pid,
       result: 'running', startedAt: new Date().toISOString(), summary: totals(items) };
     const publish = () => { save(b); notify?.(b); };
     publish();
     let halted = false, cancelled = false;
+    let funds: FundRun | undefined;
     for (const item of items) {
       if (item.status === 'blocked') continue;
-      if (halted || existsSync(join(dir, 'stop'))) {
+      if (halted || (!funds && existsSync(join(dir, 'stop')))) {
         cancelled ||= !halted;
         item.status = 'skipped';
         item.kind = halted ? 'previous' : 'cancelled';
@@ -203,13 +256,17 @@ export async function runBatch(selection: Selection, serial: string, notify?: (b
         continue;
       }
       // 排队期间源文件可能改变，执行前重新核对。
-      const [fresh] = planBatch({ ...selection, ids: [item.id] }, serial);
+      // 往返组合只在第一笔开始前整体预检。回程仍校验台账和设备，不拆开单独授权。
+      const fresh = funds ? item : planBatch(selection.funds?selection:{ ...selection, ids: [item.id] }, serial)[0];
       if (fresh.status === 'blocked') { Object.assign(item, fresh); publish(); continue; }
       item.status = 'running';
       publish();
       try {
-        const r = await runReplay(selection.app, item.id, serial, {
-          batchId, capture: false, sediment: false, noInput: selection.web, focusRetries: selection.retries,
+        if(selection.funds && !funds) funds=new FundRun(serial,selection.funds,batchId);
+        const execute:typeof runSit = funds ? (_app,id,_serial,opts)=>funds!.run(id,opts??{}) :
+          sitSpec(selection.app,item.id) ? runSit : runReplay;
+        const r = await execute(selection.app, item.id, serial, {
+          batchId, screenshotsOnly: true, sediment: false, noInput: selection.web, focusRetries: selection.retries,
           onRetry(n) { item.retries = n; publish(); },
           onStep(runId, index, intent) { Object.assign(item, { runId, step: index + 1, intent }); publish(); },
         });

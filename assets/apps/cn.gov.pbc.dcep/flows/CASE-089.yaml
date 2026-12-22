@@ -1,6 +1,6 @@
 id: CASE-089
 app: cn.gov.pbc.dcep
-title: 交易详情字段核对
+title: 列表与详情一致性及凭证复核
 intent_steps:
   - stepId: list
     intent: 翻转卡片进入交易记录
@@ -29,6 +29,8 @@ intent_steps:
         id: cn.gov.pbc.dcep:id/ll_pay_and_collect
 assertions: []
 preconditions:
+  requirements:
+    - B01 回归。列表第二笔可见交易为转入，按选中行比对详情并重新打开同一笔核对凭证号
   app:
     state: keep
   startPage: home

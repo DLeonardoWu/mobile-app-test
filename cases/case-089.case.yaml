@@ -1,9 +1,11 @@
 schemaVersion: "1.0"
 id: CASE-089
-title: 交易详情字段核对
+title: 列表与详情一致性及凭证复核
 app: cn.gov.pbc.dcep
 tags: [batch-web]
 preconditions:
+  requirements:
+    - B01 回归。列表第二笔可见交易为转入，按选中行比对详情并重新打开同一笔核对凭证号
   startPage: home
   app: { state: keep }
 steps:

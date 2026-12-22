@@ -62,7 +62,39 @@ try {
   assert.equal(item.fields.autoTopupCount, '1');
   assert.equal(item.fields.quickPayCount, '••••');
   assert.equal(item.fields.walletCheckedAt, '2026-12-15');
+  const localData='/api/data/local';
+  assert.equal((await query(localData)).status,403);
+  const localHeaders={'x-mtest':'data','sec-fetch-site':'same-origin'};
+  assert.equal((await query(localData,{headers:{...localHeaders,'sec-fetch-site':'cross-site'}})).status,403);
+  assert.equal((await query(localData,{headers:{...localHeaders,origin:'http://other.invalid'}})).status,403);
+  const localResponse=await query(localData,{headers:localHeaders});
+  assert.equal(localResponse.status,200);
+  assert.equal(localResponse.headers.get('cache-control'),'no-store');
+  const [localItem]=(await localResponse.json()).items;
+  assert.equal(localItem.fields.phone,'private-phone');
+  assert.equal(localItem.fields.password,'private-value');
+  assert.equal(localItem.note,'private-note');
+  assert.doesNotMatch(await (await query('/api/data')).text(),/private-/);
   assert.equal(await (await query('/api/coverage')).json(),null);
+  const {parse:parseTemplate}=await import('yaml');
+  for(const id of ['CASE-159','CASE-124-CROSS','all']){
+    const response=await query('/api/receipts/template?id='+id);
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('content-disposition'),'attachment; filename="receipts-'+id+'.yaml"');
+    const {items}=parseTemplate(await response.text());
+    assert.equal(items.length,id==='all'?143:2);
+    assert.ok(items.every(t=>t.verified===false&&t.kind==='assertion'&&!t.fields.ownerRef&&!t.fields.orderNo));
+  }
+  for(const id of ['CASE-122','../../','all%0D%0A'])assert.equal((await query('/api/receipts/template?id='+id)).status,400);
+  const pairs=await (await query('/api/fund-pairs')).json();
+  assert.deepEqual(pairs.map(p=>p.ids),[['CASE-100','CASE-109'],['CASE-122']]);
+  assert.ok(pairs.every(p=>p.reason&&!p.balanced));
+  const pairRequest=(options={})=>query('/api/batch/start',{method:'POST',headers:{
+    'x-mtest':'batch','content-type':'application/json',origin:`http://127.0.0.1:${server.address().port}`},
+    body:JSON.stringify({app:pairs[0].app,funds:'card',ids:pairs[0].ids,retries:0,...options})});
+  assert.equal((await pairRequest()).status,400);
+  assert.equal((await pairRequest({confirmPair:true,ids:['CASE-109']})).status,400);
+  assert.equal((await pairRequest({confirmPair:true,retries:1})).status,400);
   const [row] = await (await query('/api/cases')).json();
   assert.equal(row.flowAssertions, 1);
   const bank = 'cn.gov.pbc.dcep';
@@ -95,6 +127,10 @@ try {
   assert.equal(row.lastResult, 'blocked');
   assert.ok(row.replayErrors.length);
   const report = await (await query('/api/report?runId=' + run)).json();
+  const timeline = await (await query('/api/timeline')).json();
+  const entry = timeline.flatMap(day=>day.runs).find(item=>item.runId===run);
+  assert.equal(entry.shots,1);
+  assert.equal(entry.source,'manual');
   const shot = await query('/reports/' + run + '/' + encodeURIComponent(report.steps[0].shot));
   assert.equal(await shot.text(), 'sample');
   assert.equal((await query('/reports/' + run + '/meta.json')).status, 404);

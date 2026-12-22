@@ -1,10 +1,12 @@
 # 使用有转入和充钱包流水的测试钱包，排除未选择筛选条件的假通过。
 schemaVersion: "1.0"
 id: CASE-090
-title: 交易记录按充钱包种类筛选
+title: 按交易种类筛选及跨屏核对
 app: cn.gov.pbc.dcep
 tags: [batch-web]
 preconditions:
+  requirements:
+    - B01 回归。需同一钱包的混合流水，滚动读取未筛选列表及完整筛选结果，逐笔比对充钱包记录
   app: { state: keep }
 steps:
   - id: open

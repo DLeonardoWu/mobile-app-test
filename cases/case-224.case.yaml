@@ -1,0 +1,47 @@
+schemaVersion: "1.0"
+id: CASE-224
+title: 快付凭证核对 · 原消费与退款
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - single-web
+  - sit-restore
+preconditions:
+  app:
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。只读比对原消费与退款的已核实平台和钱包回执与当前签约情况。限额和权限仅比对双方回执。不开通或解绑，不发起新交易。 仅核对当前已登录的浙商银行测试钱包，不切换账号。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+steps:
+  - id: home
+    ai: 确认 SIT 设备与浙商银行钱包
+    expect:
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - id: owner
+    ai: 核对当前钱包及所需历史凭证
+    expect:
+      - type: sitCheck
+        text: 已核实本行钱包归属和本条所需的唯一业务凭证
+  - id: inspect
+    ai: 核对原消费与退款的双方凭证及已开通列表
+    expect:
+      - type: sitCheck
+        text: 商户归属与当前钱包签约行相符，不使用可开通列表
+  - id: exercise
+    ai: 检查快付交易详情
+    expect:
+      - type: sitCheck
+        text: 商户、凭证号、金额及收支方向一致
+  - id: leave
+    ai: 退出业务页面并核对原钱包
+    expect:
+      - type: sitCheck
+        text: 已回到同一钱包，余额与操作前一致
+  - id: return
+    ai: 恢复测试前登录状态
+    expect:
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

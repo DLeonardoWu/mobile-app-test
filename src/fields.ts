@@ -32,7 +32,7 @@ export function checkField(texts: string[], label: string, format: FieldFormat):
     case 'date': return validDate(value);
     case 'amount': return /^[+-]?[¥￥]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2}|点\d{1,2})?元?$/.test(value);
     case 'status': return /^(?:交易|支付|转账|收款|转钱|充值|退款|充钱包|存银行)?(?:成功|失败|处理中|已完成|已退款|已关闭)$/.test(value);
-    case 'maskedName': return /^(?:[1-9]\d?个星号,|\*+)[\p{Script=Han}]$/u.test(value);
+    case 'maskedName': return /^(?:星号,|[1-9]\d?个星号,|\*+)[\p{Script=Han}]$/u.test(value);
     case 'maskedId': {
       const parts = /^(\d{1,6}),([1-9]\d?)个星号,(\d{1,4}[\dX]?),?$/.exec(value);
       return !!parts && parts[1].length + Number(parts[2]) + parts[3].length === 18;
@@ -64,7 +64,7 @@ export function validPeriod(value: unknown): value is string {
   return typeof value === 'string' && (offsets.has(value) || !!explicitPeriod(value));
 }
 
-function periodFor(preset:string, now:Date) {
+export function periodFor(preset:string, now:Date) {
   const offset = offsets.get(preset);
   if (offset === undefined) return explicitPeriod(preset);
   const [year,month,day] = now.toLocaleDateString('sv-SE',{ timeZone:'Asia/Hong_Kong' }).split('-').map(Number);

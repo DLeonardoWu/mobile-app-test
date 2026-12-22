@@ -1,6 +1,6 @@
 id: CASE-088
 app: cn.gov.pbc.dcep
-title: 钱包首页下拉查看收款码和收款记录
+title: 下拉收款码与指定历史入账核对
 intent_steps:
   - stepId: pull
     intent: 首页下拉展示收款码
@@ -55,6 +55,8 @@ intent_steps:
         id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
 assertions: []
 preconditions:
+  requirements:
+    - B01 回归。需登录历史台账对应的一卡二类钱包，按指定回转的对方、时间、金额和成功状态核对记录，未发起新收款
   app:
     state: keep
 observations: []

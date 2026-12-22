@@ -50,7 +50,7 @@ const USAGE = `mtest — 手机端 AI 测试（DSH 原生 + 语义资产）
   report show <runId>                 单次执行的步骤级详情
   kb list|show|set                    安全键盘坐标表（FLAG_SECURE 密码框校准）
   secure-input --app --keyboard --text 安全键盘坐标盲点输入（绕过防注入）
-  record start|step|finish             步骤级测试记录（每步截图+状态）
+  record start|step|finish             步骤级测试记录（step --capture 现场截图，或 --shot 指定图片）
   issue add|list --app <pkg>           已知坑 / bad cases（带作用域，可按需加载）
   context --app <pkg> --flow <id>      组装该流程的最小上下文包（流程+页面+键盘+相关坑）
   data list|get|tags|lint              测试数据（带标签，按需取用 / 整库自检）

@@ -1,79 +1,56 @@
 id: CASE-123
 app: cn.gov.pbc.dcep
-title: 匿名钱包通过手机号转给本行实名收款人
+title: 匿名向实名转钱 · 手机号收款对象核查
 intent_steps:
-  - stepId: entry
-    intent: 从钱包首页打开转钱包
-    actions:
-      - type: tap
-        guard:
-          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
-        target:
-          id: cn.gov.pbc.dcep:id/ll_transfer
-      - type: wait
-        target:
-          id: cn.gov.pbc.dcep:id/common_view_decp_account_et
-        timeoutMs: 22000
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
     assertions:
-      - fact: text_visible
-        value: 手机号转钱
-      - fact: text_visible
-        value: 钱包编号转钱
-  - stepId: phone
-    intent: 按完整实名收款手机号逐位输入并核对默认银行
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: receiver
+    intent: 核实实名收款方并准备手机号收款
     assertions:
-      - fact: text_visible
-        value: 手机号转钱
-      - fact: text_contains
-        value: 当前为收款人默认钱包
-      - fact: manual_check
-        value: 号码与项目登记值逐位一致，默认机构为浙商银行
-  - stepId: lookup
-    intent: 点确定，立即检查顶部提示和前台页面
+      - fact: sit_check
+        value: 仅在登记的本行实名钱包核实手机号收款已开启，记录原状态
+  - stepId: owner
+    intent: 核实本次回归账号与钱包
     assertions:
-      - fact: text_visible
-        value: 收款钱包
-      - fact: text_visible
-        value: 已实名
-      - fact: manual_check
-        value: 进入金额页且对方已实名。如短暂跳转后出现没有查询到钱包信息，记为失败并停止。钱包编号路径仅供对照
-  - stepId: amount
-    intent: 核对剩余授权和可用余额，按测试数据填入金额并回读
+      - fact: sit_check
+        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - stepId: inspect
+    intent: 匿名测试钱包输入已登记实名钱包手机号
     assertions:
-      - fact: element_present
-        id: cn.gov.pbc.dcep:id/transfer_item_money_editable_amount_et
-      - fact: text_visible
-        value: 立即转钱
-      - fact: manual_check
-        value: 与授权金额精确相等且未选择其他资金来源
-  - stepId: name
-    intent: 点立即转钱，按提示填写收款人姓名首字并与掩码拼合核对
+      - fact: sit_check
+        value: 完整手机号准确，浙商银行是唯一选中机构
+  - stepId: exercise
+    intent: 确认查询结果并核对实名收款对象
     assertions:
-      - fact: text_contains
-        value: 姓名首字
-      - fact: manual_check
-        value: 显示姓名首字确认或已验证的实名对象，收款身份与测试库一致才允许继续
-  - stepId: debit
-    intent: 核对付款钱包、接收对象与获准金额后验密一次
+      - fact: sit_check
+        value: 进入实名收款人的本行转账草稿，号码及实名状态正确，金额为空
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
     assertions:
-      - fact: text_visible
-        value: 转钱包成功
-      - fact: manual_check
-        value: 金额、对象均正确，结果页显示转钱包成功。结果不明停止提交，核对付款侧流水
-  - stepId: receipt
-    intent: 回读双方余额，分别打开交易详情，对照交易时间和流水号
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: restore-phone
+    intent: 恢复实名方原手机号收款设置
     assertions:
-      - fact: manual_check
-        value: 付款侧减少和收款侧增加均等于获准金额，两端同一笔流水仅入账一次。按本次授权完成回转和余额核对
+      - fact: sit_check
+        value: 如临时开启，已恢复关闭并核实收款方钱包余额不变
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 双方均为项目已核实的 SIT 测试钱包，按登记资料核对完整收款标识
-    - 仅限授权的隔离 SIT 交易。付款前核对双方、币种、金额和剩余额度，先记账，结果不明先对账，不重复提交
-    - 标题指定匿名付款。使用同机构且有余额的匿名钱包，收款人为已核实的二类钱包
-  data:
-    amount: "@dcep-amount-small.amount"
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。核对实名收款方的允许手机号收款设置。若为关闭，将临时开启并在查询后恢复。只查本行转账草稿，不点立即转钱或付款。
+      仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

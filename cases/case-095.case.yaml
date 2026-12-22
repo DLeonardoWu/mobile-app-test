@@ -1,6 +1,6 @@
 schemaVersion: "1.0"
 id: CASE-095
-title: 筛选充钱包记录并检查指定订单的疑问入口
+title: 种类筛选与指定订单疑问入口
 app: cn.gov.pbc.dcep
 tags:
   - target
@@ -9,6 +9,7 @@ preconditions:
   app:
     state: keep
   requirements:
+    - B01 回归。筛选结果按原流水逐笔比对，反馈页核对钱包，返回详情复核同一凭证号
     - 已登录的同一测试钱包同时有转入和充钱包收入
     - 只查看反馈入口，禁止提交工单
 steps:

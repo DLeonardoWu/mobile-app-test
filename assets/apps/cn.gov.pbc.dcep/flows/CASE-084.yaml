@@ -1,0 +1,91 @@
+id: CASE-084
+app: cn.gov.pbc.dcep
+title: 本次新开匿名钱包注销并重登复核
+intent_steps:
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
+    assertions:
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: fresh
+    intent: 生成专用新号并核实名下注册页
+    assertions:
+      - fact: sit_check
+        value: 号码未见于本地登记，短信和注册须知对应同一号码，未进入存量账号
+  - stepId: register
+    intent: 按项目约定注册新号并核实空首页
+    assertions:
+      - fact: sit_check
+        value: 账号手机号匹配，注册后软钱包为零，尚无钱包卡片
+  - stepId: bank
+    intent: 展开全部运营机构，选择浙商银行
+    assertions:
+      - fact: sit_check
+        value: 钱包手机号掩码正确，浙商银行用户服务协议和个人信息保护政策均可见
+  - stepId: otp
+    intent: 同意开通并核实同号短信
+    assertions:
+      - fact: sit_check
+        value: 短信对象与新号一致，进入首次设置支付密码页面
+  - stepId: open
+    intent: 设置两次支付密码，核实开通结果
+    assertions:
+      - fact: sit_check
+        value: 出现开通成功，文案明确为浙商银行匿名钱包
+  - stepId: wallet
+    intent: 核对首页和钱包管理信息
+    assertions:
+      - fact: sit_check
+        value: 浙商银行匿名钱包、零余额、完整钱包编号与首页掩码一致
+  - stepId: list
+    intent: 重进软钱包列表核对唯一钱包
+    assertions:
+      - fact: sit_check
+        value: 仅一个钱包，机构与编号一致，已在首页展示
+  - stepId: eligible
+    intent: 核对注销前的资产、银行卡、快付和交易记录
+    assertions:
+      - fact: sit_check
+        value: 仅本次新号的唯一浙商银行匿名钱包，钱包及红包余额均为零，未绑卡、无快付签约和历史交易
+  - stepId: warning
+    intent: 阅读注销影响并检查倒计时
+    assertions:
+      - fact: sit_check
+        value: 注销对象是浙商银行钱包，已显示影响说明，倒计时期间按钮不可用
+  - stepId: gate
+    intent: 核对本次新钱包及继续按钮
+    assertions:
+      - fact: sit_check
+        value: 倒计时后仍在同一钱包注销页面，继续按钮已启用，未重复提交
+  - stepId: close
+    intent: 仅提交一次注销，检查机构返回和验密结果
+    assertions:
+      - fact: sit_check
+        value: 成功进入本次钱包的验密页，注销明确成功，无失败或繁忙提示
+  - stepId: after
+    intent: 检查首页和软钱包列表
+    assertions:
+      - fact: sit_check
+        value: 同一账号的首页和软钱包列表已无原钱包
+  - stepId: again
+    intent: 重新登录同一新号复核
+    assertions:
+      - fact: sit_check
+        value: 新号仍能登录，已注销钱包不可使用且不在列表内
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+assertions: []
+preconditions:
+  app:
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 隔离 SIT
+      单次新号。将注册新账号，按项目配置验证短信、设置口令并开立浙商银行四类钱包。仅检查本次新钱包，条件符合后提交一次注销申请，复查并重新登录。只注销钱包，保留新账号。完成后切回原账号。此操作有永久影响，不会删除原有钱包。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+observations: []
+schemaVersion: 2

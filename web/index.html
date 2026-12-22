@@ -164,6 +164,7 @@
   .manual-check { margin-top: 6px; color: var(--text2); line-height: 1.6; white-space: normal; }
 </style>
 <link rel="stylesheet" href="/panel.css">
+<link rel="stylesheet" href="/studio.css">
 </head>
 <body>
 <aside>
@@ -177,10 +178,14 @@
     <button data-tab="coverage">目标用例</button>
     <button data-tab="cases">工程用例</button>
     <button data-tab="batch">批量回归</button>
+    <button data-tab="studio">AI 自主测试</button>
     <button data-tab="reports">执行报告</button>
+    <button data-tab="review">脚本复核</button>
+    <button data-tab="team">多人协作</button>
     <span class="nav-caption">资源管理</span>
     <button data-tab="assets">资产库</button>
     <button data-tab="data">测试数据</button>
+    <button data-tab="devices">设备适配</button>
   </nav>
   <div class="sidefoot"><i></i> 本地工作区 <small>127.0.0.1</small></div>
 </aside>
@@ -190,14 +195,20 @@
   <button id="quickSearch" class="push" aria-label="搜索目标与工程用例" aria-keyshortcuts="Control+k">搜索用例</button>
   <span id="synced"></span><button id="refresh" title="重新读取当前页面" aria-label="刷新数据">刷新</button>
 </header>
+<section id="restoreNotice" role="status" aria-live="polite" aria-label="SIT 恢复核对" hidden></section>
 <main id="main"></main>
 </div>
 <dialog id="finder" aria-label="全局用例搜索">
  <section><div><input type="search" autocomplete="off" id="findText" placeholder="输入编号、用例名或模块" aria-label="搜索用例"><button class="chip" onclick="this.closest('dialog').close()">关闭</button></div>
  <div id="findList"></div><footer>↑ ↓ 选择　Enter 打开　Esc 关闭</footer></section>
 </dialog>
+<dialog id="sectionDialog" aria-labelledby="sectionName"></dialog>
+<div id="singleStatus" role="status" aria-live="polite" hidden></div>
 <div id="lightbox" onclick="this.classList.remove('show')"><img alt=""></div>
 
+<script src="/studio.js"></script>
+<script src="/team.js"></script>
+<script src="/quality.js"></script>
 <script src="/dashboard.js"></script>
 <script>
 /* ============ 基础工具 ============ */
@@ -212,6 +223,8 @@ const stalePanel = '当前面板服务版本较旧，请重启本项目的 Web �
 async function api(path) {
   const view=currentView;
   const headers=refreshRequested?{'X-Mtest-Refresh':'1'}:{};
+  if(path==='/api/data/local')headers['X-Mtest']='data';
+  if(path==='/api/device-probe')headers['X-Mtest']='inspect';
   const r = await fetch(path,{signal:navController?.signal,headers});
   if (r.status === 404 && ['/api/coverage', '/api/routes', '/api/batches'].includes(path)) throw new Error(stalePanel);
   if (!r.ok) { let e = ''; try { e = (await r.json()).error || ''; } catch {} throw new Error(e || ('HTTP ' + r.status)); }
@@ -293,7 +306,7 @@ function targetSpec(r) {
 }
 async function tabCoverage() {
   let data;
-  try { data = await api('/api/coverage'); } catch (e) { return fail(e); }
+  try { [data] = await Promise.all([api('/api/coverage'),loadSections()]); } catch (e) { return fail(e); }
   if (TAB !== 'coverage') return;
   if (!data) { main.innerHTML = hero('目标用例','尚未导入用例目录'); return; }
   const options = (label, values) => '<option value="">' + label + '</option>' +
@@ -301,13 +314,13 @@ async function tabCoverage() {
   const counts = data.counts;
   const scope = data.inScope ?? data.total;
   const rate = scope ? ((counts['通过'] + counts['失败']) * 100 / scope).toFixed(1) + '%' : '—';
-  main.innerHTML = hero('目标用例', '已完整判定 '+(counts['通过'] + counts['失败'])+' / '+scope+' 条 · 判定率 '+rate+'。展开用例查看操作步骤和验收条件。') +
+  main.innerHTML = hero('目标用例', '已完整判定 '+(counts['通过'] + counts['失败'])+' / '+scope+' 条 · 判定率 '+rate+'。探索记录业务步骤，编写脚本和预检分别统计。只有核实原表预期才记为验收通过。') +
     '<section class="card target-filters">'+targetHeader(data)+
-    '<div class="toolbar"><select class="mini" id="covStage" aria-label="沉淀状态">' + options('全部沉淀状态',data.rows.map(r=>r.stage)) +
+    '<div class="toolbar"><select class="mini" id="covProgress" aria-label="进度筛选"><option value="">全部进度</option><option value="explored">已探索业务步骤</option><option value="linked">范围内已关联脚本</option><option value="runnable">独立回归</option><option value="limited">限定范围回归</option><option value="packets">现金红包联调</option><option value="quickPay">钱包快付联调</option><option value="needsData">红包或快付待补凭证</option><option value="receiptMissing">独立回归待补历史凭证</option><option value="receiptReady">历史凭证已匹配待复跑</option><option value="noReplay">尚无自动回放记录</option><option value="autoBlocked">最近自动回放阻塞</option><option value="autoFailed">最近自动回放失败</option><option value="sit">SIT 专用回归</option><option value="pairs">限资金往返</option><option value="section">仅可分段</option><option value="manual">尚需人工</option></select><select class="mini" id="covStage"  aria-label="沉淀状态">' + options('全部沉淀状态',data.rows.map(r=>r.stage)) +
     '</select><select class="mini" id="covStatus" aria-label="核查结论" hidden>' + options('全部结论',Object.keys(counts)) +
     '</select><select class="mini" id="covBatch">' + options('全部批次',data.rows.map(r=>r.batch)) +
     '</select><select class="mini" id="covCategory">' + options('全部原因',data.rows.map(r=>r.category)) +
-    '</select><input id="covQuery" type="search" aria-label="搜索目标用例" class="search" placeholder="搜序号、模块、案例或原因"></div></section><div id="covRows"></div>';
+    '</select><input id="covQuery" type="search" aria-label="搜索目标用例" class="search" placeholder="搜序号、模块、案例或原因"></div><div id="covBlockers"></div></section><div id="covRows"></div>';
   function render() {
     document.querySelectorAll('#targetStates button').forEach(b=>{
       const selected=b.dataset.status===$('#covStatus').value;
@@ -315,35 +328,78 @@ async function tabCoverage() {
     });
     const q = $('#covQuery').value.trim().toLowerCase();
     const onlyLatest = $('#covLatest')?.checked;
-    const rows = data.rows.filter(r =>
+    const progress = $('#covProgress').value;
+    const baseRows = data.rows.filter(r =>
       (!onlyLatest || r.checked) &&
-      (!$('#covPending').checked || (!r.scriptId && r.status!=='暂跳')) &&
-      (!$('#covAdded')?.checked || r.added) &&
+      (progress!=='receiptMissing'||(r.canRun&&r.receiptCheck&&!r.receiptCheck.matched)) &&
+      (progress!=='receiptReady'||(r.canRun&&r.receiptCheck?.matched&&r.lastReplay?.result==='blocked')) &&
+      (progress!=='packets'||r.sampleCheck?.family==='现金红包') &&
+      (progress!=='quickPay'||r.sampleCheck?.family==='钱包快付') &&
+      (progress!=='needsData'||(r.sampleCheck&&!r.sampleCheck.matched)) &&
+      (progress!=='linked'||(r.scriptId&&r.status!=='暂跳')) &&
+      (progress!=='explored'||explored(r)) && (progress!=='runnable'||r.canRun) && (progress!=='noReplay'||(r.canRun&&!r.lastReplay)) && (progress!=='limited'||(r.canRun&&r.replayScope)) && (progress!=='autoBlocked'||(r.canRun&&r.lastReplay?.result==='blocked')) && (progress!=='autoFailed'||(r.canRun&&r.lastReplay?.result==='fail')) && (progress!=='sit'||(r.canRun&&r.sitEffect)) && (progress!=='pairs'||r.fundGroup) && (progress!=='section'||hasSection(r)) &&
+      (progress!=='manual'||(r.scriptId&&r.status!=='暂跳'&&!r.canRun&&!r.fundGroup&&!hasSection(r))) &&
+      (!$('#covPending').checked || r.stage==='待编写') &&
+      (!data.added || !$('#covAdded')?.checked || r.added) &&
       (!$('#covStage').value || r.stage === $('#covStage').value) &&
       (!$('#covStatus').value || r.status === $('#covStatus').value) &&
       (!$('#covBatch').value || r.batch === $('#covBatch').value) &&
       (!$('#covCategory').value || r.category === $('#covCategory').value) &&
       (!q || (/^\d+$/.test(q) ? Number(q) === r.number :
-        [r.id,r.module,r.feature,r.title,r.note,r.preflight,r.scriptId,r.script,r.prerequisite,r.entry,r.expected,...(r.steps||[])].some(s=>s?.toLowerCase().includes(q)))));
+        [r.id,r.module,r.feature,r.title,r.note,r.lastReplay?.blocker,r.lastReplay?.failure,r.merchantCheck,r.receiptCheck?.message,r.receiptCheck?.need,r.dependency?.group,r.dependency?.need,r.dependency?.snapshot,r.sampleCheck?.need,r.sampleCheck?.message,r.preflight,r.scriptId,r.script,r.replayScope,r.prerequisite,r.entry,r.expected,...(r.steps||[])].some(s=>s?.toLowerCase().includes(q)))));
+    const blocked = progress==='autoBlocked', failed = progress==='autoFailed';
+    const pending = $('#covPending').checked && !blocked && !failed;
+    const missing = progress==='receiptMissing';
+    const groupOf = r => missing ? r.receiptCheck.family : pending ? r.dependency?.group || '待分类' : (failed ? r.lastReplay?.failure : r.lastReplay?.blocker) || '其他待核实';
+    const groups = new Map();
+    if (blocked || failed || pending || missing) for (const r of baseRows) {
+      const key = groupOf(r);
+      groups.set(key,(groups.get(key)||0)+1);
+    }
+    if (!groups.has(targetFilters.covBlocker)) delete targetFilters.covBlocker;
+    const filter = targetFilters.covBlocker || '';
+    const rows = filter ? baseRows.filter(r=>groupOf(r)===filter) : baseRows;
+    const w = data.inventory;
+    const inventory = (pending || missing) && w ? `<div class="hint">浙商银行 SIT 登记钱包 ${w.total} 个 · 一类 ${w.first} · 二类 ${w.second} · 三类 ${w.third} · 四类 ${w.fourth} · 等级待核 ${w.unknown} · 境外 ${w.foreign}。${missing?'按待补的历史凭证分组。':'每条按首要条件分组。'}登记数不代表验收通过。</div>` : '';
+    const templates = missing ? '<div class="hint"><a class="chip" href="/api/receipts/template?id=all" download>下载全部空模板</a> 在本机填写后运行 <code>npm run receipts -- --check 文件路径</code> 核对。登记后刷新，选择“历史凭证已匹配待复跑”。</div>' : '';
+    $('#covBlockers').innerHTML = groups.size ? inventory + templates +
+      '<div class="filter-pills"><span class="hint">'+(missing?'凭证类型':pending?'待编写所需条件':failed?'最近失败原因':'最近阻塞原因')+'</span>'+[['',baseRows.length],...groups].map(([key,count])=>
+        `<button class="chip ${key===filter?'on':''}" aria-pressed="${key===filter}" data-blocker="${esc(key)}">${esc(key||'全部')} ${count}</button>`
+      ).join('')+'</div>' : '';
     const pager = pagerHtml('coverage', rows.length);
-    $('#covRows').innerHTML = '<div class="listwrap"><table><thead><tr><th>编号</th><th>目标用例</th><th>结论</th><th>真机证据或所缺条件</th><th>工程沉淀</th></tr></thead><tbody>' +
+    $('#covRows').innerHTML = '<div class="listwrap"><table><thead><tr><th>编号</th><th>目标用例</th><th>目标验收</th><th>真机证据或所缺条件</th><th>工程沉淀</th></tr></thead><tbody>' +
       slicePage('coverage', rows).map(r=> {
         const tone = {'通过':'pass','失败':'fail','部分验证':'blue','阻塞':'blocked'}[r.status] || 'none';
         return '<tr><td class="mono">'+esc(r.id)+'<div class="t-sub">行 '+r.line+'</div></td>' +
           '<td style="white-space:normal;width:26%">'+esc(r.title)+'<div class="t-sub">'+esc(r.module)+' / '+esc(r.grade)+' / '+esc(r.priority)+'</div>'+targetSpec(r)+'</td>' +
           '<td><span class="badge b-'+tone+'">'+esc(r.status)+'</span><div class="t-sub">'+esc(r.category)+'</div></td>' +
-          '<td style="white-space:normal;width:35%">'+esc(r.note)+'</td>' +
+          '<td style="white-space:normal;width:35%">'+esc(r.note)+
+          (r.dependency?'<div class="hint"><b>'+esc(r.dependency.group)+'</b>　'+esc(r.dependency.need)+(r.dependency.snapshot?' · '+esc(r.dependency.snapshot):'')+'</div>':'')+
+          (r.receiptCheck?'<div class="hint"><b>历史凭证核对</b>　'+esc(r.receiptCheck.message)+(r.receiptCheck.matched?'':' <a class="chip" href="/api/receipts/template?id='+encodeURIComponent(r.scriptId)+'" download>下载本条空模板</a>')+'</div>':'')+
+          (r.sampleCheck?'<div class="hint"><b>联调凭证</b>　'+esc(r.sampleCheck.need)+' · '+esc(r.sampleCheck.message)+'</div>':'')+
+          (r.merchantCheck?'<div class="hint"><b>商户凭证预检</b>　'+esc(r.merchantCheck)+'</div>':'')+'</td>' +
           '<td style="white-space:normal"><strong>'+esc(r.stage)+'</strong>'+
           (r.scriptId?'<div><button class="chip" data-script="'+esc(r.scriptId)+'">'+esc(r.scriptId)+' 详情</button></div>':'')+
+          (r.fundGroup?runControl({app:r.app,id:r.scriptId,fundGroup:r.fundGroup}):r.canRun?runControl({app:r.app,id:r.scriptId,singleWeb:true,sedimented:true,sitEffect:r.sitEffect}):hasSection(r)?partButton(sectionById.get(r.scriptId)):'')+
+          (r.canRun&&r.replayScope?'<div class="hint">'+esc(r.replayScope)+'</div>':'')+
           (r.priorChecks?.length ? '<div class="t-sub">已关联历史人工验收</div>' : '')+
-          (r.runs ? '<div class="hint">工程记录 '+r.runs+' 次 · 最近 '+badge(r.lastResult)+'</div>' : '')+
+          (r.lastReplay ? '<div class="hint">最近自动回放 '+badge(r.lastReplay.result)+(r.lastReplay.blocker||r.lastReplay.failure?' · '+esc(r.lastReplay.blocker||r.lastReplay.failure):'')+' <button class="chip" data-latest-replay="'+esc(r.lastReplay.runId)+'" data-ref="'+esc(r.scriptId)+'">步骤报告</button></div>':r.canRun?'<div class="hint">尚无自动回放记录</div>':'')+
+          (r.runs ? '<div class="hint">工程记录 '+r.runs+' 次'+(r.lastSource!=='replay'?' · 最近'+(r.lastSource==='manual'?'人工':'记录')+' '+badge(r.lastResult):'')+'</div>' : '')+
           (r.stage!=='预检通过'&&r.scriptId?'<div class="hint">'+esc(r.preflight)+'</div>':'')+
           (r.conflict?'<div class="hint">同号脚本　'+esc(r.conflict)+'</div>':'')+'</td></tr>';
       }).join('') + (rows.length ? '' : '<tr><td colspan="5">没有符合条件的案例</td></tr>') +
       '</tbody></table></div>' + pager;
   }
   rerender = render;
+  $('#covBlockers').onclick = e => {
+    const button=e.target.closest('button[data-blocker]');
+    if(!button)return;
+    targetFilters.covBlocker=button.dataset.blocker;
+    LS.coverage.page=1; render();
+  };
   $('#covRows').onclick = e => {
+    const replay=e.target.closest('[data-latest-replay]');
+    if(replay)return showReport(replay.dataset.latestReplay,replay.dataset.ref);
     const script = e.target.closest('[data-script]');
     if (script) showCaseDetail(script.dataset.script);
   };
@@ -351,21 +407,43 @@ async function tabCoverage() {
     const btn=e.target.closest('button');
     if(btn) { $('#covStatus').value=btn.dataset.status; $('#covStatus').oninput(); }
   };
-  for (const id of ['covPending','covAdded','covLatest','covStage','covStatus','covBatch','covCategory','covQuery']) {
+  for (const id of ['covProgress','covPending','covAdded','covLatest','covStage','covStatus','covBatch','covCategory','covQuery']) {
     const control = $('#'+id);
     if (!control) continue;
     const prop = control.type === 'checkbox' ? 'checked' : 'value';
-    if (id in targetFilters) control[prop] = targetFilters[id];
+    if (id in targetFilters && !control.disabled) control[prop] = targetFilters[id];
     control.oninput = () => { targetFilters[id] = control[prop]; LS.coverage.page = 1; render(); };
   }
   render();
 }
 
-let caseScope = 'all';
+let caseScope = 'all', linkedById = new Map();
+function needsAcceptance(row) {
+  const target=linkedById.get(row.id);
+  return !!target && row.lastResult==='pass' && target.status!=='通过' && target.status!=='暂跳';
+}
+function targetReview(target) {
+  if(!target) return '<div class="card hint">该脚本没有关联的原表目标，仅统计工程执行结果。</div>';
+  return `<section class="card acceptance">
+    <h3>目标验收 <span class="badge ${target.status==='通过'?'b-pass':target.status==='失败'?'b-fail':'b-blocked'}">${esc(target.status)}</span>
+      <button class="text-action push" onclick="goTargets({covQuery:'${Number(target.number)}'})">查看 ${esc(target.id)} ${icon('arrow',14)}</button></h3>
+    <div class="accept-compare"><div><strong>原表预期</strong><p>${esc(target.expected)}</p></div><div><strong>核查依据</strong><p>${esc(target.note)}</p></div></div>
+    ${target.dependency ? `<div class="hint"><b>验收条件 · ${esc(target.dependency.group)}</b>　${esc(target.dependency.need)} ${esc(target.dependency.snapshot||'')}</div>` : ''}
+    ${target.receiptCheck ? `<div class="hint"><b>历史凭证核对</b>　${esc(target.receiptCheck.need)} · ${esc(target.receiptCheck.message)}</div>` : ''}
+    ${target.sampleCheck ? `<div class="hint"><b>联调凭证</b>　${esc(target.sampleCheck.need)} · ${esc(target.sampleCheck.message)}</div>` : ''}
+    <div class="hint">工程执行只核对脚本中的断言。完成目标验收还需核实原表的操作步骤和预期结果。</div>
+    </section>`;
+}
 function openPrior() { goCases('prior'); }
-const scopeNames = {all:'全部工程用例',attention:'失败或阻塞',running:'进行中',prior:'有历史验收',onlyPrior:'仅有历史验收',missing:'无关联记录',
+const scopeNames = {all:'全部工程用例',runnable:'可独立回归',pairs:'限资金往返',section:'仅可分段',gap:'脚本通过但目标未通过',linked:'已关联目标',unlinked:'未关联目标',attention:'失败或阻塞',running:'进行中',prior:'有历史验收',onlyPrior:'仅有历史验收',missing:'无关联记录',
   notRun:'脚本未执行',pass:'最近通过',fail:'最近失败',blocked:'最近阻塞'};
 function caseMatches(row) {
+  if (caseScope === 'pairs') return !!row.fundGroup;
+  if (caseScope === 'section') return !row.fundGroup&&!singleEligible(row)&&sectionById.has(row.id);
+  if (caseScope === 'runnable') return singleEligible(row);
+  if (caseScope === 'gap') return needsAcceptance(row);
+  if (caseScope === 'linked') return linkedById.has(row.id);
+  if (caseScope === 'unlinked') return !linkedById.has(row.id);
   const hasEvidence = !!row.priorChecks?.length;
   if (caseScope === 'attention') return ['fail','blocked'].includes(row.lastResult);
   if (caseScope === 'prior') return hasEvidence;
@@ -382,7 +460,9 @@ function evidenceCard(rows) {
 }
 async function tabCases() {
   loading();
-  try { casesCache = await api('/api/cases'); } catch (e) { return fail(e); }
+  const [cases,targets] = await Promise.all([api('/api/cases'),api('/api/coverage'),loadSections()]);
+  casesCache=cases;
+  linkedById=new Map((targets?.rows||[]).filter(r=>r.scriptId).map(r=>[r.scriptId,r]));
   renderCases();
 }
 function appChips(apps, cur, fn) {
@@ -398,28 +478,34 @@ function renderCases() {
     (!q || [c.id, c.title, c.app, c.file].some(v => String(v || '').toLowerCase().includes(q))));
   const pager = pagerHtml('cases',rows.length);
   const page = slicePage('cases', rows);
-  main.innerHTML = hero('工程用例', '当前 '+rows.length+' / '+casesCache.length+' 个脚本，含通用用例。最近结果按执行报告统计，历史验收单独标记。') +
+  main.innerHTML = hero('工程用例', '当前 '+rows.length+' / '+casesCache.length+' 个脚本。最近执行包括手工与回放。目标验收按原表单独判定。') +
+    '<div class="case-tools"><button class="chip" onclick="goCases(\'linked\')">已关联目标 '+linkedById.size+'</button>'+
+    '<button class="chip" onclick="goCases(\'unlinked\')">未关联目标 '+(casesCache.length-linkedById.size)+'</button>'+
+    '<button class="chip" id="showGap" onclick="goCases(\'gap\')">脚本通过但目标未通过 '+casesCache.filter(needsAcceptance).length+'</button>'+
+    '<button class="chip" onclick="goCases(\'runnable\')">独立回归 '+casesCache.filter(singleEligible).length+'</button>'+
+    '<button class="chip" onclick="goCases(\'pairs\')">限资金往返 '+casesCache.filter(c=>c.fundGroup).length+'</button>'+
+    '<button class="chip" onclick="goCases(\'section\')">仅可分段 '+casesCache.filter(c=>!c.fundGroup&&sectionById.has(c.id)&&!singleEligible(c)).length+'</button>'+
+    '<span class="hint">执行会操作唯一在线的测试机。涉及可恢复变更时先显示影响范围。</span></div>' +
     '<div class="toolbar">' + appChips(apps, caseApp, 'pickCaseApp') +
       '<select class="mini" id="caseScope" aria-label="执行及历史验收筛选">'+Object.entries(scopeNames).map(([k,t])=>
         '<option value="'+k+'" '+(caseScope===k?'selected':'')+'>'+t+'</option>').join('')+'</select>'+
       '<input class="search" type="search" aria-label="搜索工程用例" id="q" placeholder="搜 ID / 标题 / 文件名…" value="' + esc(caseQ) + '"><button class="chip" onclick="goCases()">清空条件</button></div>' +
     '<div class="listwrap"><table><thead><tr>' +
-      '<th style="width:74px">最近结果</th><th style="width:100px">ID</th><th>标题</th>' +
-      '<th style="width:100px">回放预检</th><th style="width:76px" class="num">步骤</th><th style="width:76px" class="num">断言</th>' +
-      '<th style="width:82px" class="num">执行</th><th style="width:150px">最近执行</th>' +
+      '<th>最近执行</th><th>脚本 ID</th><th>标题</th><th>目标验收</th>' +
+      '<th>回放预检</th><th class="num">次数</th><th>最近时间</th><th>单条执行</th>' +
     '</tr></thead><tbody>' +
     (page.length ? page.map(c =>
       '<tr class="click" tabindex="0" onclick="showCaseDetail(\'' + esc(c.id) + '\')">' +
-        '<td>' + badge(c.lastResult) + (c.priorChecks?.length?'<div class="t-sub">历史验收</div>':'') + '</td>' +
+        '<td>' + badge(c.lastResult) + (c.runs?'<div class="t-sub">'+esc(sourceNames[c.lastSource]||sourceNames.unknown)+'</div>':'') + (c.priorChecks?.length?'<div class="t-sub">历史验收</div>':'') + '</td>' +
         '<td class="mono">' + esc(c.id) + '</td>' +
-        '<td><div class="t-title">' + esc(c.title) + '</div><div class="t-sub">' + esc(c.file) + '</div></td>' +
+        '<td><div class="t-title">' + esc(c.title) + '</div><div class="t-sub">' + c.steps + ' 步 · ' + c.assertions + ' 条断言</div></td>' +
+        '<td>' + (linkedById.has(c.id)?esc(linkedById.get(c.id).status):'<span class="hint">无关联</span>') + '</td>' +
         '<td>' + (!c.sedimented ? '<span class="badge b-none">无流程</span>' : c.manualChecks
           ? '<span class="badge b-purple">需人工核对</span>' : c.replayErrors.length
           ? '<span class="badge b-blocked" title="' + esc(c.replayErrors.join('；')) + '">需补齐</span>'
           : '<span class="badge b-blue">检查通过</span>') + '</td>' +
-        '<td class="num">' + c.steps + '</td><td class="num">' + c.assertions + '</td>' +
         '<td class="num">' + (c.runs || '—') + '</td>' +
-        '<td class="t-sub">' + esc(fmtTime(c.lastTime) || '—') + '</td>' +
+        '<td class="t-sub">' + esc(fmtTime(c.lastTime) || '—') + '</td><td>'+runControl(c,true)+'</td>' +
       '</tr>').join('') : '<tr><td colspan="8"><div class="empty">没有匹配的用例</div></td></tr>') +
     '</tbody></table></div>' + pager;
   $('#caseScope').onchange = e => { caseScope = e.target.value; LS.cases.page = 1; renderCases(); };
@@ -440,10 +526,12 @@ function pickCaseApp(a) { caseApp = a; LS.cases.page = 1; renderCases(); }
 /* ============ 用例详情（调用链） ============ */
 async function loadCaseDetail(caseId) {
   loading();
-  let d;
-  try { d = await api('/api/case-detail?caseId=' + encodeURIComponent(caseId)); } catch (e) { return fail(e); }
+  const [d,targets]=await Promise.all([api('/api/case-detail?caseId=' + encodeURIComponent(caseId)),api('/api/coverage'),loadSections()]);
+  const target=targets?.rows.find(row=>row.scriptId===caseId);
   const c = d.case || {};
   const flow = d.flow;
+  const control={...c,sitEffect:target?.sitEffect,singleWeb:c.raw?.tags?.some(t=>['single-web','batch-web'].includes(t)),
+    sedimented:!!flow,manualChecks:!!c.raw?.steps?.some(s=>s.expect?.some(a=>a.type==='manualCheck')),replayErrors:d.replayErrors};
   const steps = (c.raw && c.raw.steps) || [];
   const pre = (c.raw && c.raw.preconditions) || {};
   const chain =
@@ -475,7 +563,7 @@ async function loadCaseDetail(caseId) {
       (s.input ? '<div class="in">输入：<code>' + esc(s.input.type || '') + '</code>' + (s.input.ref ? ' ref=<code>' + esc(s.input.ref) + '</code>' : '') + (s.input.keyboard ? ' 键盘=<code>' + esc(s.input.keyboard) + '</code>' : '') + '</div>' : '') +
       (s.expect||[]).map(e=>e.type === 'manualCheck'
         ? '<div class="manual-check"><span class="badge b-purple">人工核对</span> '+esc(e.text)+'</div>'
-        : '<div class="manual-check"><span class="badge b-blue">'+esc(e.type)+'</span> '+esc(e.text||e.id||e.activity||e.prefix||e.desc||'')+(e.format?' · '+esc(e.format):'')+'</div>').join('') +
+        : '<div class="manual-check"><span class="badge b-blue">'+esc(e.type==='sitCheck'?'SIT 自动核对':e.type)+'</span> '+esc(e.text||e.id||e.activity||e.prefix||e.desc||'')+(e.format?' · '+esc(e.format):'')+'</div>').join('') +
     '</div></div>').join('');
 
   const dataHtml = (d.data || []).length
@@ -500,12 +588,14 @@ async function loadCaseDetail(caseId) {
 
   main.innerHTML = (TAB === 'coverage' ? crumb('目标用例', 'coverage') : crumb('工程用例', 'cases')) +
     hero(c.id, (c.title || '') + (c.app ? ' · ' + c.app : '')) +
+    '<div class="case-tools">'+runControl(control)+(singleEligible(control)?'<span class="hint">直接在唯一在线测试机执行本条脚本，请先确认起始页。按步骤保存截图。</span>':'')+'</div>'+
+    (sectionById.has(c.id)?sectionHistory(sectionById.get(c.id)):'')+
     '<div class="stats">' + statCard('步骤', steps.length) + statCard('断言', c.assertions || 0) +
       statCard('执行次数', (d.runs || []).length) +
-      statCard('通过', (d.runs || []).filter(r => r.result === 'pass').length, 'good') +
-      statCard('阻塞', (d.runs || []).filter(r => r.result === 'blocked').length, 'warn') +
-      statCard('失败', (d.runs || []).filter(r => r.result === 'fail').length, 'bad') + '</div>' +
-    evidenceCard(d.priorChecks) +
+      statCard('通过次数', (d.runs || []).filter(r => r.result === 'pass').length, 'good') +
+      statCard('阻塞次数', (d.runs || []).filter(r => r.result === 'blocked').length, 'warn') +
+      statCard('失败次数', (d.runs || []).filter(r => r.result === 'fail').length, 'bad') + '</div>' +
+    targetReview(target) + evidenceCard(d.priorChecks) +
     (pre.requirements?.length ? '<div class="card"><h3>执行前提</h3><ul>'+pre.requirements.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>' : '') +
     '<div class="card"><h3>回放预检</h3><div class="hint">' +
       (d.replayErrors.length ? d.replayErrors.map(esc).join('<br>') : '静态检查通过，运行时仍需核对设备与初始状态。') + '</div></div>' +
@@ -671,53 +761,104 @@ async function loadPageDetail(app, page) {
 
 /* ============ 数据 ============ */
 const fieldLabels = new Map(Object.entries({
+  name:'姓名',idCard:'证件号码',phone:'手机号',walletId:'钱包编号',bank:'银行',balance:'登记余额',cardNo:'银行卡号',
+  claimedLevel:'申报等级',loginPwd:'登录密码',payPwd:'支付密码',smsCode:'短信验证码',extraNote:'补充说明',
+  softWallets:'软钱包',bankCard:'银行卡',otherCards:'其他卡',boundCards:'已绑卡',nameFirstChar:'姓氏首字',
+  receiverNote:'收款人备注',amount:'金额',code:'代码',table:'键盘表',activity:'页面',text:'文本',serial:'设备序列号',
+  model:'设备型号',screen:'分辨率',android:'Android 版本',walletTail:'钱包尾号',walletState:'钱包状态',freshRun:'开立记录',
   walletLevel:'钱包等级', boundCardCount:'已绑卡数', autoTopupCount:'已开随用随充的卡数',
   quickPayCount:'已开快付商户数', walletCheckedAt:'钱包核对日期'
 }));
 let dataCache = null, dataEnv = '', dataKind = '', dataTag = '', multiCard = false;
+let dataQuery='', hideData=false;
 async function tabData() {
   loading();
   try {
-    const [main, tags] = await Promise.all([api('/api/data'), api('/api/datatags')]);
-    dataCache = { items: main.items || [], refs: main.refs || { byId: {} }, tags: tags || [] };
+    const [main, tags] = await Promise.all([api('/api/data/local'), api('/api/datatags')]);
+    dataCache = { items: main.items || [], refs: main.refs || { byId: {} }, tags: tags || [], defaults:main.defaults||{} };
   } catch (e) { return fail(e); }
   renderData();
 }
+function dataValue(key,value) {
+  if(value==null || value==='')return '—';
+  if(hideData)return '<span class="hint">••••</span>';
+  return '<span class="data-value"><span class="mono">'+esc(value)+'</span>'+
+    '<button type="button" class="copy-field" aria-label="复制'+esc(fieldLabels.get(key)||key)+'">复制</button></span>';
+}
+async function copyDataField(btn){
+  const text=btn.previousElementSibling;
+  try {
+    await navigator.clipboard.writeText(text.textContent);
+    btn.textContent='已复制';
+  } catch {
+    if(!text.isConnected)return;
+    const range=document.createRange();
+    range.selectNodeContents(text);
+    const selection=window.getSelection();
+    selection.removeAllRanges();selection.addRange(range);
+    btn.textContent='请手动复制';
+  }
+  setTimeout(()=>{btn.textContent='复制';},1800);
+}
 function renderData() {
   rerender=renderData;
-  const { items, refs, tags } = dataCache;
+  const { items, tags, defaults } = dataCache;
   const kinds = [...new Set(items.map(i => i.kind))];
-  const filtered = items.filter(i =>
-    (!multiCard || (i.kind === 'account' && Number(i.fields?.boundCardCount) >= 2)) &&
-    (!dataEnv || i.env === dataEnv) && (!dataKind || i.kind === dataKind) &&
-    (!dataTag || (i.tags || []).includes(dataTag)));
-  const pager = pagerHtml('data',filtered.length);
-  const page = slicePage('data', filtered);
-  main.innerHTML = hero('测试数据', '账号 / 钱包 / 收款人 / 金额 / 键盘 / 设备 · 带引用计数') +
+  main.innerHTML = '<div class="headline">'+hero('测试数据','本机登记值 · 账号实际配置以各条记录为准')+
+    '<button class="chip push" id="toggleData">'+(hideData?'显示明文':'隐藏字段')+'</button></div>'+
+    (Object.keys(defaults).length?'<div class="data-defaults"><strong>统一测试约定</strong>'+
+      Object.entries(defaults).map(([key,value])=>'<div>'+esc(fieldLabels.get(key)||key)+dataValue(key,value)+'</div>').join('')+'</div>':'')+
+    '<div class="toolbar"><input class="search" type="search" id="dataQuery" autocomplete="off" aria-label="搜索测试数据" placeholder="搜账号、手机号、钱包尾号、卡号或备注…" value="'+esc(dataQuery)+'">'+
+    '<button class="chip" id="clearData">清空条件</button><span class="hint" aria-live="polite" id="dataCount"></span></div>'+
     '<div class="toolbar">' +
       '<button class="chip' + (multiCard ? ' on' : '') + '" id="multiCard" aria-pressed="'+multiCard+'" onclick="multiCard = !multiCard; LS.data.page = 1; renderData()">已核实多卡</button>' +
       '<div class="seg">' + ['', 'stable', 'sit'].map(e => '<button class="' + (dataEnv === e ? 'on' : '') + '" onclick="pickEnv(\'' + e + '\')">' + (e || '全部环境') + '</button>').join('') + '</div>' +
-      '<div class="chipbar">' + [''].concat(kinds).map(k => '<button class="chip' + (dataKind === k ? ' on' : '') + '" onclick="pickKind(\'' + esc(k) + '\')">' + esc(k || '全部类型') + '</button>').join('') + '</div>' +
+      '<div class="chipbar">' + [''].concat(kinds).map(k => '<button class="chip' + (dataKind === k ? ' on' : '') + '" data-kind="' + esc(k) + '">' + esc(k || '全部类型') + '</button>').join('') + '</div>' +
     '</div>' +
     '<div class="toolbar"><div class="chipbar">' +
       '<button class="chip' + (dataTag === '' ? ' on' : '') + '" onclick="pickDataTag(\'\')">全部标签 ' + items.length + '</button>' +
-      tags.map(t => '<button class="chip' + (dataTag === t.tag ? ' on' : '') + '" onclick="pickDataTag(\'' + esc(t.tag) + '\')" title="' + esc(t.desc || '') + '">' + esc(t.tag) + ' ' + t.count + '</button>').join('') +
+      tags.map(t => '<button class="chip' + (dataTag === t.tag ? ' on' : '') + '" data-tag="' + esc(t.tag) + '" title="' + esc(t.desc || '') + '">' + esc(t.tag) + ' ' + t.count + '</button>').join('') +
     '</div></div>' +
     '<div class="card" style="padding:12px 16px"><div class="hint">' +
       tags.filter(t => t.desc).map(t => '<b>' + esc(t.tag) + '</b> ' + esc(t.desc)).join(' · ') +
       '　（未打标签的条目在卡片里显示「无标签」）</div></div>' +
-    '<div class="scroll" >' + page.map(d => {
+    '<div id="dataRows"></div>';
+  $('#toggleData').onclick=()=>{hideData=!hideData;dataQuery='';LS.data.page=1;renderData();};
+  $('#clearData').onclick=()=>{dataQuery=dataEnv=dataKind=dataTag='';multiCard=false;LS.data.page=1;renderData();};
+  $('#dataQuery').oninput=e=>{dataQuery=e.target.value;LS.data.page=1;renderDataRows();};
+  $('.pane-body').onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b)return;
+    if(b.classList.contains('copy-field'))copyDataField(b);
+    if(b.hasAttribute('data-kind'))pickKind(b.dataset.kind);
+    if(b.hasAttribute('data-tag'))pickDataTag(b.dataset.tag);
+  };
+  renderDataRows();
+}
+function renderDataRows() {
+  const {items,refs}=dataCache;
+  const query=dataQuery.trim().toLowerCase();
+  const filtered=items.filter(i=>
+    (!multiCard || (i.kind==='account' && i.verified && !i.skip && Number(i.fields?.boundCardCount)>=2)) &&
+    (!dataEnv || i.env===dataEnv) && (!dataKind || i.kind===dataKind) &&
+    (!dataTag || i.tags.includes(dataTag)) &&
+    (!query || [i.id,i.sample,i.kind,...i.tags,...(hideData?[]:[i.note,i.skipReason,...Object.values(i.fields||{})])]
+      .some(v=>String(v??'').toLowerCase().includes(query))));
+  const pager=pagerHtml('data',filtered.length);
+  const page=slicePage('data',filtered);
+  $('#dataCount').textContent='匹配 '+filtered.length+' / '+items.length+' 条';
+  $('#dataRows').innerHTML=page.length?page.map(d => {
       const used = refs.byId[d.id] || { cases: [], flows: [] };
       const fields = Object.entries(d.fields || {});
       return '<div class="card"><h3><span class="badge b-blue">' + esc(d.kind) + '</span>' +
         '<span class="mono">' + esc(d.id) + '</span>' +
-        (d.verified ? '<span class="badge b-pass">已核实</span>' : '<span class="badge b-blocked">未核实</span>') +
+        (d.sample ? '<span class="badge b-blue">协作代号 '+esc(d.sample)+'</span>' : '') +
+        (d.skip ? '<span class="badge b-fail">不使用</span>' : d.verified ? '<span class="badge b-pass">已核实</span>' : '<span class="badge b-blocked">未核实</span>') +
         (d.env ? '<span class="badge b-gray">' + esc(d.env) + '</span>' : '') +
         '<span class="sub" style="margin-left:auto">被引用 ' + (used.cases.length + used.flows.length) + ' 处</span></h3>' +
-        (d.note ? '<div class="hint" style="margin-bottom:8px">' + esc(d.note) + '</div>' : '') +
+        (!hideData && (d.note||d.skipReason) ? '<div class="hint data-note">' + esc([d.note,d.skipReason].filter(Boolean).join(' · ')) + '</div>' : '') +
         '<table class="kv">' + fields.map(([k, v]) => {
-          const shown = v;
-          return '<tr><td>' + esc(fieldLabels.get(k) || k) + '</td><td class="mono">' + esc(shown ?? '—') + '</td></tr>';
+          return '<tr><td title="'+esc(k)+'">' + esc(fieldLabels.get(k) || k) + '</td><td>' + dataValue(k,v) + '</td></tr>';
         }).join('') + '</table>' +
         '<div class="taglist" style="margin-top:8px">' +
           ((d.tags || []).length ? d.tags.map(t => '<span class="badge b-gray">' + esc(t) + '</span>').join('') : '<span class="badge b-none">无标签</span>') +
@@ -726,32 +867,34 @@ function renderData() {
           used.cases.map(c => '<span class="badge b-blue">' + esc(c) + '</span>').join(' ') +
           (used.flows.length ? ' · 流程 ' + used.flows.map(f => '<span class="badge b-purple">' + esc(f) + '</span>').join(' ') : '') + '</div>' : '') +
         '</div>';
-    }).join('') + '</div>' + pager;
+    }).join('') + pager : '<div class="empty">没有匹配数据，试试清空条件或更换关键词。</div>';
 }
 function pickEnv(e) { dataEnv = e; LS.data.page = 1; renderData(); }
 function pickKind(k) { dataKind = k; LS.data.page = 1; renderData(); }
 function pickDataTag(t) { dataTag = t; LS.data.page = 1; renderData(); }
 
 /* ============ 报告 ============ */
-let timelineCache = null, tlDay = '', tlResult = '', tlQuery = '';
+let timelineCache = null, tlDay = '', tlResult = '', tlQuery = '', tlEvidence='';
 async function tabReports() {
-  timelineCache = await api('/api/timeline');
+  const [timeline,funds] = await Promise.all([api('/api/timeline'),api('/api/sit-funds'),loadSections()]);
+  timelineCache=timeline;
   const dates = new Set(timelineCache.map(day=>day.date));
   if (tlDay) dates.add(tlDay);
-  main.innerHTML = hero('执行报告','按执行次数统计，打开记录查看步骤、断言和截图。') +
+  main.innerHTML = hero('执行报告','每条记录对应一次执行，同一脚本可有多次记录。打开查看步骤、断言和截图。') + fundsSummary(funds) + sectionHistory() +
     '<div class="card"><div class="toolbar"><select class="mini" id="reportDay" aria-label="执行日期">' +
     '<option value="">全部日期</option>' + [...dates].sort().reverse().map(date=>'<option>'+esc(date)+'</option>').join('') +
-    '</select><input class="search" type="search" id="reportQuery" placeholder="搜索编号、用例名或执行 ID" aria-label="搜索报告">'+
+    '</select><select class="mini" id="reportShots" aria-label="截图筛选"><option value="">全部证据</option><option value="gaps">需补图或复核</option><option value="complete">已执行步骤图齐</option><option value="partial">部分缺图</option><option value="fallback">使用较早画面</option><option value="with">有截图</option><option value="without">无截图</option></select><input class="search" type="search" id="reportQuery"  placeholder="搜索编号、用例名或执行 ID" aria-label="搜索报告">'+
     '<button class="text-action" id="clearReports">清空条件</button></div>'+
     '<div class="filter-pills" id="reportStates"></div><div id="reportList"></div></div>';
   const day=$('#reportDay'), query=$('#reportQuery');
+  const shots=$('#reportShots'); shots.value=tlEvidence;
   day.value=tlDay; query.value=tlQuery;
   function update() {
-    tlDay=day.value; tlQuery=query.value; LS.timeline.page=1;
+    tlDay=day.value; tlQuery=query.value; tlEvidence=shots.value; LS.timeline.page=1;
     renderReports();
   }
-  day.onchange=query.oninput=update;
-  $('#clearReports').onclick=()=>{day.value=query.value=tlResult='';update();};
+  shots.onchange=day.onchange=query.oninput=update;
+  $('#clearReports').onclick=()=>{shots.value=day.value=query.value=tlResult='';update();};
   $('#reportStates').onclick=e=>{
     const btn=e.target.closest('button');
     if(btn){tlResult=btn.dataset.result;update();}
@@ -763,15 +906,29 @@ async function tabReports() {
   rerender=renderReports;
   renderReports();
 }
+function matchImages(r){
+  if(!tlEvidence)return true;
+  if(tlEvidence==='with')return r.shots>0;
+  if(tlEvidence==='without')return !r.shots;
+  if(tlEvidence==='gaps')return r.missing>0||r.fallback>0;
+  if(tlEvidence==='fallback')return r.fallback>0;
+  return r.evidence===tlEvidence;
+}
+function imageLabel(r){
+  if(!r.steps)return '未执行步骤';
+  if(r.missing)return r.shots+'/'+r.steps+' · 缺图 '+r.missing;
+  return (r.fallback?'需复核 ':'图齐 ')+r.shots+'/'+r.steps;
+}
 function renderReports() {
   const q=tlQuery.trim().toLowerCase();
   const flat=timelineCache.filter(d=>!tlDay||d.date===tlDay).flatMap(d=>
-    d.runs.filter(r=>!q||[r.name,r.caseId,r.runId].some(x=>x?.toLowerCase().includes(q)))
+    d.runs.filter(r=>matchImages(r)&&(!q||[r.name,r.caseId,r.runId].some(x=>x?.toLowerCase().includes(q))))
       .map(r=>({...r,date:d.date})));
   const states=[['','全部'],...results.slice(0,3)];
   $('#reportStates').innerHTML=states.map(([key,name])=>
     `<button class="chip ${tlResult===key?'on':''}" aria-pressed="${tlResult===key}" data-result="${key}">${name} <b>${key?flat.filter(r=>r.result===key).length:flat.length}</b></button>`).join('');
   const filtered=tlResult?flat.filter(r=>r.result===tlResult):flat;
+  $('#reportStates').insertAdjacentHTML('beforeend',`<span class="hint push">当前 ${filtered.length} 次 · 已执行步骤图齐 ${filtered.filter(r=>r.evidence==='complete').length} · 需补图或复核 ${filtered.filter(r=>r.missing||r.fallback).length}</span>`);
   const pager=pagerHtml('timeline',filtered.length);
   const byDate=new Map();
   for(const r of slicePage('timeline',filtered)){
@@ -782,6 +939,8 @@ function renderReports() {
     `<div class="dayhead"><span class="dt">${esc(date)}</span><span class="ln"></span><span>本页 ${runs.length} 条</span></div>`+
     runs.map(r=>`<button class="runrow" data-run="${esc(r.runId)}" data-case="${esc(r.caseId)}">
       ${badge(r.result)}<b class="mono">${esc(r.caseId)}</b><span class="nm">${esc(r.name)}</span>
+      <span class="hint report-kind">${esc(sourceNames[r.source]||sourceNames.unknown)}</span>
+      <span class="shot-tag ${r.evidence==='complete'?'has-shots':r.steps?'shot-warning':''}" title="附件数 / 已执行步骤数">${imageLabel(r)}</span>
       <span class="tm">${esc(fmtTime(r.time).slice(11))}</span>${icon('right',15)}</button>`).join('')).join('');
   $('#reportList').innerHTML=content?content+pager:'<div class="empty">没有符合条件的记录</div>';
 }
@@ -792,24 +951,38 @@ async function loadReport(runId, caseId) {
   try { r = await api('/api/report?runId=' + encodeURIComponent(runId)); } catch (e) { return fail(e); }
   const meta = r.meta || {};
   const steps = r.steps || [];
-  main.innerHTML = (TAB === 'batch' ? crumb('批量回归','batch') : crumb(caseId || '报告', caseId ? 'case:' + caseId : 'reports')) +
-    hero(meta.name || runId, fmtTime(meta.startedAt) + ' · ' + steps.length + ' 步') +
+  const shots=steps.filter(s=>s.shot);
+  const evidence=r.images;
+  const gaps=steps.filter(s=>!s.shot||s.shotFallback);
+  main.innerHTML = (TAB === 'batch' ? crumb('批量回归','batch') : meta.caseId?.startsWith('CHECK-') ? crumb('分段检查记录','reports') : crumb(caseId || '报告', caseId ? 'case:' + caseId : 'reports')) +
+    hero(meta.name || runId, (meta.caseId ? meta.caseId+' · ' : '') + fmtTime(meta.startedAt) + ' · ' + steps.length + ' 步' + (meta.caseId?.startsWith('CHECK-')?' · 只计分段结果，不代表完整目标验收。':'')) +
+    (meta.result!=='running'&&/^(?:CASE-|AI-|CHECK-)/.test(meta.caseId||'') ? '<div class="work-publish"><button class="chip" id="shareReport" data-id="'+esc(runId)+'" onclick="shareTeamReport(this)">共享脱敏报告</button><span aria-live="polite"></span></div>':'') +
     '<div class="card"><h3>总览</h3><table class="kv">' +
       '<tr><td>结果</td><td>' + badge(meta.result) + '</td></tr>' +
+      (evidence?'<tr><td>截图证据</td><td><span class="badge '+(evidence.evidence==='complete'?'b-pass':'b-blocked')+'">'+imageLabel(evidence)+'</span> 缺图 '+evidence.missing+' 步 · 较早画面 '+evidence.fallback+' 步'+
+        (gaps.length?'<div class="evidence-jump">'+gaps.map(s=>'<button class="chip" data-proof="'+esc(s.seq)+'">第 '+esc(s.seq)+' 步 · '+(s.shot?'需复核':'缺图')+'</button>').join('')+'</div>':'')+
+        '<div class="hint">按已执行步骤统计附件。图齐不代表原表验收通过。</div></td></tr>':'')+
       (meta.reason ? '<tr><td>原因</td><td>' + esc(meta.reason) + '</td></tr>' : '') +
     (meta.source ? '<tr><td>方式</td><td>' + (meta.source === 'replay' ? '回放' : '手工记录') + '</td></tr>' : '') +
     '<tr><td>runId</td><td class="mono">' + esc(runId) + '</td></tr>' +
       '<tr><td>开始</td><td>' + esc(fmtTime(meta.startedAt)) + '</td></tr>' +
       '<tr><td>结束</td><td>' + esc(fmtTime(meta.finishedAt)) + '</td></tr></table></div>' +
-    '<div class="card"><h3>步骤</h3><div class="scroll flush" >' + steps.map(s =>
-      '<div class="steprow"><div class="no">' + (s.seq ?? '') + '</div><div class="bd">' +
+    '<div class="card"><h3>步骤证据<span class="sub">'+shots.length+' 张截图 · '+steps.length+' 步</span></h3>' +
+    (!shots.length?'<div class="hint missing-shot">'+(steps.length?'此报告未附截图。请查看下方步骤和断言，重新执行会另存新报告。':'未执行页面步骤，暂无截图。')+'</div>':'')+
+    '<div class="scroll flush" >' + steps.map(s =>
+      '<div class="steprow" id="proof-step-'+esc(s.seq)+'" tabindex="-1"><div class="no">' + esc(s.seq ?? '') + '</div><div class="bd">' +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(s.name) + '</b>' + badge(s.status) + '</div>' +
         (s.ms != null ? '<div class="in">' + esc(s.ms) + ' ms · ' + esc(s.anchor || s.action) + '</div>' : '') +
-        (s.operations || []).map(op => '<div class="in">' + (op.ok ? '✓ ' : '✗ ') + (op.route ? esc(op.route) + ' · ' : '') + esc(op.target) + ' · ' + esc(op.ms) + ' ms</div>').join('') +
+        (s.operations || []).map(op => '<div class="in">' + (op.ok ? '✓ ' : '✗ ') + (op.route ? esc(op.route) + ' · ' : '') + esc(op.target) + ' · ' + esc(op.ms) + ' ms'+(op.frames>1?' · 读取 '+esc(op.frames)+' 次':'')+(op.swipes?' · 滑动 '+esc(op.swipes)+' 次':'')+'</div>').join('') +
         (s.assertions || []).map(a => '<div class="in">' + (a.ok ? '✓ ' : '✗ ') + esc(a.fact) + ' ' + esc(a.value) + '</div>').join('') +
         (s.note ? '<div class="in">' + esc(s.note) + '</div>' : '') +
-        (s.shot ? '<img class="shot" src="/reports/' + encodeURIComponent(runId) + '/' + encodeURIComponent(s.shot) + '" onclick="openLightbox(this.src)" alt="">' : '') +
+        (s.shot && s.shotFallback?'<div class="hint missing-shot">关键画面未取得，下面是同一步较早的画面。</div>':'')+
+        (s.shot ? '<button class="evidence-shot" onclick="openLightbox(this.querySelector(\'img\').src)"><img class="shot" src="/reports/' + encodeURIComponent(runId) + '/' + encodeURIComponent(s.shot) + '" alt="第 '+esc(s.seq)+' 步截图" onerror="this.parentNode.replaceWith(\'截图文件不可用\')"><span>查看大图</span></button>' : '<div class="hint">未附截图 · '+esc(s.shotReason || (meta.source==='manual'?'手工记录未附图':'历史记录未提供截图原因'))+'</div>') +
       '</div></div>').join('') + '</div></div>';
+  mainEl.querySelectorAll('[data-proof]').forEach(b=>b.onclick=()=>{
+    const step=document.getElementById('proof-step-'+b.dataset.proof);
+    step?.scrollIntoView({block:'center'});step?.focus({preventScroll:true});
+  });
 }
 
 
@@ -829,21 +1002,23 @@ async function tabBatch() {
   loading();
   const view = ++batchView;
   try {
-    const [rows, history] = await Promise.all([api('/api/cases'), api('/api/batches')]);
+    const [rows, history, pairs] = await Promise.all([api('/api/cases'), api('/api/batches'),api('/api/fund-pairs')]);
     if (TAB !== 'batch' || view !== batchView) return;
     const available = rows.filter(r => r.batchWeb);
     const apps = [...new Set(available.map(r => r.app))];
     main.innerHTML = hero('批量回归','按勾选顺序在一台设备上串行执行 · 每条用例前重新检查条件') +
+      '<section class="card" id="fundPairs"></section>' +
       '<section class="card"><h3>选择导航用例 <span class="sub" id="picked"></span></h3>' +
       '<div class="toolbar"><select class="mini" id="batchApp" aria-label="选择应用">' +
       apps.map(a => '<option>'+esc(a)+'</option>').join('') + '</select><button class="chip" id="selectReady">全选可执行</button>' +
       '<button class="chip" id="clearPicked">清空</button></div><div id="choices"></div>' +
       '<div class="toolbar batch-actions"><label>前台读取重试 <select class="mini" id="retryCount"><option>0</option><option selected>1</option><option>2</option></select> 次</label>' +
       '<button id="launch" class="primary" disabled>开始回归</button></div>' +
-      '<div class="hint">面板只列出已登记的导航用例。请将唯一在线的测试设备停在对应首页。运行时不输入数据、不采集屏幕。</div>' +
+      '<div class="hint">本区只列已登记的导航用例。请将唯一在线的测试设备停在对应首页。运行时不输入数据、不采集屏幕。</div>' +
       '<div role="alert" id="batchError"></div></section>' +
       '<section id="batchLive" aria-live="polite"></section>' +
       '<section class="card"><h3>批次历史</h3><div id="batchHistory"></div></section>';
+    drawPairs(pairs);
     let selected = [], candidates = [];
     const draw = () => {
       candidates = available.filter(r => r.app === $('#batchApp').value);
@@ -879,6 +1054,31 @@ async function tabBatch() {
     if (history.length) showBatch(history.find(h => h.result==='running')?.batchId || history[0].batchId);
   } catch (e) { if (TAB === 'batch') fail(e); }
 }
+function drawPairs(pairs) {
+  const area=$('#fundPairs');
+  area.innerHTML='<h3>浙商银行 · SIT 资金往返</h3><p class="hint">仅限已核实的一卡二类钱包。每组含两笔 0.01 元，共占 0.02 元。单独确认，不随导航用例全选，禁止重试。</p>'+
+    pairs.map((p,i)=>`<div class="issue"><div class="top"><b>${p.funds==='card'?'100 → 109　充钱包并回存原卡':'122　手机号转钱并按钱包编号转回'}</b>
+      <span class="sym">${esc(p.reason||'需核实真机与余额')}</span>
+      ${p.balanced?'<span>往返已核对</span>':''}
+      ${p.last?'脚本 '+badge(p.last.result)+'<button class="chip" data-past="'+i+'">查看批次</button>':''}
+      <button class="chip" data-pair="${i}" ${p.reason?'disabled':''}>执行往返</button></div></div>`).join('');
+  area.onclick=async e=>{
+    const btn=e.target.closest('button');
+    if(!btn||btn.disabled)return;
+    if(btn.dataset.past!==undefined){
+      showBatch(pairs[Number(btn.dataset.past)].last.batchId);
+      $('#batchLive').scrollIntoView({block:'start'});return;
+    }
+    const p=pairs[Number(btn.dataset.pair)];
+    if(!p||p.reason||!confirm('将执行 '+p.ids.join(' → ')+(p.funds==='card'?'，充值后回存本人同一张浙商银行储蓄卡。':'，切换到专用浙商银行匿名钱包完成核账及回转。')+'\n本次在隔离 SIT 实际提交两笔，每笔 0.01 元，合计 0.02 元。请确认首页、余额和授权均符合要求，执行期间请勿操作手机。'))return;
+    area.querySelectorAll('[data-pair]').forEach(b=>b.disabled=true);
+    $('#batchError').textContent='';
+    try {
+      const b=await postBatch('start',{app:p.app,ids:p.ids,funds:p.funds,retries:0,confirmPair:true});
+      if(area.isConnected){showBatch(b.batchId);$('#batchLive').scrollIntoView({block:'start'});}
+    }catch(err){if(area.isConnected)$('#batchError').textContent=err.message;}
+  };
+}
 function drawHistory(history) {
   $('#batchHistory').innerHTML = history.map((h,i) => '<button type="button" data-row="'+i+'" class="runrow batch-history">'+
     badge(h.result)+'<span class="nm">'+esc(fmtTime(h.startedAt))+' · '+esc(h.app)+'</span><span>通过 '+h.summary.pass+' / '+h.summary.total+'</span></button>').join('')
@@ -901,7 +1101,7 @@ async function showBatch(id) {
       $('#batchLive').innerHTML = '<div class="card"><h3>'+badge(b.result)+'<span class="mono">'+esc(id)+'</span></h3>' +
         '<div class="bar"><i style="width:'+Math.round(100*s.done/s.total)+'%"></i></div>' +
         '<div class="toolbar batch-actions">已完成 '+s.done+'/'+s.total+' · 通过 '+s.pass+' · 失败 '+s.fail+' · 阻塞 '+s.blocked+' · 未执行 '+s.skipped+' · 重试 '+s.retries+
-        (running ? '<button class="chip" id="stopBatch">当前用例后停止</button>' :
+        (running ? (b.funds?'<span class="hint">资金往返中，请等待核账</span>':'<button class="chip" id="stopBatch">当前用例后停止</button>') :
           '<a class="chip" href="/api/batch/report?batchId='+encodeURIComponent(id)+'">下载报告</a>')+'</div>'+
         b.items.map((c,i) => '<div class="issue"><div class="top">'+badge(c.status)+'<b class="mono">'+esc(c.id)+'</b><span class="sym">'+esc(c.title)+'</span>'+
           (c.ms!=null?'<span class="hint">'+(c.ms/1000).toFixed(1)+' 秒</span>':'')+
@@ -913,14 +1113,16 @@ async function showBatch(id) {
         currentBatch = ''; clearTimeout(batchTimer); showReport(c.runId, c.id);
       });
       if (running) {
-        $('#stopBatch').onclick = async () => {
+        if ($('#stopBatch')) $('#stopBatch').onclick = async () => {
           try { await postBatch('stop', {batchId:id}); if (active()) $('#batchError').textContent = '已请求停止，当前用例将执行至结束。'; }
           catch(e) { if (active()) $('#batchError').textContent = e.message; }
         };
         batchTimer=setTimeout(poll,1000);
       } else {
+        refreshRestoreNotice();
         const history=await api('/api/batches');
         if (active()) drawHistory(history);
+        if(b.funds){const pairs=await api('/api/fund-pairs');if(active())drawPairs(pairs);}
       }
     } catch(e) { if (active()) $('#batchError').textContent=e.message; }
   };

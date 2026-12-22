@@ -1,40 +1,45 @@
 id: CASE-074
 app: cn.gov.pbc.dcep
-title: 重置支付密码-实名钱包
+title: 重置支付密码 · 实名核验入口
 intent_steps:
-  - stepId: open
-    intent: 钱包管理 → 支付密码 → 修改支付密码
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
     assertions:
-      - fact: manual_check
-        value: 首页钱包及支付密码页面显示同一对象，存在忘记密码入口
-  - stepId: forget
-    intent: 修改支付密码页点忘记密码
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核实本次回归账号与钱包
     assertions:
-      - fact: text_visible
-        value: 请输入验证码
-  - stepId: verify
-    intent: 短信验证后完成实名信息验证
+      - fact: sit_check
+        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - stepId: inspect
+    intent: 核对实名钱包及支付密码管理页
     assertions:
-      - fact: text_visible
-        value: 验证实名信息
-  - stepId: reset
-    intent: 在完成本账号核验后，按重置页面设置独立测试口令并确认
+      - fact: sit_check
+        value: 机构、编号、钱包等级及修改入口相符
+  - stepId: exercise
+    intent: 进入忘记或重置支付密码，核实实名核身或同号验证要求
     assertions:
-      - fact: manual_check
-        value: 出现设置或重置成功提示，未变更登录凭据
-  - stepId: payment
-    intent: 仅在已批准的隔离支付场景下核验新口令，按恢复方案完成收尾
+      - fact: sit_check
+        value: 找到重置业务身份验证，未变更支付凭据
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
     assertions:
-      - fact: manual_check
-        value: 支付实际成功且可对账，钱包状态与预期一致。无独立口令或授权不提交
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 仅限已登记且可恢复的 SIT 专用新号，先记录测试前状态并确认恢复渠道可用
-    - 仅在已核对的测试账号使用项目数据引用，验证异常立即停止，不试错
-    - 具备本人核身资料的独立实名测试钱包
-    - 需独立新口令及验证支付的专门授权
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。检查忘记密码及身份验证要求，不提交身份资料、设置新密码或付款。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

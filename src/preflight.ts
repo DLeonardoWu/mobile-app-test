@@ -9,7 +9,8 @@ import type { CaseFile } from './types.ts';
 import type { Assertion } from './assetlib.ts';
 import type { PlanResult } from './replay.ts';
 import { listData, resolveDataRefs, type EnvName } from './data.ts';
-import { kbList, loadKb } from './kb.ts';
+import { kbList, loadKb, invalidKeys } from './kb.ts';
+import { inside,viewport } from './screenLayout.ts';
 
 export function looksLikeInput(intent: string): boolean {
   return /(输入|填入|录入(?!口)|盲点|设置.{0,6}密码)/.test(intent);
@@ -20,6 +21,7 @@ export function toAssertion(a: {
 }): Assertion {
   switch (a.type) {
     case 'transactionPeriod': return {fact:'transaction_period', value:a.text};
+    case 'sitCheck': return { fact:'sit_check', value:a.text };
     case 'manualCheck': return { fact:'manual_check', value:a.text };
     case 'documentBody': return { fact:'document_body', value:a.text };
     case 'rowsStartWith': return { fact:'rows_start_with', className:a.className, contains:a.contains, value:a.prefix };
@@ -71,6 +73,12 @@ export function checkReplay(plan: PlanResult, opts: CheckOptions = {}): ReplayCh
   const errors: string[] = [];
   if (!steps.length) errors.push('空流程不可回放');
   // 先拦整条流程，不能执行到验密或提交时才发现需要人工核对。
+  if (flow.app === 'cn.gov.pbc.dcep' && ['CASE-101','CASE-110','CASE-124','CASE-125','CASE-126','CASE-127'].includes(flow.id)) {
+    errors.push('目标要求跨行。项目仅选浙商银行及其银行卡，保留原目标并暂停执行');
+  }
+  if (steps.some(s => s.assertions?.some(a=>a.fact === 'sit_check'))) {
+    errors.push('SIT 专用流程须通过管理台单条执行或 batch run，禁止通用导航回放');
+  }
   const manual = steps.find(s => Array.isArray(s.assertions) && s.assertions.some(a => a?.fact === 'manual_check'));
   if (manual || (Array.isArray(finalAssertions) && finalAssertions.some(a => a?.fact === 'manual_check'))) {
     errors.push('需人工核对，禁止自动回放' + (manual ? '（第 ' + (manual.index + 1) + ' 步）' : ''));
@@ -150,6 +158,10 @@ export function checkReplay(plan: PlanResult, opts: CheckOptions = {}): ReplayCh
       const coords = a.type === 'swipe' ? [a.x, a.y, a.x2, a.y2] : [a.x, a.y];
       if (!['tap', 'tapAt', 'swipe'].includes(a.type) || !coords.every(v => Number.isInteger(v) && v! >= 0)
           || (a.ms !== undefined && (!Number.isInteger(a.ms) || a.ms <= 0)) || s.input) problem('手势定义无效');
+      if(opts.screen){
+        const view=viewport(opts.screen);
+        if(!view||!inside(view,a.x!,a.y!)||(a.type==='swipe'&&!inside(view,a.x2!,a.y2!)))problem('手势超出当前屏幕或分辨率不可用');
+      }
     } else if (!s.assertOnly) {
       if (!s.input && looksLikeInput(s.intent)) problem('缺少 input 绑定');
       if (s.input?.before !== 'none') {
@@ -180,10 +192,7 @@ export function checkReplay(plan: PlanResult, opts: CheckOptions = {}): ReplayCh
     const screens = opts.screen ? [opts.screen] : kbList().filter(t => t.app === flow.app && t.name === name).map(t => t.screen);
     if (!screens.some(screen => {
       const map = loadKb(flow.app, name, screen);
-      return map && [...value].every(c => {
-        const xy = map.keys?.[c];
-        return Array.isArray(xy) && xy.length === 2 && xy.every(v => Number.isFinite(v) && v >= 0);
-      });
+      return map && !invalidKeys(map,flow.app,name,screen,[...value]).length;
     })) problem('键盘表缺失或键位不完整');
   }
   return { errors, data };

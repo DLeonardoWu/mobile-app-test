@@ -3,6 +3,7 @@ id: CASE-082
 title: 钱包快付服务协议正文与返回
 app: cn.gov.pbc.dcep
 tags:
+  - single-web
   - target
 preconditions:
   app:

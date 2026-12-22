@@ -8,6 +8,7 @@ import { parse, stringify } from 'yaml';
 import { adbCmd } from './device.ts';
 import { sleep } from './executor.ts';
 import { runCmd } from './util.ts';
+import {inside, viewport} from './screenLayout.ts';
 
 export type Coord = [number, number];
 
@@ -16,6 +17,20 @@ export interface KbMap {
   name: string;
   screen: string; // "1260x2844"
   keys: Record<string, Coord>;
+}
+
+// 使用前先检查本次所需的整组键位，避免输入到一半才发现缺键或越界。
+export function invalidKeys(map:KbMap|null, app:string, name:string, screen:string, keys:string[]){
+  const view=viewport(screen);
+  const distinct=[...new Set(keys)];
+  if(!view||!map||map.app!==app||map.name!==name||map.screen!==screen)return distinct;
+  const seen=new Set<string>();
+  return distinct.filter(k=>{
+    const xy=map.keys?.[k];
+    if(!Array.isArray(xy)||xy.length!==2||!inside(view,xy[0],xy[1])||xy[0]===0||xy[1]===0||seen.has(xy.join()))return true;
+    seen.add(xy.join());
+    return false;
+  });
 }
 
 function assetsDir(): string {
@@ -105,6 +120,9 @@ export interface BlindResult {
 
 // 按坐标表逐字符盲点；字符不在表中直接失败（禁止静默跳过）。
 export async function blindTap(serial: string, map: KbMap, text: string, delaySec = 0.2): Promise<BlindResult> {
+  if(invalidKeys(map,map.app,map.name,map.screen,[...text]).length){
+    return {ok:false,tapped:0,message:'键位缺失、重复或越界，未输入'};
+  }
   let tapped = 0;
   for (const ch of text) {
     const coord = map.keys[ch];

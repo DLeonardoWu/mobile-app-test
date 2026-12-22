@@ -1,0 +1,45 @@
+id: CASE-118
+app: cn.gov.pbc.dcep
+title: 兑出转钱 · 本行掌银安装条件与不足草稿
+intent_steps:
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
+    assertions:
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核实本次回归账号与钱包
+    assertions:
+      - fact: sit_check
+        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - stepId: inspect
+    intent: 核对本行手机银行客户端和专用收款人
+    assertions:
+      - fact: sit_check
+        value: 安装登记包名的应用，手机号查询仅选浙商银行
+  - stepId: exercise
+    intent: 检查兑出前的付款条件
+    assertions:
+      - fact: sit_check
+        value: 超余额一分草稿显示付款渠道或余额不足提示，未提交
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
+    assertions:
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+assertions: []
+preconditions:
+  app:
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。仅核对本行掌银安装、收款对象及超余额草稿。不拉起掌银，不验证其登录和实际兑出。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+observations: []
+schemaVersion: 2

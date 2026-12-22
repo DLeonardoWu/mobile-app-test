@@ -1,79 +1,64 @@
 id: CASE-122
 app: cn.gov.pbc.dcep
-title: 实名钱包手机号转钱给匿名收款方
+title: 实名钱包按手机号向本行匿名钱包转钱并核账
 intent_steps:
-  - intent: 首页点击转钱包
+  - stepId: identity
+    intent: 核实双方登录账号、浙商银行钱包和初始余额
     assertions:
-      - fact: text_visible
-        value: 手机号转钱
-    page: home
-    anchors:
-      - kind: resource-id
-        value: cn.gov.pbc.dcep:id/ll_transfer
-        hits: 1
-        misses: 0
-  - intent: 输入收款人手机号并等自动检索
+      - fact: sit_check
+        value: 收款方为独立的零余额匿名钱包，付款方为项目登记的二类实名钱包
+  - stepId: phone
+    intent: 选择手机号转钱并准确录入测试号码
     assertions:
-      - fact: text_visible
-        value: 当前为收款人默认钱包
-    input:
-      type: text
-      ref: receiverPhone
-    page: transfer
-    anchors:
-      - kind: resource-id
-        value: cn.gov.pbc.dcep:id/common_view_decp_account_et
-        hits: 1
-        misses: 0
-  - intent: 选运营机构并点页面底部确定
+      - fact: sit_check
+        value: 完整手机号逐位回读，收款机构为浙商银行，收款方未实名
+  - stepId: amount
+    intent: 核实收款对象、金额和付款方式
     assertions:
-      - fact: text_visible
-        value: 收款钱包
-  - intent: 输入金额并点立即转钱
+      - fact: sit_check
+        value: 转账金额 0.01 元，付款方式为当前钱包余额
+  - stepId: memo
+    intent: 输入混合附言并测试字数边界
     assertions:
-      - fact: text_visible
-        value: 立即转钱
-    input:
-      type: keypad
-      ref: amount
-      keyboard: amount
-    page: transfer_amount
-    anchors:
-      - kind: text
-        value: 立即转钱
-        hits: 1
-        misses: 0
-  - intent: 未实名收款方的二次核对，点继续转钱
+      - fact: sit_check
+        value: 选择已核实的标签，回读 19 和 20 位混合附言，第 21 位被拦截，确认后内容一致
+  - stepId: verify
+    intent: 确认收款方提示并核验支付页
     assertions:
-      - fact: text_visible
-        value: 对方未实名
-    page: transfer
-    anchors:
-      - kind: text
-        value: 继续转钱
-        hits: 1
-        misses: 0
-  - intent: 支付密码完成转钱
+      - fact: sit_check
+        value: 业务、收款对象、金额和当前额度已核实
+  - stepId: result
+    intent: 验证一次并查看收款结果
     assertions:
-      - fact: text_visible
-        value: 转钱包成功
+      - fact: sit_check
+        value: 页面显示转钱包成功，原钱包余额减少一分
+  - stepId: receipt
+    intent: 核对双方收入与支出
+    assertions:
+      - fact: sit_check
+        value: 收款方余额增加一分，双方同一流水号，附言、金额和状态正确
+  - stepId: reverse
+    intent: 按原钱包完整编号核实回转对象和金额
+    assertions:
+      - fact: sit_check
+        value: 浙商银行实名钱包、编号及一分钱回转金额一致
+  - stepId: return
+    intent: 按完整钱包编号回转一分并复核两端
+    assertions:
+      - fact: sit_check
+        value: 收付双方回转流水一致，原钱包和专用钱包均已恢复初始余额
 assertions: []
 preconditions:
   app:
     state: keep
-  data:
-    amount: "@dcep-amount-small.amount"
-    payPwd: "@dcep-primary-account.payPwd"
-    receiverPhone: "@dcep-register-account.phone"
-    keyboard: "@dcep-keyboard-pay.table"
+    version: 1.6.0.4239
+  requirements:
+    - 隔离 SIT，仅限已登记并核实的一卡二类浙商银行钱包，停在首页并显示余额。不得替换为其他机构。
+    - 本轮仅允许固定往返两笔，每笔 0.01 元，总计 0.02 元。未确认的提交禁止重试。
+    - 需已核实专用四类收款钱包，双方均需具备恢复登录条件。
 observations:
   - ts: 2026-12-08T02:30:00.000Z
     result: pass
     note: 2026-12-08 实名钱包转入匿名钱包，真机通过。
       0.01；手机号输满11位自动检索，键盘「确定」只收键盘，要点页面底部「确定」；收款方未实名会弹二次核对「对方未实名」
-pages:
-  - home
-  - transfer
-  - transfer_amount
-  - result
 schemaVersion: 2

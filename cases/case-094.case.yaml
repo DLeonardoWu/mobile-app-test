@@ -1,13 +1,15 @@
 schemaVersion: "1.0"
 id: CASE-094
-title: 时间快捷选项与充钱包订单疑问入口
+title: 三个快捷时间区间与订单疑问入口
 app: cn.gov.pbc.dcep
 tags:
+  - single-web
   - target
 preconditions:
   app:
     state: keep
   requirements:
+    - B01 回归。逐个区间核对列表，前两项选转入，近一年选充钱包，检查反馈钱包并回读返回凭证
     - 已登录的同一测试钱包同时有转入和充钱包收入
     - 只查看反馈入口，禁止提交工单
     - 上月、近三月、近一年均有流水，近一年存在充值收入

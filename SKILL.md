@@ -6,6 +6,8 @@ description: >-
   Use for 手机 UI 自动化、Android 测试、用例探索、语义回放、资产沉淀、adb、安卓模拟器。
 ---
 
+> 数字人民币 SIT 选行、选卡只用浙商银行。先核对钱包机构，银行卡还要核对本人测试卡尾号。没有匹配项、同类卡不唯一或样本未核实就停止，不按位置猜测。原表要求他行的场景保留并暂停。分段检查只记录实际覆盖的步骤。
+
 # mobile-app-test — 手机端 AI 测试（DSH 原生 + 语义资产）
 
 ## 一句话
@@ -41,7 +43,7 @@ description: >-
 | `replay plan --app <pkg> --flow <id>` | 从资产库生成重放计划（标出 bound/scoped、vision-only、输入类型） |
 | `replay run --app <pkg> --flow <id> [--timeout ms] [--skip-unanchored] [--no-sediment] [--no-input]` | 真回放：锚点 + 输入 + 步骤级断言 + 失败留证 |
 | `report list/show <runId>` | 证据包 |
-| `record start/step/finish` | 步骤级测试记录（每步截图+状态+备注） |
+| `record start/step/finish` | 手工验收现场在 `start` 指定 `--app`，每步用 `step --capture` 或 `--shot` 附上当时的截图。原图留在本机，核验后需返回的步骤应在离开前取图 |
 | `context --app <pkg> --flow <id>` | 组装最小上下文包（流程+页面锚点+键盘+相关坑+已解析数据） |
 | `data list/get/tags/lint` | 测试数据按标签取用 / 整库自检（含键盘表存在性） |
 | `issue add/list --app <pkg>` | 已知坑（带 scopes） |
@@ -66,6 +68,8 @@ mtest standardize cases/<ID>.case.yaml
 ### 目标用例维护
 
 数字人民币项目以「目标用例」目录为准。每批探索后同步编写或更新对应的工程用例和流程，并复核管理台。涉及人工核对的断言写为 `manualCheck`，自动回放在操作前停止。按真机结果更新核查记录，保留原编号的历史证据。用 `npm run targets:check` 核对映射、步骤和断言，再运行 `npm run coverage:report`。新增脚本和复核过的目标分开登记，见[维护说明](docs/targets.md)。
+
+管理台的已关联脚本、回放预检、脚本最近结果、原表目标验收分别统计。按已核实的原表步骤和预期更新验收，保留与工程结果不一致的原因。回放默认在目标应用内逐步截图，验证码、密码、收付款码等页面也尝试取图。原图仅保留在本机。设备无法提供有效画面时注明原因，同一步的其他现场图须说明具体页面。
 
 ### 1. 登记流程资产
 

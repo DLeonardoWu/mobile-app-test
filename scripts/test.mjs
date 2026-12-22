@@ -6,10 +6,11 @@ import { spawnSync } from 'node:child_process';
 
 const root = mkdtempSync(join(tmpdir(), 'mtest-test-'));
 try {
-  for (const name of ['selftest', 'selftest-assets', 'selftest-data', 'selftest-replay', 'selftest-reliability', 'selftest-navigation', 'selftest-routes', 'selftest-coverage', 'selftest-batch', 'selftest-web']) {
+  for (const name of ['selftest', 'selftest-assets', 'selftest-data', 'selftest-replay', 'selftest-reliability', 'selftest-navigation', 'selftest-routes', 'selftest-coverage', 'selftest-history', 'selftest-quality', 'selftest-adaptation', 'selftest-batch', 'selftest-sit', 'selftest-web', 'selftest-restore', 'selftest-studio', 'selftest-b01']) {
     const run = spawnSync(process.execPath, ['--experimental-strip-types', `scripts/${name}.mjs`], {
       stdio: 'inherit', env: {
         ...process.env,
+        MTEST_TEAM_REMOTE:'', MTEST_TEAM_ROLE:'admin', MTEST_MEMBER:'Local', MTEST_OLLAMA_MODEL:'off',
         MTEST_ADB: join(process.cwd(), 'scripts', 'mock-adb.cmd'),
         MTEST_ASSETS_DIR: join(root, name, 'assets'),
         MTEST_DATA_FILE: join(root, name, 'testdata.yaml'),

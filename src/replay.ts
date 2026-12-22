@@ -3,6 +3,7 @@ import { readBatch } from './readBatch.ts';
 // 语义重放与沉淀：流程资产 → 重放计划（锚点候选按稳定性排序）→ 执行后写回资产库。
 // 这是「语义资产」取代「确定性脚本」的核心：重放用资产库记忆（锚点优先），失效才回退 VLM；
 // 执行结果沉淀回资产库（命中/失效统计 + 观测 + 自愈新锚点），让资产越用越准。
+import { sectionFlow } from './sections.ts';
 import type { Anchor, Assertion, FlowAsset, FlowInput, FlowStep } from './assetlib.ts';
 import {
   addAnchor, appendObservation, listPages, loadFlow, loadPageMap, recordHit, recordMiss, resolveIntent,
@@ -51,7 +52,7 @@ export function planReplay(app: string, flowId: string): PlanResult {
   return readBatch(() => buildPlanReplay(app, flowId));
 }
 
-function buildPlanReplay(app: string, flowId: string, flow = loadFlow(app, flowId)): PlanResult {
+export function buildPlanReplay(app: string, flowId: string, flow = sectionFlow(app, flowId) ?? loadFlow(app, flowId)): PlanResult {
   if (!flow) return { ok: false, message: `找不到流程 ${flowId}（app ${app}）` };
   if (flow.app !== app || flow.id !== flowId || !Array.isArray(flow.intent_steps)
     || flow.intent_steps.some(s => !s || typeof s.intent !== 'string' || !s.intent.trim()

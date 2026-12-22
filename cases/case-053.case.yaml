@@ -1,15 +1,178 @@
 schemaVersion: "1.0"
 id: CASE-053
-title: 银行卡详情里的两份服务协议
+title: 浙商银行储蓄卡详情的两份服务协议
 app: cn.gov.pbc.dcep
+tags:
+  - target
+  - single-web
 preconditions:
-  app: { state: keep }
+  app:
+    state: keep
+  requirements:
+    - 已登录浙商银行钱包，首页展示登记的测试钱包。卡列表需有唯一一张浙商银行储蓄卡。
+    - 仅阅读并返回，不能移除卡片；遇到多张同类卡停止。
 steps:
-  - id: open-card
-    ai: 银行卡管理点开已绑定的浙商卡
+  - id: cards
+    ai: 翻卡核对浙商银行并进入银行卡管理
+    actions:
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        timeoutMs: 25000
+        guard:
+          id: cn.gov.pbc.dcep:id/main_front_ll_org_info
+          desc: 浙商银行
+      - type: tap
+        target:
+          id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+        guard:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        timeoutMs: 15000
+      - type: wait
+        target:
+          text: 银行卡管理
+        timeoutMs: 25000
+      - type: tap
+        target:
+          text: 银行卡管理
+        guard:
+          id: cn.gov.pbc.dcep:id/main_back_iv_top_logo
+          desc: 浙商银行
+        timeoutMs: 15000
+      - type: wait
+        target:
+          text: 银行卡扣款管理
+        timeoutMs: 25000
     expect:
-      - { type: textVisible, text: "移除银行卡" }
-  - id: protocol
-    ai: 点开卡详情里的服务协议
+      - type: textVisible
+        text: 银行卡管理
+      - type: textVisible
+        text: 银行卡扣款管理
+  - id: card
+    ai: 打开唯一浙商银行储蓄卡并核对协议清单
+    actions:
+      - type: tap
+        target:
+          textContains: 浙商银行,储蓄卡,
+          className: android.widget.Button
+        guard:
+          textContains: 浙商银行,储蓄卡,
+          className: android.widget.Button
+        timeoutMs: 15000
+      - type: wait
+        target:
+          text: 浙商银行 储蓄卡
+        timeoutMs: 25000
     expect:
-      - { type: activityEquals, activity: "DcepWebActivity" }
+      - type: textVisible
+        text: 浙商银行 储蓄卡
+      - type: textVisible
+        text: 移除银行卡
+      - type: textVisible
+        text: 浙商银行数字人民币钱包绑定银行卡服务协议
+      - type: textVisible
+        text: 浙商银行绑定银行卡兑换数字人民币业务服务协议
+  - id: bind
+    ai: 核对浙商银行数字人民币钱包绑定银行卡服务协议的标题与正文
+    actions:
+      - type: tap
+        target:
+          text: 浙商银行数字人民币钱包绑定银行卡服务协议
+          className: android.widget.Button
+        guard:
+          text: 浙商银行 储蓄卡
+        timeoutMs: 15000
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/web_view
+        timeoutMs: 25000
+    expect:
+      - type: activityEquals
+        activity: DcepWebActivity
+      - type: documentBody
+        text: 浙商银行数字人民币钱包绑定银行卡服务协议
+  - id: back-bind
+    ai: 关闭协议并核对原页
+    actions:
+      - type: back
+        guard:
+          id: cn.gov.pbc.dcep:id/title_left_ly
+        timeoutMs: 12000
+      - type: wait
+        target:
+          text: 浙商银行 储蓄卡
+        timeoutMs: 25000
+    expect:
+      - type: textVisible
+        text: 浙商银行 储蓄卡
+  - id: exchange
+    ai: 核对浙商银行绑定银行卡兑换数字人民币业务服务协议的标题与正文
+    actions:
+      - type: tap
+        target:
+          text: 浙商银行绑定银行卡兑换数字人民币业务服务协议
+          className: android.widget.Button
+        guard:
+          text: 浙商银行 储蓄卡
+        timeoutMs: 15000
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/web_view
+        timeoutMs: 25000
+    expect:
+      - type: activityEquals
+        activity: DcepWebActivity
+      - type: documentBody
+        text: 浙商银行绑定银行卡兑换数字人民币业务服务协议
+  - id: back-exchange
+    ai: 关闭协议并核对原页
+    actions:
+      - type: back
+        guard:
+          id: cn.gov.pbc.dcep:id/title_left_ly
+        timeoutMs: 12000
+      - type: wait
+        target:
+          text: 浙商银行 储蓄卡
+        timeoutMs: 25000
+    expect:
+      - type: textVisible
+        text: 浙商银行 储蓄卡
+  - id: home
+    ai: 逐级返回钱包首页
+    actions:
+      - type: tap
+        target:
+          text: 返回
+          className: android.widget.Button
+        guard:
+          text: 浙商银行 储蓄卡
+        timeoutMs: 15000
+      - type: wait
+        target:
+          text: 银行卡扣款管理
+        timeoutMs: 25000
+      - type: tap
+        target:
+          text: 返回
+          className: android.widget.Button
+        guard:
+          text: 银行卡扣款管理
+        timeoutMs: 15000
+      - type: wait
+        target:
+          text: 更多功能
+        timeoutMs: 25000
+      - type: tap
+        target:
+          id: cn.gov.pbc.dcep:id/main_back_bottom_tv_return_front
+        guard:
+          text: 更多功能
+        timeoutMs: 15000
+      - type: wait
+        target:
+          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
+        timeoutMs: 25000
+    expect:
+      - type: elementPresent
+        id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg

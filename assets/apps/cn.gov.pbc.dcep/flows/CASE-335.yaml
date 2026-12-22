@@ -1,0 +1,46 @@
+id: CASE-335
+app: cn.gov.pbc.dcep
+title: 风险状态 · 系统通知摘要
+intent_steps:
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
+    assertions:
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核实本次回归账号与钱包
+    assertions:
+      - fact: sit_check
+        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - stepId: inspect
+    intent: 定位消息中心的系统通知并区分交易助手
+    assertions:
+      - fact: sit_check
+        value: 消息来源与摘要按同一行匹配
+  - stepId: exercise
+    intent: 核对风险管控与钱包状态变更文案
+    assertions:
+      - fact: sit_check
+        value: 系统通知明确提到钱包和风险状态变化
+  - stepId: leave
+    intent: 退出业务页面并核对原钱包
+    assertions:
+      - fact: sit_check
+        value: 已回到同一钱包，余额与操作前一致
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+assertions: []
+preconditions:
+  app:
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。核实消息中心的系统通知摘要是否包含钱包状态变化。未触发风控、打开未读消息、申诉或更改提醒设置。
+      仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+observations: []
+schemaVersion: 2

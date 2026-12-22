@@ -1,56 +1,50 @@
 id: CASE-031
 app: cn.gov.pbc.dcep
-title: 银行卡扣款顺序调整
+title: 双卡随用随充 · 扣款顺序调换并复原
 intent_steps:
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
+    assertions:
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: owner
+    intent: 核实唯一登记双卡测试钱包
+    assertions:
+      - fact: sit_check
+        value: 浙商银行二类钱包编号、余额符合登记
   - stepId: cards
-    intent: 翻至卡背进入银行卡管理
-    actions:
-      - type: tap
-        guard:
-          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
-        target:
-          id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
-      - type: tap
-        guard:
-          text: 交易记录
-        target:
-          text: 银行卡管理
-      - type: wait
-        target:
-          text: 银行卡扣款管理
-        timeoutMs: 22000
+    intent: 记录两张浙商银行储蓄卡及扣款顺序
     assertions:
-      - fact: text_visible
-        value: 银行卡扣款管理
-  - stepId: settings
-    intent: 银行卡扣款管理 → 随用随充设置，核对卡尾号、开关及顺序
+      - fact: sit_check
+        value: 尾号不同且含测试库指定的已绑卡，两张随用随充均已开启
+  - stepId: sort
+    intent: 仅拖动银行卡排序手柄
     assertions:
-      - fact: text_contains
-        value: 随用随充设置
-      - fact: manual_check
-        value: 已记录每张卡对应状态与原始顺序
-  - stepId: move
-    intent: 长按第二张卡拖至首位，退出重进按尾号核对
+      - fact: sit_check
+        value: 第二张移至首位，两卡开关均未改变
+  - stepId: check
+    intent: 退出并重新进入随用随充设置
     assertions:
-      - fact: manual_check
-        value: 原第二张变为第一张，原第一张变为第二张。两张卡的开启状态均保持
-  - stepId: debit
-    intent: 仅在受控余额和获准消费订单下触发随用随充，核对各卡流水
+      - fact: sit_check
+        value: 原卡集合未变，顺序与调整后相同
+  - stepId: reset
+    intent: 恢复初始顺序并再次进入
     assertions:
-      - fact: manual_check
-        value: 按开启卡优先顺序扣款，全部余额不足时给出提示，无重复扣款
-  - stepId: restore
-    intent: 按本次开始前的快照恢复全部变更项并退出重进
+      - fact: sit_check
+        value: 逐张核对原序及开关状态，不发起扣款
+  - stepId: return
+    intent: 恢复测试前登录状态
     assertions:
-      - fact: manual_check
-        value: 回读每个原始开关、额度或顺序。若恢复失败，记录差异并停止后续用例
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 浙商银行二类实名测试钱包，已绑定本人储蓄卡，能核对卡尾号
-    - 同一钱包有两张不同尾号的卡且均开启随用随充
-    - 仅使用受控商户测试订单及可独立核对的收单侧记录，未获该场景授权时停止
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 临时切换至已核实的双卡二类钱包。只拖动两张浙商银行储蓄卡排序，重新进入验证后恢复原序与原登录，保持已有授权和开关。不发起支付或扣款。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

@@ -1,0 +1,47 @@
+schemaVersion: "1.0"
+id: CASE-334
+title: 风险管控申诉 · 钱包归属与核身告知
+app: cn.gov.pbc.dcep
+tags:
+  - target
+  - single-web
+  - sit-restore
+preconditions:
+  app:
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记的 vivo SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。仅查看申诉钱包、支持机构与核身要求，不制造冻结、不点继续、不提交申诉。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+steps:
+  - id: home
+    ai: 确认 SIT 设备与浙商银行钱包
+    expect:
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - id: owner
+    ai: 核实本次回归账号与钱包
+    expect:
+      - type: sitCheck
+        text: 设备、钱包等级、机构、编号及余额符合本条数据要求
+  - id: inspect
+    ai: 核对保护中心与风险管控申诉入口
+    expect:
+      - type: sitCheck
+        text: 已核对钱包所属账号，申诉入口可定位
+  - id: exercise
+    ai: 核实申诉对象、单钱包限制及身份验证说明
+    expect:
+      - type: sitCheck
+        text: 浙商银行及钱包编号一致，显示人脸与 NFC 核验提示
+  - id: leave
+    ai: 退出业务页面并核对原钱包
+    expect:
+      - type: sitCheck
+        text: 已回到同一钱包，余额与操作前一致
+  - id: return
+    ai: 恢复测试前登录状态
+    expect:
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

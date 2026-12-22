@@ -1,0 +1,29 @@
+id: CASE-007
+app: cn.gov.pbc.dcep
+title: 实名账号通过短信和实名信息解挂
+intent_steps:
+  - stepId: denied
+    intent: 退出后从登录页核查挂失状态
+    assertions:
+      - fact: manual_check
+        value: 提示该账号处于挂失状态，不能进入首页，不能把普通网络错误当成挂失拦截
+  - stepId: reactivate
+    intent: 选择解除账号挂失，按当前号码接收验证码并核验自然人实名信息
+    assertions:
+      - fact: manual_check
+        value: 核验对象和原账号一致。确认已完成账号解挂，未执行其他钱包状态变更
+  - stepId: check
+    intent: 重新登录并核对账号及软钱包列表
+    assertions:
+      - fact: manual_check
+        value: 原账号可登录，软钱包状态与预期一致。若涉及钱包单独挂失，按授权恢复并逐项核对，出现异常立即停止
+assertions: []
+preconditions:
+  app:
+    state: keep
+  requirements:
+    - 仅限登记的隔离 SIT 专用新账号，已核实归属及恢复方式。不得改动共享账号、借用其他账号身份或在报告中记录口令、验证码、证件及完整号码
+    - 使用具备专属自然人资料的实名测试账号，可核对实名信息、登录号码、钱包与挂失前基线，已确认该账号支持对应解挂方式
+    - 同一账号已挂失且留有挂失前状态，能收到项目验证码
+observations: []
+schemaVersion: 2

@@ -1,6 +1,6 @@
 id: CASE-090
 app: cn.gov.pbc.dcep
-title: 交易记录按充钱包种类筛选
+title: 按交易种类筛选及跨屏核对
 intent_steps:
   - stepId: open
     intent: 从首页进入交易记录并确认混合流水
@@ -79,6 +79,8 @@ intent_steps:
         id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
 assertions: []
 preconditions:
+  requirements:
+    - B01 回归。需同一钱包的混合流水，滚动读取未筛选列表及完整筛选结果，逐笔比对充钱包记录
   app:
     state: keep
 observations: []
