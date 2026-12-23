@@ -40,6 +40,8 @@ export interface StepRec extends StepEvidence {
   status: 'pass' | 'fail' | 'blocked';
   note?: string;
   shot?: string;
+  detailShot?: string;
+  detailShotReason?: string;
   ts: string;
 }
 
@@ -82,7 +84,7 @@ export function startRun(name: string, app?: string, caseId?: string, source: Ru
   return runId;
 }
 
-export function addStep(runId: string, name: string, status: 'pass' | 'fail' | 'blocked', shotPath?: string | Buffer, note?: string, evidence: StepEvidence = {}): number {
+export function addStep(runId: string, name: string, status: 'pass' | 'fail' | 'blocked', shotPath?: string | Buffer, note?: string, evidence: StepEvidence = {}, detail?: {png?:Buffer;reason?:string}): number {
   const dir = runDir(runId);
   if (!existsSync(dir)) throw new Error(`run 不存在: ${runId}`);
   if (!['pass','fail','blocked'].includes(status)) throw new Error('步骤状态无效');
@@ -100,7 +102,13 @@ export function addStep(runId: string, name: string, status: 'pass' | 'fail' | '
       evidence = { ...evidence, shotReason: '截图写入失败' };
     }
   } else if (shotPath) evidence = { ...evidence, shotReason: '指定的图片不存在' };
-  steps.push({ ...evidence, seq, name, status, note, shot: rel, ts: new Date().toISOString() });
+  const step:StepRec={ ...evidence, seq, name, status, note, shot: rel, ts: new Date().toISOString() };
+  if(detail?.png){
+    const path='steps/'+String(seq).padStart(2,'0')+'-time-detail.png';
+    try{writeFileSync(join(dir,path),detail.png);step.detailShot=path;}
+    catch{step.detailShotReason='时间差异详情截图写入失败';}
+  }else if(detail)step.detailShotReason=detail.reason||'未取得时间差异详情截图';
+  steps.push(step);
   writeFileSync(join(dir, 'steps.json'), JSON.stringify(steps, null, 2), 'utf8');
   return seq;
 }
@@ -156,6 +164,8 @@ function writeMarkdown(runId: string): void {
     if (s.note) lines.push('', `> ${s.note}`);
     if (s.shot) lines.push('', `![${s.name}](<${s.shot}>)`);
     else if (s.shotReason) lines.push('', `未附截图 · ${s.shotReason}`);
+    if (s.detailShot) lines.push('',`![时间差异 · 同笔交易详情](<${s.detailShot}>)`);
+    else if(s.detailShotReason) lines.push('','时间差异详情未附图 · '+s.detailShotReason);
     lines.push('');
   }
   if (meta.assertions?.length) {

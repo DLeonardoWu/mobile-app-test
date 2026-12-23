@@ -9,12 +9,25 @@ const root = mkdtempSync(join(tmpdir(), 'mtest-web-'));
 const html = readFileSync('web/index.html', 'utf8');
 new Function(html.split('<script>')[1].split('</script>')[0]);
 const dashboard = readFileSync('web/dashboard.js', 'utf8');
+const reportScript=readFileSync('web/report-text.js','utf8');
+const words=new Function(reportScript+';return reportText')();
+assert.equal(words.heading('CASE-087','交易记录','CASE-087 replay'),'CASE-087 · 交易记录');
+assert.equal(words.heading('CASE-088','','CASE-088 手工查验'),'CASE-088 · 手工查验');
+assert.equal(words.heading(null,null,'未关联记录'),'未关联记录');
+assert.equal(words.route('home → card_back'),'钱包首页 → 钱包背面');
+assert.equal(words.operation('tap cn.gov.pbc.dcep:id/ll_pay_and_collect'),'点击“收付款入口”');
+assert.equal(words.operation('wait 消失 加载中'),'等待“加载中”消失');
+assert.equal(words.operation('scrollUntil up 更多设置'),'向上滚动查找“更多设置”');
+assert.equal(words.message('失败 text_visible=交易记录'),'失败 页面显示文字“交易记录”');
+for(const fact of ['text_contain','text_contains'])assert.equal(words.assertion({fact,value:'tap'}),'页面文字包含“tap”');
+assert.equal(words.assertion({fact:'unknown_fact',value:'测试'}),'unknown_fact“测试”');
 const style = readFileSync('web/panel.css', 'utf8');
 new Function(dashboard);
 process.chdir(root);
 mkdirSync('web');
 writeFileSync('web/index.html',html);
 writeFileSync('web/dashboard.js',dashboard);
+writeFileSync('web/report-text.js',reportScript);
 writeFileSync('web/panel.css',style);
 Object.assign(process.env, {
   MTEST_DATA_FILE: join(root, 'data.yaml'), MTEST_ASSETS_DIR: join(root, 'assets'),
@@ -37,7 +50,7 @@ saveFlow({ id, app, intent_steps: [{ intent: 'demo', assertions: [{ fact: 'text_
 saveData([{ id: 'test.one', fields: { password: 'private-value', phone: 'private-phone', boundCardCount:'2', autoTopupCount:'1', quickPayCount:'private-invalid', walletCheckedAt:'2026-12-15' }, note: 'private-note', app, tags: [] }]);
 const run = startRun('demo', app, id);
 writeFileSync('example.png', 'sample');
-addStep(run, 'demo', 'blocked', 'example.png');
+addStep(run, 'demo', 'blocked', 'example.png',undefined,{}, {png:Buffer.from('detail')});
 finishRun(run, 'blocked');
 const { server } = startWeb(0);
 try {
@@ -45,6 +58,8 @@ try {
   assert.equal(server.address().address, '127.0.0.1');
   const query = (path,options) => fetch(`http://127.0.0.1:${server.address().port}${path}`,options);
   const home = await (await query('/')).text();
+  assert.ok(home.includes('src="/report-text.js"'));
+  assert.equal(await (await query('/report-text.js')).text(),reportScript);
   for (const [file, type, source] of [['/dashboard.js','text/javascript',dashboard], ['/panel.css','text/css',style]]) {
     assert.ok(home.includes('"' + file + '"'));
     const res = await query(file);
@@ -127,12 +142,25 @@ try {
   assert.equal(row.lastResult, 'blocked');
   assert.ok(row.replayErrors.length);
   const report = await (await query('/api/report?runId=' + run)).json();
+  assert.equal(report.caseId,id);
+  assert.equal(report.caseTitle,'Demo');
+  assert.equal(report.meta.name,'demo');
   const timeline = await (await query('/api/timeline')).json();
   const entry = timeline.flatMap(day=>day.runs).find(item=>item.runId===run);
   assert.equal(entry.shots,1);
   assert.equal(entry.source,'manual');
   const shot = await query('/reports/' + run + '/' + encodeURIComponent(report.steps[0].shot));
   assert.equal(await shot.text(), 'sample');
+  const extra=report.steps[0].detailShot;
+  assert.equal(extra,'steps/01-time-detail.png');
+  assert.equal(await (await query('/reports/'+run+'/'+encodeURIComponent(extra))).text(),'detail');
+  assert.equal(report.images.shots,1);
+  assert.match(readFileSync(join(process.env.MTEST_REPORTS_DIR,run,'report.md'),'utf8'),/01-time-detail\.png/);
+  rmSync(join(process.env.MTEST_REPORTS_DIR,run,extra));
+  const lost=await (await query('/api/report?runId='+run)).json();
+  assert.equal(lost.steps[0].detailShot,undefined);
+  assert.match(lost.steps[0].detailShotReason,/文件丢失/);
+  assert.equal(lost.images.shots,1);
   assert.equal((await query('/reports/' + run + '/meta.json')).status, 404);
   assert.equal((await query('/api/report?runId=invalid!')).status, 400);
   console.log('selftest-web OK：本地监听、接口脱敏、用例预检和报告截图');

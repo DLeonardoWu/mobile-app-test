@@ -5,7 +5,7 @@ app: cn.gov.pbc.dcep
 tags: [batch-web]
 preconditions:
   requirements:
-    - B01 回归。列表第二笔可见交易为转入，按选中行比对详情并重新打开同一笔核对凭证号
+    - B01 回归。第六批自建浙商银行四类钱包按独立台账锁定第二笔转入。原二类样本保留列表第二行转入检查。均核对详情并重开同笔核实凭证
   startPage: home
   app: { state: keep }
 steps:

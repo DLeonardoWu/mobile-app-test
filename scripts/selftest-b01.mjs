@@ -1,7 +1,8 @@
 // 受控反例仅验证断言本身，不创建任何业务通过记录。
 import assert from 'node:assert/strict';
 import {parseTx,monthAmounts,readDetail,detailProof,feedbackMatches,dateMatches,balanceChain,selected,mergePage,sameRows} from '../src/transactionAudit.ts';
-import {matches,sameBook} from '../src/transactionBook.ts';
+import {matches,sameBook,dedicatedBook,checkDedicatedRows,checkDedicatedPayer} from '../src/transactionBook.ts';
+import {BusinessAudit} from '../src/b01.ts';
 import {calendarChoice,navigationError} from '../src/navigation.ts';
 import {verifiedTrial,fivePasses} from './b01-evidence.mjs';
 import {checkPeriod} from '../src/fields.ts';
@@ -38,10 +39,76 @@ assert.equal(monthAmounts(['2026年12月','收入0点01元','余额0点02元'],'
 for(const other of [[b],[],[a,a],[{...a,direction:'支出'}],[{...a,amount:2}],[{...a,title:card}],[{...a,minute:'2026-11-11 09:04'}]])assert.ok(!sameBook(other,[ref]));
 assert.ok(!matches(a,{...ref,from:from+60000,to:from+80000}));
 
+// 专用钱包的六笔均由独立付款台账推导。模拟数据不读实际手机或本地资金文件。
+{
+  const stamp=Date.parse('2026-12-16T10:20:00Z');
+  const original=Array.from({length:6},(_,i)=>({
+    from:stamp-i*60000,to:stamp-i*60000+20000,amount:1,
+    direction:i%2?'支出':'收入',kind:i%2?'转钱包-':'转钱包-来自'
+  }));
+  const book=dedicatedBook([...original,{...ref,kind:'充钱包-'},{...ref,kind:'转银行卡-'}]);
+  const labels=Array.from({length:6},(_,i)=>(i%2?'转钱包-来自甲 收入':'转钱包-转给甲 支出')+
+    ' 0.01 元 2026年12月16日10:'+(20-i)+' 余额 '+(i%2?'0.01':'0.00')+' 元');
+  const all=labels.map(parseTx),incoming=all.filter(r=>r.direction==='收入');
+  const payer='1000000000000002',time='2026-12-1610:19:09';
+  assert.equal(original[0].direction,'收入');
+  assert.throws(()=>dedicatedBook(original.slice(1)));
+  assert.throws(()=>dedicatedBook(original.toReversed()));
+  checkDedicatedRows(all,book,false);
+  checkDedicatedRows(incoming,book,true);
+  assert.throws(()=>checkDedicatedRows([...all,all[0]],book,false),e=>e.blocked===true);
+  for(const other of [all.slice(1),all.with(1,all[3]),all.with(0,{...all[0],balance:2}),all.with(0,{...all[0],amount:2})])
+    assert.throws(()=>checkDedicatedRows(other,book,false),e=>e.blocked===false);
+  assert.throws(()=>checkDedicatedRows(incoming.with(0,all[0]),book,true));
+  const party=['付款钱包编号','1000********0002'];
+  checkDedicatedPayer(party,payer,time,book[1]);
+  assert.throws(()=>checkDedicatedPayer(party,payer,time,book[3]));
+  assert.throws(()=>checkDedicatedPayer([...party,...party],payer,time,book[1]));
+  assert.throws(()=>checkDedicatedPayer(['其他编号',payer],payer,time,book[1]));
+  assert.throws(()=>checkDedicatedPayer(party,'1000000000000003',time,book[1]));
+  // 新开钱包没有上个月分界。模拟滚动到末页、进入同一笔明细及再次打开。
+  const scenario=async(id,wrongReceipt=false)=>{
+    const audit=new BusinessAudit(id,'offline');
+    audit.book=book;
+    audit.receiverName='SITQA01';
+    audit.owner={fields:{phone:'10000000123'}};
+    audit.dedicatedPeer={fields:{walletId:payer}};
+    const credits=id==='CASE-088';
+    const list=['2026年12月','支出'+(credits?'0':'0.03')+'元','收入0.03元',
+      ...labels.filter((_,i)=>!credits||i%2)];
+    let opens=0;
+    const screen=lines=>lines.map((label,i)=>({label,attrs:{class:label.includes('余额')?'android.widget.Button':''},
+      bounds:[0,10+i*70,400,78+i*70]}));
+    const detail=()=>screen(['转钱包-来自甲','收入0.01元','余额0.01元','当前状态','转钱包成功',
+      '收款钱包','SITQA01(0123)','付款钱包','浙商银行实名钱包',...party,
+      '交易时间',time,'凭证号',wrongReceipt&&opens>1?'2123456789012345':'1123456789012345']);
+    audit.u={nodes:screen(list),view:{height:1920},has:()=>true,wait:async()=>{},refresh:async()=>{},swipe:async()=>{},
+      touch(node){assert.equal(node.label,labels[1]);opens++;this.nodes=detail();},
+      async back(){this.nodes=screen(list);}};
+    if(id==='CASE-089'){
+      await audit.inspect('list');
+      audit.u.touch(audit.u.nodes[4]);
+      await audit.inspect('detail');
+      assert.equal(opens,2);
+    }else{
+      await audit.inspect(credits?'records':'check');
+      assert.equal(opens,1);
+    }
+  };
+  for(const id of ['CASE-087','CASE-088','CASE-089'])await scenario(id);
+  await assert.rejects(scenario('CASE-089',true),/二次进入/);
+}
+
 // 089 同额错单、时间、对方、状态、余额和凭证逐项替换。
 const detail=[transfer,'收入 0点01 元','余额 1点02 元','当前状态','交易成功','收款钱包','浙商银行钱包(0123)',
   '付款钱包','浙商银行实名钱包','付款钱包编号','1000********0002','交易时间','2026-11-11 09:05:34','凭证号','12345678901234567890'];
 assert.ok(detailProof(a,detail,'0123'));
+const named=detail.with(6,'SITQA01（0123）');
+assert.ok(readDetail(a,named,'0123','SITQA01'));
+assert.equal(readDetail(a,named,'0123'),undefined);
+assert.equal(readDetail(a,named,'0123','SITQA02'),undefined);
+assert.equal(readDetail(a,named,'9999','SITQA01'),undefined);
+assert.equal(readDetail(a,detail,'0123','SITQA01'),undefined);
 assert.equal(readDetail(a,detail.with(12,'2026-11-11 09:06:18'),'0123').minuteEqual,false);
 for(const [i,value] of [[0,'转钱包-来自乙**'],[1,'收入0点02元'],[2,'余额1元'],[4,'处理中'],[6,'浙商银行钱包(9999)'],[12,'2026-11-11 09:06:34'],[14,'']]){
   assert.ok(!detailProof(a,detail.with(i,value),'0123'));

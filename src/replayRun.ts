@@ -10,7 +10,7 @@ import { checkField, checkPeriod } from './fields.ts';
 import { sectionApp } from './sections.ts';
 import { bankChoiceError } from './navigation.ts';
 import { deviceSnapshot, deviceScreenshot, deviceLogcat, adbCmd } from './device.ts';
-import { checkCapture } from './shotEvidence.ts';
+import { checkCapture, shotSummary } from './shotEvidence.ts';
 import { controlCenter,inside,viewport } from './screenLayout.ts';
 import { parseXml, parseBounds, type XmlNode } from './xml.ts';
 import { tap, typeTextSlow, sleep } from './executor.ts';
@@ -636,7 +636,11 @@ export async function runPlannedReplay(app:string, flowId:string, serial:string,
       const checkMs = opts.assertionTimeoutMs === undefined && step.assertions.some(a => a.fact === 'document_body')
         ? 12000 : assertionTimeout;
       const s = await executeStep(ctx, app, step, check.data, outcomes, timeout, checkMs, routes);
+      let mismatch:StepImage|undefined;
       if(audit&&s.ok){
+        if(runId&&opts.capture!==false&&flowId==='CASE-094'){
+          audit.onTimeMismatch=focus=>{mismatch=stepImage(ctx,app,true,focus);};
+        }
         await audit.step(plan.flow.intent_steps[step.index]?.stepId||'',step.assertions.find(a=>a.fact==='transaction_period')?.value,s,step.index===plan.steps.length-1);
         ctx.invalidate();
         if(s.blocked)result.failureKind='environment';
@@ -649,7 +653,8 @@ export async function runPlannedReplay(app:string, flowId:string, serial:string,
           result.healProposal = captureFailure(ctx, plan, runId, s, image, opts.logcat).proposal;
         }
         const { ms, anchor, action, assertions, operations } = s;
-        addStep(runId, s.intent, s.ok ? 'pass' : s.blocked ? 'blocked' : 'fail', image.png, s.message, { shotReason: image.reason, ms, anchor, action, assertions, operations });
+        addStep(runId, s.intent, s.ok ? 'pass' : s.blocked ? 'blocked' : 'fail', image.png, s.message,
+          { shotReason: image.reason, ms, anchor, action, assertions, operations },mismatch);
       }
       if (!s.ok) {
         if(app==='cn.gov.pbc.dcep' && flowId==='CASE-082' && step.index===1 && !s.blocked &&
@@ -700,6 +705,15 @@ export async function runPlannedReplay(app:string, flowId:string, serial:string,
     if(opts.verifyEnd){
       try { await opts.verifyEnd(); }
       catch { result.failureKind='environment';return finish('blocked','未确认原钱包及余额，需核实现场'); }
+    }
+    // 先完成只读检查和返回首页，再核实本次落盘的逐步截图，避免缺图时停在业务页面。
+    if(runId&&opts.capture!==false&&audit&&['CASE-087','CASE-088','CASE-089','CASE-094','CASE-095'].includes(flowId)){
+      const steps=loadRun(runId)?.steps??[];
+      const photos=shotSummary(runDir(runId),steps,plan.steps.length);
+      if(photos.evidence!=='complete'){
+        result.failureKind='environment';
+        return finish('blocked','业务步骤已完成，截图不完整（'+photos.shots+'/'+photos.steps+'），请核对本次报告的缺图原因');
+      }
     }
     return finish('pass');
   } catch (e) {

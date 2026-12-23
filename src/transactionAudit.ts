@@ -61,7 +61,7 @@ export function dateMatches(texts:string[],created:string){
   const actual=dates[0].match(/^钱包开通日期[,，:：]?(\d{4})年(\d{1,2})月(\d{1,2})日$/);
   return !!actual&&actual.slice(1).every((x,i)=>+x===+expected[i+1]);
 }
-export function readDetail(row:Tx,texts:string[],tail:string){
+export function readDetail(row:Tx,texts:string[],tail:string,receiverName='浙商银行钱包'){
   const labels=texts.map(compact).filter(Boolean);
   const one=(re:RegExp)=>{
     const hits=labels.filter(s=>re.test(s));
@@ -78,7 +78,7 @@ export function readDetail(row:Tx,texts:string[],tail:string){
     ||!labels.includes(row.title)||!amount.startsWith(row.direction)||money(amount.slice(2,-1))!==row.amount
     ||money(balance.slice(2,-1))!==row.balance||!['交易成功','转钱包成功','充钱包成功'].includes(status))return;
   if(row.title.startsWith('转钱包-来自')){
-    if(row.direction!=='收入'||after('收款钱包')!=='浙商银行钱包('+tail+')'||!after('付款钱包')||!after('付款钱包编号'))return;
+    if(row.direction!=='收入'||!receiverName||after('收款钱包')!==receiverName+'('+tail+')'||!after('付款钱包')||!after('付款钱包编号'))return;
   }else if(row.title.startsWith('充钱包-')){
     if(row.direction!=='收入'||!/^充钱包-浙商银行\(\d{4}\)$/.test(row.title)||after('银行账户')!==row.title.slice(4))return;
   }else return;

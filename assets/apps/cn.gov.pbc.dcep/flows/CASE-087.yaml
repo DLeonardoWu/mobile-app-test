@@ -41,7 +41,7 @@ intent_steps:
 assertions: []
 preconditions:
   requirements:
-    - B01 回归。需登录第七、八、十三批资金台账对应的一卡二类钱包，核对 2026 年 12 月的 10 笔收支、汇总及指定详情
+    - B01 回归。首选第六批自建浙商银行四类钱包（零余额），按独立台账核对 2026 年 12 月的 6 笔收支、汇总、余额及指定详情。保留历史一卡二类钱包的 10 笔台账核验
   app:
     state: keep
   startPage: home

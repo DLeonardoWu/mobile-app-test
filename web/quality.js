@@ -45,7 +45,7 @@ async function tabReview(){
       </select></td>
     </tr>`;
   };
-  main.innerHTML=hero('脚本复核','人工进度按本机逐条登记统计。改动即保存，可改回未登记。不会执行脚本或修改业务验收。')+
+  main.innerHTML=hero('脚本复核','已看过证据并确认结论，包括已反馈的缺陷，选“已核对”。还需补证或判定原因，选“待跟进”。本机自动保存，可撤回。人工登记不改变回放结果和业务验收。')+
     `<div class="card review-summary"><div><strong>${done} / ${total}</strong> 条已登记人工核对
       <div class="bar"><i style="width:${100*done/total}%"></i></div></div>
       <div>${plan.batches.filter(reviewed).length} / ${plan.batches.length} 批已完成人工核对

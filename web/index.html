@@ -209,6 +209,7 @@
 <script src="/studio.js"></script>
 <script src="/team.js"></script>
 <script src="/quality.js"></script>
+<script src="/report-text.js"></script>
 <script src="/dashboard.js"></script>
 <script>
 /* ============ 基础工具 ============ */
@@ -954,17 +955,18 @@ async function loadReport(runId, caseId) {
   const shots=steps.filter(s=>s.shot);
   const evidence=r.images;
   const gaps=steps.filter(s=>!s.shot||s.shotFallback);
+  const shotButton=(path,alt,caption)=>'<button class="evidence-shot" onclick="openLightbox(this.querySelector(\'img\').src)"><img class="shot" src="/reports/'+encodeURIComponent(runId)+'/'+encodeURIComponent(path)+'" alt="'+esc(alt)+'" onerror="this.parentNode.replaceWith(\'截图文件不可用\')"><span>'+esc(caption)+'</span></button>';
   main.innerHTML = (TAB === 'batch' ? crumb('批量回归','batch') : meta.caseId?.startsWith('CHECK-') ? crumb('分段检查记录','reports') : crumb(caseId || '报告', caseId ? 'case:' + caseId : 'reports')) +
-    hero(meta.name || runId, (meta.caseId ? meta.caseId+' · ' : '') + fmtTime(meta.startedAt) + ' · ' + steps.length + ' 步' + (meta.caseId?.startsWith('CHECK-')?' · 只计分段结果，不代表完整目标验收。':'')) +
+    hero(reportText.heading(r.caseId||meta.caseId||caseId,r.caseTitle,meta.name,runId), fmtTime(meta.startedAt) + ' · ' + steps.length + ' 步' + (meta.caseId?.startsWith('CHECK-')?' · 只计分段结果，不代表完整目标验收。':'')) +
     (meta.result!=='running'&&/^(?:CASE-|AI-|CHECK-)/.test(meta.caseId||'') ? '<div class="work-publish"><button class="chip" id="shareReport" data-id="'+esc(runId)+'" onclick="shareTeamReport(this)">共享脱敏报告</button><span aria-live="polite"></span></div>':'') +
     '<div class="card"><h3>总览</h3><table class="kv">' +
       '<tr><td>结果</td><td>' + badge(meta.result) + '</td></tr>' +
       (evidence?'<tr><td>截图证据</td><td><span class="badge '+(evidence.evidence==='complete'?'b-pass':'b-blocked')+'">'+imageLabel(evidence)+'</span> 缺图 '+evidence.missing+' 步 · 较早画面 '+evidence.fallback+' 步'+
         (gaps.length?'<div class="evidence-jump">'+gaps.map(s=>'<button class="chip" data-proof="'+esc(s.seq)+'">第 '+esc(s.seq)+' 步 · '+(s.shot?'需复核':'缺图')+'</button>').join('')+'</div>':'')+
         '<div class="hint">按已执行步骤统计附件。图齐不代表原表验收通过。</div></td></tr>':'')+
-      (meta.reason ? '<tr><td>原因</td><td>' + esc(meta.reason) + '</td></tr>' : '') +
+      (meta.reason ? '<tr><td>原因</td><td>' + esc(reportText.message(meta.reason)) + '</td></tr>' : '') +
     (meta.source ? '<tr><td>方式</td><td>' + (meta.source === 'replay' ? '回放' : '手工记录') + '</td></tr>' : '') +
-    '<tr><td>runId</td><td class="mono">' + esc(runId) + '</td></tr>' +
+    '<tr><td>执行编号</td><td class="mono">' + esc(runId) + '</td></tr>' +
       '<tr><td>开始</td><td>' + esc(fmtTime(meta.startedAt)) + '</td></tr>' +
       '<tr><td>结束</td><td>' + esc(fmtTime(meta.finishedAt)) + '</td></tr></table></div>' +
     '<div class="card"><h3>步骤证据<span class="sub">'+shots.length+' 张截图 · '+steps.length+' 步</span></h3>' +
@@ -972,12 +974,16 @@ async function loadReport(runId, caseId) {
     '<div class="scroll flush" >' + steps.map(s =>
       '<div class="steprow" id="proof-step-'+esc(s.seq)+'" tabindex="-1"><div class="no">' + esc(s.seq ?? '') + '</div><div class="bd">' +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(s.name) + '</b>' + badge(s.status) + '</div>' +
-        (s.ms != null ? '<div class="in">' + esc(s.ms) + ' ms · ' + esc(s.anchor || s.action) + '</div>' : '') +
-        (s.operations || []).map(op => '<div class="in">' + (op.ok ? '✓ ' : '✗ ') + (op.route ? esc(op.route) + ' · ' : '') + esc(op.target) + ' · ' + esc(op.ms) + ' ms'+(op.frames>1?' · 读取 '+esc(op.frames)+' 次':'')+(op.swipes?' · 滑动 '+esc(op.swipes)+' 次':'')+'</div>').join('') +
-        (s.assertions || []).map(a => '<div class="in">' + (a.ok ? '✓ ' : '✗ ') + esc(a.fact) + ' ' + esc(a.value) + '</div>').join('') +
-        (s.note ? '<div class="in">' + esc(s.note) + '</div>' : '') +
+        (s.ms != null ? '<div class="in">耗时 ' + esc(s.ms) + ' 毫秒' + (s.anchor||s.action?' · '+esc(reportText.action(s)):'') + '</div>' : '') +
+        (s.operations || []).map(op => '<div class="in">' + (op.ok ? '✓ ' : '✗ ') + (op.route ? esc(reportText.route(op.route)) + ' · ' : '') + esc(reportText.operation(op.target||op.type)) + ' · ' + esc(op.ms) + ' 毫秒'+(op.frames>1?' · 读取 '+esc(op.frames)+' 次':'')+(op.swipes?' · 滑动 '+esc(op.swipes)+' 次':'')+'</div>').join('') +
+        (s.assertions || []).map(a => '<div class="in">' + (a.ok ? '✓ ' : '✗ ') + esc(reportText.assertion(a)) + '</div>').join('') +
+        (s.note ? '<div class="in">' + esc(reportText.message(s.note)) + '</div>' : '') +
+        (s.action||s.operations?.length||s.assertions?.length?'<details class="report-raw"><summary>原始技术字段</summary><pre>'+esc(JSON.stringify({action:s.action,anchor:s.anchor,operations:s.operations,assertions:s.assertions},null,2))+'</pre></details>':'')+
         (s.shot && s.shotFallback?'<div class="hint missing-shot">关键画面未取得，下面是同一步较早的画面。</div>':'')+
-        (s.shot ? '<button class="evidence-shot" onclick="openLightbox(this.querySelector(\'img\').src)"><img class="shot" src="/reports/' + encodeURIComponent(runId) + '/' + encodeURIComponent(s.shot) + '" alt="第 '+esc(s.seq)+' 步截图" onerror="this.parentNode.replaceWith(\'截图文件不可用\')"><span>查看大图</span></button>' : '<div class="hint">未附截图 · '+esc(s.shotReason || (meta.source==='manual'?'手工记录未附图':'历史记录未提供截图原因'))+'</div>') +
+        '<div class="evidence-pair">'+
+          (s.shot ? shotButton(s.shot,'第 '+s.seq+' 步截图',s.detailShot?'交易列表':'查看大图') : '<div class="hint">未附截图 · '+esc(s.shotReason || (meta.source==='manual'?'手工记录未附图':'历史记录未提供截图原因'))+'</div>') +
+          (s.detailShot ? shotButton(s.detailShot,'第 '+s.seq+' 步时间差异详情','同笔交易详情') : s.detailShotReason?'<div class="hint missing-shot">时间差异详情未附图 · '+esc(s.detailShotReason)+'</div>':'')+
+        '</div>'+
       '</div></div>').join('') + '</div></div>';
   mainEl.querySelectorAll('[data-proof]').forEach(b=>b.onclick=()=>{
     const step=document.getElementById('proof-step-'+b.dataset.proof);

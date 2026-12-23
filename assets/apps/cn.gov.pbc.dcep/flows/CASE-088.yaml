@@ -56,7 +56,7 @@ intent_steps:
 assertions: []
 preconditions:
   requirements:
-    - B01 回归。需登录历史台账对应的一卡二类钱包，按指定回转的对方、时间、金额和成功状态核对记录，未发起新收款
+    - B01 回归。首选第六批自建浙商银行四类钱包（零余额）核对收款码和 3 笔历史收入。历史一卡二类钱包核对 5 笔收入。均核实指定入账详情，不发起新交易
   app:
     state: keep
 observations: []

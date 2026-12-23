@@ -366,6 +366,10 @@ dialog::backdrop { background:#0e22365c; backdrop-filter:blur(3px) }
   .review-table td:nth-child(2)::before,.review-table td:nth-child(3)::before,.review-table td:last-child::before { content:attr(data-col) " "; color:var(--text3); font-size:12px }
 }
 .missing-shot { padding:10px; border-radius:8px; background:#f3f6fa; margin-bottom:10px }
+.steprow .report-raw { margin-top:6px; font-size:12px; color:var(--text2) }
+.report-raw summary { cursor:pointer; width:fit-content }
+.report-raw pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:260px; overflow:auto }
+.evidence-pair { display:flex; flex-wrap:wrap; align-items:flex-start; gap:12px }
 .evidence-shot { display:block; font-size:12px; color:var(--blue); cursor:zoom-in }
 .evidence-shot .shot { height:190px; width:auto; max-width:100%; object-fit:contain; margin:8px 0 5px }
 .evidence-shot:hover img { outline:2px solid var(--blue) }

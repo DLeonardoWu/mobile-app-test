@@ -11,10 +11,10 @@ import { extname, join, relative, isAbsolute } from 'node:path';
 import { parse, stringify } from 'yaml';
 import {receiptIds,receiptTemplate} from './receiptIntake.ts';
 import { listFlows, listPages, loadFlow, loadPageMap, loadIssues } from './assetlib.ts';
-import { loadRun, reportsDir, runDir } from './record.ts';
+import { inferCaseId, loadRun, reportsDir, runDir } from './record.ts';
 import { hasAttachment, isFallback, shotSummary } from './shotEvidence.ts';
 import { listData, listTags, loadConventions } from './data.ts';
-import { buildCaseReports, listRuns } from './caseReports.ts';
+import { buildCaseReports, listCaseRefs, listRuns } from './caseReports.ts';
 import { registeredBatch } from './pairBook.ts';
 import { groups } from './fundsPlan.ts';
 import { planBatch } from './batch.ts';
@@ -205,7 +205,7 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
         return await batchPost(req, res, url);
       }
       if (req.method !== 'GET') return sendJson(res, { error: 'method not allowed' }, 405);
-      if(['/studio.js','/team.js','/quality.js','/studio.css'].includes(url))return serveFile(res,join(ROOT,'web',url.slice(1)),url.endsWith('js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8');
+      if(['/studio.js','/team.js','/quality.js','/report-text.js','/studio.css'].includes(url))return serveFile(res,join(ROOT,'web',url.slice(1)),url.endsWith('js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8');
       if(['/api/studio','/api/team','/api/ai/job'].includes(url)){
         try{return sendJson(res,url==='/api/team'?await board():url==='/api/studio'?await studio():jobById(q.get('id')||''));}
         catch(e){return sendJson(res,{error:e instanceof DeskError?e.message:'无法读取，请检查本机数据目录和 Git 仓库'},409);}
@@ -317,10 +317,20 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
         const r = loadRun(id);
         if(!r)return sendJson(res,{error:'not found'},404);
         const dir=runDir(id);
-        const steps=r.steps.map(s=>s.shot&&!hasAttachment(dir,s.shot)
-          ? {...s,shot:undefined,shotReason:'截图文件丢失、为空或路径不可用'}
-          : isFallback(s)?{...s,shotFallback:s.shotFallback||'使用同一步较早画面'}:s);
-        return sendJson(res,{meta:r.meta,steps,images:shotSummary(dir,steps,r.meta.steps)});
+        const steps=r.steps.map(s=>{
+          const step={...s};
+          if(s.shot&&!hasAttachment(dir,s.shot)){
+            step.shot=undefined;step.shotReason='截图文件丢失、为空或路径不可用';
+          }else if(isFallback(s))step.shotFallback=s.shotFallback||'使用同一步较早画面';
+          if(s.detailShot&&!hasAttachment(dir,s.detailShot)){
+            step.detailShot=undefined;step.detailShotReason='详情截图文件丢失、为空或路径不可用';
+          }
+          return step;
+        });
+        const caseId=r.meta.caseId||inferCaseId(r.meta.name||'');
+        const ref=caseId&&cached('reportCases',3000,listCaseRefs).find(c=>c.caseId===caseId&&(!r.meta.app||c.app===r.meta.app));
+        const caseTitle=ref&&ref.title!=='（解析失败）'?ref.title:undefined;
+        return sendJson(res,{meta:r.meta,caseId,caseTitle,steps,images:shotSummary(dir,steps,r.meta.steps)});
       }
       if (url === '/api/case') {
         const safe = (q.get('file') ?? '').replace(/[^a-zA-Z0-9._-]/g, '');

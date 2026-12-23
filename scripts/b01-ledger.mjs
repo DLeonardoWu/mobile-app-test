@@ -1,4 +1,4 @@
-// 仅限 087/088 的受控 SIT 历史查询。需要操作者显式选择临时切换。
+// 受控 SIT 历史查询。--dedicated 只选第六批专用钱包，绝不回退到共享钱包。
 // 不进入收付款操作，不写资金台账，恢复失败时保留原有的 SIT 恢复标记。
 import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -8,9 +8,10 @@ import {withDevice} from '../src/batch.ts';
 import {RestoreJournal} from '../src/sitRun.ts';
 import {SitDevice,SitStop,guard,cents} from '../src/sitDevice.ts';
 import {runReplay} from '../src/replayRun.ts';
-import {reportsDir} from '../src/record.ts';
+import {loadRun,reportsDir,runDir} from '../src/record.ts';
+import {shotSummary} from '../src/shotEvidence.ts';
 import {sitApp,pendingRestore} from '../src/sitPlan.ts';
-import {settledBook} from '../src/transactionBook.ts';
+import {dedicatedBook,dedicatedWallets,settledBook} from '../src/transactionBook.ts';
 import {planReplay} from '../src/replay.ts';
 import {checkReplay} from '../src/preflight.ts';
 
@@ -26,23 +27,27 @@ async function toHome(u){
   if(u.has('#main_cv_qr_code','#title_left_ly'))await u.tap('#title_left_ly','#main_cv_qr_code');
 }
 async function main(){
-  const ids=process.argv.slice(3);
+  const dedicated=process.argv[3]==='--dedicated';
+  const ids=process.argv.slice(dedicated?4:3);
   guard(process.argv[2]==='--switch-and-restore'&&ids.length&&new Set(ids).size===ids.length&&
-    ids.every(id=>id==='CASE-087'||id==='CASE-088'),'参数需为 --switch-and-restore CASE-087 和/或 CASE-088');
+    ids.every(id=>id==='CASE-087'||id==='CASE-088'||(dedicated&&id==='CASE-089')),
+    '参数需为 --switch-and-restore [--dedicated] CASE-087 CASE-088，专用钱包另支持 CASE-089');
   const devices=deviceList().devices;
   guard(devices.length===1&&devices[0].state==='device','需要唯一在线设备');
   const serial=devices[0].serial;
   await withDevice(serial,async()=>{
     guard(!existsSync(pendingRestore()),'尚有未恢复的 SIT 任务');
-    settledBook();
+    const book=settledBook();
+    if(dedicated)dedicatedBook(book);
     for(const id of ids)guard(!checkReplay(planReplay(sitApp,id),{serial,noInput:true}).errors.length,'预检未通过');
     const u=new SitDevice(serial);
     u.verify();
     const origin=u.uniqueWallet(),balance=u.balance();
-    u.expectHome(origin,cents(origin.fields.balance));
-    const people=u.accounts.filter(a=>a.fields.walletLevel==='二类'&&a.fields.boundCardCount==='1'&&a.fields.cardNo);
-    guard(people.length===1,'找不到台账唯一对应的一卡二类样本');
-    const owner=people[0],registered=cents(owner.fields.balance);
+    const people=dedicated?[dedicatedWallets(u.accounts).owner]:
+      u.accounts.filter(a=>a.fields.walletLevel==='二类'&&a.fields.boundCardCount==='1'&&a.fields.cardNo);
+    guard(people.length===1,'找不到唯一对应的台账样本');
+    const owner=people[0],registered=dedicated?0:cents(owner.fields.balance);
+    u.expectHome(origin,origin===owner?registered:cents(origin.fields.balance));
     let targetBalance;
     u.loginReady(owner);u.loginReady(origin);
     const journal=new RestoreJournal(pendingRestore());
@@ -50,7 +55,7 @@ async function main(){
     mkdirSync(folder,{recursive:true});
     const events=join(folder,'switch-'+lease+'.jsonl');
     const log=(event,fields={})=>writeFileSync(events,JSON.stringify({at:new Date().toISOString(),event,...fields})+'\n',{flag:'a',flush:true});
-    log('origin-verified');
+    log('origin-verified',{sample:dedicated?'round6':'historical'});
     if(origin!==owner){
       journal.accountRef=origin.id;
       journal.begin(lease,'B01-LEDGER','SWITCH');
@@ -63,11 +68,13 @@ async function main(){
       targetBalance=u.balance();
       u.expectHome(owner,targetBalance);
       log('target-verified',{registrationMatches:registered===targetBalance});
+      guard(!dedicated||targetBalance===0,'专用钱包已偏离零余额基线，未执行用例');
       for(const id of ids){
-        const r=await runReplay(sitApp,id,serial,{screenshotsOnly:true,sediment:false,noInput:true,b01Switch:lease});
+        const r=await runReplay(sitApp,id,serial,{capture:true,screenshotsOnly:true,sediment:false,noInput:true,b01Switch:lease});
         const result=r.ok?'pass':r.blocked?'blocked':'fail';
-        console.log(id,result,r.runId,r.message?.slice(0,120)||'');
-        log('replay',{caseId:id,runId:r.runId,result});
+        const shots=r.runId?shotSummary(runDir(r.runId),loadRun(r.runId)?.steps??[],id==='CASE-087'?4:3):undefined;
+        console.log(id,result,r.runId,shots?'截图 '+shots.shots+'/'+shots.steps:'无报告',r.message?.slice(0,120)||'');
+        log('replay',{caseId:id,runId:r.runId,result,shots});
         if(!r.ok)process.exitCode=1;
         await toHome(u);u.expectHome(owner,targetBalance);
       }
