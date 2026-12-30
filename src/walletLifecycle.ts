@@ -1,6 +1,7 @@
 import {openingEventSignal,smsRejection} from './openingEvent.ts';
 import {visualMatch} from './sitVisual.ts';
 import { deviceScreenshot } from './device.ts';
+import { checkCapture } from './shotEvidence.ts';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import type { Session } from './sitRun.ts';
@@ -48,7 +49,7 @@ export async function waitRegistrationPage(u:SitDevice,pause=sleep) {
   // 仍可能停在本应用的定位失败提示。保留正常的前台与提示检查。
   await u.refresh(0);
 }
-async function enrol(u:SitDevice,a:DataItem,run:string) {
+async function consentToRegister(u:SitDevice,a:DataItem,run:string) {
   guard(u.has('注册账号','注册须知','同意并注册')&&u.one('#ivPhoneNumText').label.replace(/\D/g,'')===a.fields.phone&&
     a.fields.walletState==='待注册','专用号注册信息不符');
   updateFresh(a,run,'准备注册');
@@ -61,6 +62,9 @@ async function enrol(u:SitDevice,a:DataItem,run:string) {
     updateFresh(a,run,'定位失败，未完成注册');
     throw new SitStop('SIT 无法获取位置，尚未完成注册，未开立钱包');
   }
+  guard(u.focus.endsWith('SetPwdActivity')&&u.has(pwdA,pwdB),'注册表单未就绪');
+}
+async function finishRegistration(u:SitDevice,a:DataItem,run:string) {
   await newPassword(u,a,pwdA);await newPassword(u,a,pwdB);
   guard(u.one(finish).attrs.enabled==='true'&&[pwdA,pwdB].every(k=>passwordReady(u,k,a.fields.loginPwd)),'两次设置登录密码不符');
   await u.tap(finish,'设置登录密码',3700);
@@ -78,6 +82,11 @@ export async function enterEmptyProfile(u:SitDevice,a:DataItem) {
   for(let i=0;i<10;i++){
     if(u.has('软钱包','#tv_me_phone','#tv_me_wallet_num')){
       guard(seenEmpty,'新号空首页未核对');
+      // 我的页面可能先显示占位信息，只在原页重读，不重发注册或切换账号。
+      for(let n=0;n<4&&!matchesProfile(u,a,0);n++){
+        await u.refresh(850);
+        guard(u.focus.endsWith('MainActivity')&&u.has('软钱包','#tv_me_phone','#tv_me_wallet_num'),'新号信息加载期间页面已变化');
+      }
       verifyMe(u,a,0);return;
     }
     if(u.has('#iv_welcome_page_cancel','欢迎体验数字人民币'))await u.tap('#iv_welcome_page_cancel','欢迎体验数字人民币',1300);
@@ -92,17 +101,41 @@ export async function enterEmptyProfile(u:SitDevice,a:DataItem) {
   }
   guard(false,'注册后未核实空钱包及手机号，未开立钱包');
 }
+function matchesProfile(u:SitDevice,a:DataItem,count:number){
+  return u.one('#tv_me_phone').label===masked(a.fields.phone)&&u.one('#tv_me_wallet_num').label.replace(/\D/g,'')===String(count);
+}
 function verifyMe(u:SitDevice,a:DataItem,count:number){
-  guard(u.one('#tv_me_phone').label===masked(a.fields.phone)&&u.one('#tv_me_wallet_num').label.replace(/\D/g,'')===String(count),
+  guard(matchesProfile(u,a,count),
     '专用账号的登录号码或软钱包总数不符');
+}
+// 直接展示全部银行时行尾带逗号。弹层打开后底层列表仍在节点树里，不能混用两层的行。
+export async function selectOpeningBank(u:SitDevice) {
+  let popup=false;
+  for(let i=0;i<=5;i++){
+    guard(u.focus.endsWith('H5Activity')&&u.has('返回')&&(popup?
+      u.has('选择运营机构')&&(u.all('选择运营机构').length===2||!u.has('软钱包')):
+      u.has('软钱包','硬钱包')&&u.all('返回').length===1),'开通机构列表层次不明');
+    const rows=popup?u.all(bank):u.nodes.filter(n=>n.label===bank+','||n.label===bank+'，');
+    guard(rows.length<=1,'浙商银行选项不唯一');
+    const row=rows[0];
+    const top=popup?u.calibration.areas.popupTop:u.one('软钱包').bounds[3];
+    if(row&&row.bounds[1]>=top&&row.bounds[3]<u.view.height&&row.bounds[3]-row.bounds[1]>=u.view.height*0.04){
+      guard(row.attrs.clickable==='true','浙商银行行不可点击');
+      u.touch(row);await u.refresh(1500);return;
+    }
+    if(!popup&&u.has('~全部运营机构')){
+      await u.tap('~全部运营机构','软钱包');
+      await u.until(()=>u.has('选择运营机构')&&(u.all('选择运营机构').length===2||!u.has('软钱包')),'全部机构弹层未展开');
+      popup=true;i=-1;continue;
+    }
+    if(i<5)await u.swipe(!row||row.bounds[1]>=top,popup?'选择运营机构':'软钱包');
+  }
+  guard(false,'未找到完整可见的浙商银行开户选项');
 }
 async function chooseBank(u:SitDevice,a:DataItem) {
   verifyMe(u,a,0);
   await u.tap('开通/添加钱包','#nav_my_item',1450);await u.wait('软钱包','开通钱包');
-  for(let i=0;i<5&&!u.has('~全部运营机构');i++)await u.swipe(true,'软钱包');
-  await u.tap('~全部运营机构','软钱包');await u.wait('选择运营机构');
-  for(let i=0;i<4&&!u.has(bank);i++)await u.swipe(true,'选择运营机构');
-  await u.tap(bank,'选择运营机构',1500);
+  await selectOpeningBank(u);
 }
 const checkMask=(value:string,phone:string)=>value.replace(/\d+个星号/g,'').replace(/\D/g,'')===phone.slice(0,3)+phone.slice(-2);
 export function agreementReady(u:SitDevice,a:DataItem){
@@ -111,7 +144,8 @@ export function agreementReady(u:SitDevice,a:DataItem){
     a.fields.walletState==='无钱包','非浙商银行、两份协议不全或开通号码不一致');
 }
 
-async function activate(u:SitDevice,a:DataItem,run:string){
+async function activate(s:Session,a:DataItem,run:string){
+  const u=s.ui;
   agreementReady(u,a);
   updateFresh(a,run,'开通中');
   await u.tap('同意并开通',agreement,1850);await u.wait('请输入验证码','~验证码已发送至','~秒后重发验证码');
@@ -120,18 +154,36 @@ async function activate(u:SitDevice,a:DataItem,run:string){
   const code=loadConventions().smsCode;
   guard(u.focus.endsWith('H5Activity')&&checkMask(msg,a.fields.phone)&&fields.length===1&&!fields[0].label&&/^\d{6}$/.test(code),
     '专用号开通短信未核实');
+  s.captureCheckpoint('浙商银行开通短信接收对象');
   u.touch(fields[0]);await sleep(600);
   for(const c of code){u.input('text',c);await sleep(145);}
   await u.refresh(1850);await u.wait('请设置6位支付密码','不能是重复或连续的数字','~当前输入0位');
+  s.captureCheckpoint('同号短信通过后的首次设置支付密码页');
 }
 
 async function openingResult(u:SitDevice,a:DataItem,run:string){
   guard(u.focus.endsWith('H5Activity')&&a.fields.walletState==='开通中'&&u.has('请设置6位支付密码','不能是重复或连续的数字',
     '~当前输入0位')&&a.fields.payPwd===loadConventions().payPwd,'非本次新开支付密码设置页');
-  await u.keys('pwd',a.fields.payPwd);await u.refresh(1100);
+  await enterFocusedPin(u,a,'请设置6位支付密码');
+  await confirmOpening(u,a,run);
+}
+
+// 真机从同号短信切换后可能只显示空框。先聚焦并回读首位，再完成本次录入。
+export async function enterFocusedPin(u:SitDevice,a:DataItem,title:string,verify=()=>true) {
+  const pin=a.fields.payPwd;
+  guard(/^\d{6}$/.test(pin)&&u.has(title,'~当前输入0位')&&u.focus.endsWith('H5Activity')&&verify(),'支付密码框不为空');
+  u.touch(u.one('~当前输入0位'));await u.refresh(950);
+  guard(u.has(title,'~当前输入0位')&&u.focus.endsWith('H5Activity')&&verify(),'支付密码页已变化');
+  await u.keys('pwd',pin.slice(0,1));await u.refresh(450);
+  guard(u.has(title,'~当前输入1位')&&u.focus.endsWith('H5Activity')&&verify(),'支付密码首位未确认，不继续');
+  await u.keys('pwd',pin.slice(1));await u.refresh(1350);
+}
+
+async function confirmOpening(u:SitDevice,a:DataItem,run:string) {
   await u.wait('确认6位支付密码','请再次输入支付密码','~当前输入0位');
-  guard(u.focus.endsWith('H5Activity'),'非开通确认页');
-  await u.keys('pwd',a.fields.payPwd);await u.refresh(2400);
+  guard(u.focus.endsWith('H5Activity')&&a.fields.freshRun===run&&a.skip&&!a.verified&&!a.fields.walletId&&
+    a.fields.walletState==='开通中'&&a.fields.bank===bank&&a.fields.payPwd===loadConventions().payPwd,'非本次专用开通确认页');
+  await enterFocusedPin(u,a,'确认6位支付密码');
   await u.until(()=>u.has('开通成功','完成','~浙商银行匿名钱包已开通成功'),'开通结果未核实，不得重复提交',7);
   updateFresh(a,run,'已开通待核号');
 }
@@ -319,9 +371,24 @@ export async function cancelEmptyRegistration(u:SitDevice,a:DataItem,run:string)
   await u.tap('#title_left_ly','注册须知',1600);
   guard(u.focus.endsWith('PreLoginActivity')&&u.has('手机号登录','验证并登录'),'未返回登录页，保留现场');
 }
+export async function leavePendingRegistration(u:SitDevice,a:DataItem,run:string) {
+  guard(a.app===sitApp&&a.env==='sit'&&a.skip&&!a.verified&&a.id.startsWith('sit-fresh-')&&
+    a.fields.freshRun===run&&a.fields.walletState==='准备注册'&&!a.fields.walletId&&a.fields.bank===bank&&
+    u.focus.endsWith('PreLoginActivity')&&u.has('注册账号','注册须知','同意并注册','不同意')&&
+    u.one('#ivPhoneNumText').label.replace(/\D/g,'')===a.fields.phone&&u.one('#title_left_ly').label==='返回',
+    '无法核对本次新号的注册须知页，保留现场');
+  await u.tap('#title_left_ly','注册须知',1600);
+  await u.wait('手机号登录','验证并登录');
+  guard(u.focus.endsWith('PreLoginActivity')&&!u.has('同意并注册'),'退出注册后未核实登录页');
+}
 export async function restoreFresh(s:Session) {
   const {ui:u,origin,target:a,originBalance}=s;
   await u.refresh(0);
+  // 同意后仍在注册须知页时只退出。保留未确认的新号，不重复注册，也不认定开户成功。
+  if(a!==origin&&a.fields.walletState==='准备注册'&&u.focus.endsWith('PreLoginActivity')&&u.has('注册须知')){
+    await leavePendingRegistration(u,a,s.runId);
+    updateFresh(a,s.runId,'已退出注册，结果待核实');
+  }
   if(a!==origin&&a.fields.freshRun===s.runId&&a.fields.walletState==='准备注册'&&u.focus.endsWith('SetPwdActivity')){
     await cancelEmptyRegistration(u,a,s.runId);
     updateFresh(a,s.runId,'已退出注册，未设置密码');
@@ -332,6 +399,7 @@ export async function restoreFresh(s:Session) {
     await u.wait('手机号登录');
   }
   if(a!==origin&&a.fields.freshRun===s.runId&&a.fields.walletState==='准备注册'&&
+      !u.has('软钱包','#tv_me_phone')&&
       (u.has('专属头像','稍后领取')||u.has('#iv_welcome_page_cancel','欢迎体验数字人民币')||u.has(noWallet))){
     await enterEmptyProfile(u,a);updateFresh(a,s.runId,'无钱包');
   }
@@ -377,7 +445,8 @@ function readRejection(u:SitDevice,png:Buffer|undefined){
   const value=result.stdout?.trim();
   return result.status===0&&['REJECTED','UNKNOWN','BLANK'].includes(value)?value:'UNAVAILABLE';
 }
-async function negativeOpening(u:SitDevice,a:DataItem,run:string) {
+async function negativeOpening(s:Session,a:DataItem,run:string) {
+  const u=s.ui;
   agreementReady(u,a);
   guard(a.skip&&!a.verified&&a.id.startsWith('sit-fresh-')&&a.fields.freshRun===run&&!a.fields.walletId,
     '开立负例只允许本次新注册的空账号');
@@ -406,13 +475,20 @@ async function negativeOpening(u:SitDevice,a:DataItem,run:string) {
     for(let i=0;i<2&&!rejectionVisible(u)&&u.has('请输入验证码');i++)await u.refresh(450);
     check(!u.has('~支付密码')&&!u.has('~开通成功'),'错误验证码后进入下一步，未继续');
     freshSms(u,a,run);
+    const evidence:string[]=[];
+    for(const frame of frames){
+      const signal=frame&&checkCapture(frame)==='valid'?readRejection(u,frame):'UNAVAILABLE';
+      evidence.push(signal);
+      if(frame&&signal==='REJECTED'){
+        s.captureVerifiedFrame('开立短信页的验证码报错提示',frame);
+        return '本机瞬时提示识别';
+      }
+    }
     if(rejectionVisible(u))return '页面节点';
-    if(event)return '本行开立页的应用错误提示事件';
-    const evidence=frames.map(frame=>readRejection(u,frame));
+    if(event)return '本行开立页的应用错误提示事件（截图仅证明页面停留）';
     const detail=evidence.every(v=>v==='BLANK')?'四帧均为空白':
       evidence.includes('UNAVAILABLE')?'部分画面或中文识别不可用':'事件和四帧均未读到明确验证码错误提示';
-    guard(evidence.includes('REJECTED'),'仍在同一开立短信页，'+detail+'，未重试');
-    return '本机瞬时提示识别';
+    guard(false,'仍在同一开立短信页，'+detail+'，未重试');
   }finally{for(const frame of frames)frame?.fill(0);await signal;}
 }
 export async function cancelNegative(u:SitDevice,a:DataItem,run:string) {
@@ -450,28 +526,66 @@ export async function cancelNegative(u:SitDevice,a:DataItem,run:string) {
 export async function runFresh(s:Session){
   const {ui:u,origin,originBalance,runId}=s;
   let a!:DataItem;
-  await s.stage('fresh',async()=>{
+  const separate=s.id==='DCEP-REGISTER-001'||s.id==='DCEP-OPEN-WALLET-001';
+  await s.stage(separate?'exit':'fresh',async()=>{
     u.expectHome(origin,originBalance);u.loginReady(origin);
     a=reserveFresh(runId);
     u.accounts.push(a);u.loginReady(a);
     s.target=a;s.targetBalance=0;
     s.journal.begin(runId,s.id,'FRESH');
-    await u.logout(origin);await u.login(a,'register');
+    await u.logout(origin);
+    if(separate){
+      guard(u.focus.endsWith('PreLoginActivity')&&u.has('手机号登录'),'未确认登录入口');
+      s.evidence='已退出原账号。独占样本 '+a.id+'，仅限本次执行。';return;
+    }
+    await u.login(a,'register');
     s.evidence='独占样本 '+a.id+'，注册须知、完整号码和短信接收对象均匹配。';
   },true);
-  await s.stage('register',()=>enrol(u,a,runId),true);
+  if(separate){
+    await s.stage('phone',async()=>{
+      guard(a.skip&&!a.verified&&a.fields.freshRun===runId&&a.fields.walletState==='待注册'&&!a.fields.walletId,'未确认本次新号');
+      await u.fillLoginPhone(a);await u.agreeLogin(a);
+    },true);
+    await s.stage('sms',async()=>{await u.requestLogin(a);await u.waitSmsReady(a.fields.phone);},true);
+    await s.stage('fresh',async()=>{
+      await u.submitLoginSms(a);await u.wait('注册账号','注册须知','同意并注册','#ivPhoneNumText');
+      guard(u.focus.endsWith('PreLoginActivity')&&u.one('#ivPhoneNumText').label.replace(/\D/g,'')===a.fields.phone,
+        '未确认新号及注册须知，停止操作');
+    },true);
+    await s.stage('consent',()=>consentToRegister(u,a,runId),true);
+  }
+  await s.stage('register',async()=>{
+    if(!separate)await consentToRegister(u,a,runId);
+    await finishRegistration(u,a,runId);
+  },true);
+  if(separate)await s.stage('empty-home',async()=>{
+    verifyMe(u,a,0);await u.tap('#nav_home_item','软钱包',1400);
+    await u.wait(noWallet,'#nav_my_item');empty(u);s.captureCheckpoint('新注册账号的无钱包首页');
+    await enterEmptyProfile(u,a);
+  });
+  if(s.id==='DCEP-REGISTER-001')return;
+  await openRegisteredWallet(s);
+  if(s.id==='CASE-084'||s.id==='CASE-085')await closeWallet(s,a);
+}
+
+// 只从已确认的本次新号空钱包开始。注册和开通各提交一次，不对已发出开通的样本重试。
+export async function openRegisteredWallet(s:Session){
+  const {ui:u,target:a,runId}=s;
+  guard(s.journal.started&&u.accounts.includes(a)&&a.skip&&!a.verified&&a.app===sitApp&&a.env==='sit'&&
+    a.id.startsWith('sit-fresh-')&&a.fields.freshRun===runId&&a.fields.walletState==='无钱包'&&
+    !a.fields.walletId&&a.fields.bank===bank&&a!==s.origin&&u.focus.endsWith('MainActivity')&&
+    u.has('软钱包','#nav_my_item','开通/添加钱包'),'未核实本次新号及空钱包状态');
   await s.stage('bank',async()=>{await chooseBank(u,a);agreementReady(u,a);});
   if(s.id==='CASE-388'){
     try{await s.stage('negative',async()=>{
-      const proof=await negativeOpening(u,a,runId);
+      const proof=await negativeOpening(s,a,runId);
       s.evidence=proof+'确认验证码错误。仍停在同一开户短信页，未设置支付密码。';
     },true);}
     finally{await s.stage('empty',()=>cancelNegative(u,a,runId),true);}
     return;
   }
-  await s.stage('otp',()=>activate(u,a,runId),true);
+  await s.stage('otp',()=>activate(s,a,runId),true);
   await s.stage('open',()=>openingResult(u,a,runId));
   await s.stage('wallet',()=>validateOpen(u,a,runId));
   await s.stage('list',()=>verifyWallet(u,a));
-  if(s.id!=='CASE-012')await closeWallet(s,a);
 }

@@ -37,21 +37,25 @@ const closed:Scenario={
   }
 };
 const create='创建我的数字身份',manage='数字身份管理',recent='最近使用';
-function notCreated(u:SitDevice){
+async function identityEntry(u:SitDevice){
+  await u.until(()=>u.has(create)||u.has(manage),'未加载数字身份入口',5);
+}
+async function notCreated(u:SitDevice){
+  await identityEntry(u);
   guard(u.has('软钱包',create,'#tv_me_phone')&&u.all(create).length===1&&!u.has(manage),'当前账号不是未开通数字身份的样本');
 }
 export async function identityInactive(s:Session){
   const u=s.ui;
-  notCreated(u);
+  await notCreated(u);
   await u.tap(create,'软钱包',1500);await u.wait('创建数字身份','立即创建');
   digitalLink(u);check(!u.has('关闭数字身份')&&!u.has(recent),'数字身份未开通状态与管理操作矛盾');
   await u.tap('返回','创建数字身份',1400);await u.wait('软钱包',create);
   await u.fromMy();u.expectHome(s.target,s.targetBalance);
-  await u.my(s.target);notCreated(u);
+  await u.my(s.target);await notCreated(u);
   s.evidence='创建前告知和协议入口可读，未点击创建。重进仍为未开通，不能证明是本次关闭导致。';
 }
 const notActive:Scenario={
-  async inspect(s){await s.ui.my(s.target);notCreated(s.ui);},
+  async inspect(s){await s.ui.my(s.target);await notCreated(s.ui);},
   exercise:identityInactive
 };
 export function sameUse(labels:string[],service:string,at:string){
@@ -64,6 +68,7 @@ const usage:Scenario={
   sensitive:['inspect','exercise'],
   async inspect(s){
     const u=s.ui;await u.my(s.target);
+    await identityEntry(u);
     guard(!u.has(create)&&u.has(manage),'本机数字身份尚未开通，不能核对最近使用记录');
     await u.tap(manage,'软钱包',1500);await u.wait(manage,recent,'返回');
   },

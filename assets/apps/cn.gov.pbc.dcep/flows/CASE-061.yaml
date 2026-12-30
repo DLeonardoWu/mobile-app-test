@@ -1,47 +1,77 @@
 id: CASE-061
 app: cn.gov.pbc.dcep
-title: 调整转钱包单笔、日累计和年累计限额并复原
+title: 卡背 · 转钱包单笔限额 1 元，实测 1.00 元
 intent_steps:
   - stepId: home
-    intent: 确认 SIT 设备与浙商银行钱包
+    intent: 核实设备、浙商二类钱包和可见余额
     assertions:
       - fact: sit_check
-        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        value: 核对登录钱包编号、等级和实测余额
+  - stepId: owner
+    intent: 确认本次支付范围和收款钱包
+    assertions:
+      - fact: sit_check
+        value: 仅允许 6848 向 5486 发起 1.00 元转钱包一次
   - stepId: baseline
-    intent: 核实转钱包限额页签并记录三项基线
+    intent: 从卡背进入转钱包限额，核实原始单笔、日、年值
     assertions:
       - fact: sit_check
-        value: 读取设置限额而非剩余可用额，三项均符合可恢复的测试基线
+        value: 当前为二类钱包，三项均为本次可恢复的上限
   - stepId: edit
-    intent: 调整单笔、日累计和年累计限额
+    intent: 编辑转钱包三项限额，单笔调至 1 元
     assertions:
       - fact: sit_check
-        value: 三个设置值均低于原值，单笔不大于日累计，日累计不大于年累计
+        value: 核实单笔、日累计、年累计顺序、目标值与编辑结果
   - stepId: apply
-    intent: 核对调低提示、验密并检查成功页
+    intent: 提交本次调低并验密
     assertions:
       - fact: sit_check
-        value: 提交前核对三个目标值，验密后页面显示限额设置成功
+        value: 当前浙商钱包匹配，限额设置成功
   - stepId: readback
-    intent: 退出并重新进入转钱包限额页
+    intent: 退出重进限额页复查
     assertions:
       - fact: sit_check
-        value: 三项设定值保存后均可回读
-  - stepId: restore
-    intent: 恢复单笔、日累计和年累计限额
+        value: 重进后三项均为保存值，单笔 1 元
+  - stepId: over
+    intent: 先输入 1.01 元，检查超出单笔限额的提示
     assertions:
       - fact: sit_check
-        value: 三项恢复到执行前读数，未发起交易
+        value: 原钱包与收款方匹配，显示超限且立即转钱禁用，退出后余额和流水不变
+  - stepId: amount
+    intent: 回读本行收款人和 1.00 元转账金额
+    assertions:
+      - fact: sit_check
+        value: 收付款方、原余额和金额准确，尚未支付
   - stepId: verify
-    intent: 重进转钱包限额页并回到首页
+    intent: 发起转钱包，检查支付验证方式
     assertions:
       - fact: sit_check
-        value: 三项设置复核一致，原钱包及余额未变
+        value: 确认本次验密方式与支付对象
+  - stepId: exercise
+    intent: 完成本笔转钱包并核对成功页面
+    assertions:
+      - fact: sit_check
+        value: 成功结果的金额、收款方及本次余额差匹配
+  - stepId: proof
+    intent: 核对本笔支出流水与余额差
+    assertions:
+      - fact: sit_check
+        value: 转出时间、金额、余额和唯一流水凭证一致
+  - stepId: restore
+    intent: 恢复原单笔、日和年限额
+    assertions:
+      - fact: sit_check
+        value: 核实同一钱包及原始三项限额，验密保存
+  - stepId: restored
+    intent: 退出重进复查原限额
+    assertions:
+      - fact: sit_check
+        value: 三项设置已恢复，余额符合实测结果
   - stepId: return
-    intent: 恢复测试前登录状态
+    intent: 核对原登录和最终余额
     assertions:
       - fact: sit_check
-        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        value: 同一浙商银行钱包，核实最终状态和余额
 assertions: []
 preconditions:
   app:
@@ -49,7 +79,8 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 仅验证浙商银行二类钱包的转钱包限额设置。临时调低单笔、日、年限额，重新进入核对后还原。不发起支付或转账，交易边界未验收。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 只用已登录的浙商二类钱包 6848，将转钱包单笔改为 1 元，同时调低日、年累计限额，重进复查，测试后恢复。向本行专用钱包 5486 发起 1.00
+      元转钱包。先输入 1.01 元，必须拦截且未扣款，再单独验证等额 1 元。不回转，不重复付款。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 observations: []
 schemaVersion: 2

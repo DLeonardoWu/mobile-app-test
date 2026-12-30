@@ -3,7 +3,8 @@ import {SitDevice,check,guard,masked} from './sitDevice.ts';
 
 export const picker='选择钱包进行设置';
 const pay='支付设置';
-const on='付钱码、碰一碰小额免密 已打开';
+export const smallPayOn='付钱码、碰一碰小额免密 已打开';
+const on=smallPayOn;
 const off='付钱码、碰一碰小额免密 已关闭';
 const terms='小额免密服务协议';
 export function payRow(u:SitDevice,phone:string) {
@@ -47,6 +48,26 @@ export function toggleState(u:SitDevice) {
   guard(u.has(off)&&!u.has('~免密限额 '),'仅支持开关开启时免密限额为 500 元的测试钱包');
   return false;
 }
+// 转账后再进 H5 偶尔只露出标题和返回。只重进只读页面一次，绝不重提开关、密码或交易。
+export async function waitSmallPay(s:Session) {
+  const u=s.ui;
+  const ready=()=>u.has(on,'~免密限额 ')||u.has(off);
+  if(ready())return;
+  await u.refresh(1200);
+  if(!ready()&&u.focus.endsWith('H5Activity')&&u.has('小额免密','返回')&&
+    u.nodes.every(n=>!n.label||n.label==='小额免密'||n.label==='返回')){
+    await u.tap('返回','小额免密',1200);
+    if(s.id==='CASE-070'){
+      await u.wait('更多功能','小额免密');
+      guard(u.one('#main_back_iv_top_logo').label==='浙商银行','未确认卡背所属银行');
+      await u.tap('小额免密','更多功能',1400);
+    }else{
+      await u.wait(picker);
+      await payEntry(s,'小额免密');
+    }
+  }
+  await u.until(ready,'未读到免密状态，停止变更',5);
+}
 async function readToggle(s:Session,enabled:boolean,reopen:boolean) {
   const u=s.ui;
   if(reopen) {
@@ -54,6 +75,7 @@ async function readToggle(s:Session,enabled:boolean,reopen:boolean) {
     await u.tap('返回',enabled?on:off,1100);await u.wait(picker);
   }
   await payEntry(s,'小额免密');
+  await waitSmallPay(s);
   await u.wait(enabled?on:off,...(enabled?[terms,'~免密限额 ']:[]));
   check(toggleState(u)===enabled,'重进后开关或额度与预期不同');
 }
@@ -62,7 +84,7 @@ export function enablePrompt(u:SitDevice,phone:string) {
     u.one('~输入浙商银行钱包').label.replace(/\s/g,'')==='输入浙商银行钱包('+phone.slice(-4)+')的支付密码',
     '免密恢复时业务、协议、银行或手机号不符，未验密');
 }
-export async function toggleCycle(s:Session) {
+export async function toggleCycle(s:Session,pay:()=>Promise<void>) {
   const u=s.ui;
   try{
     await s.stage('open',()=>readToggle(s,true,false));
@@ -78,11 +100,15 @@ export async function toggleCycle(s:Session) {
       check(!toggleState(u),'仍显示免密已开');
     });
     await s.stage('closed',()=>readToggle(s,false,true));
+    if(s.id==='CASE-016'){
+      await u.tap('返回',off,1100);await leavePay(s);
+      await pay();
+    }
   }finally{
     if(s.changed) {
       await s.stage('enable',async()=>{
         u.read();
-        if(u.has(picker))await readToggle(s,false,false);
+        if(u.has(picker)||u.has('#ll_pay_and_collect'))await readToggle(s,false,false);
         guard(!toggleState(u),'未确认本轮关闭状态，未再次开启');
         await u.tap(off,'小额免密',1300);
         await u.wait('输入钱包支付密码','~当前输入0位');
@@ -94,10 +120,11 @@ export async function toggleCycle(s:Session) {
       await s.stage('enabled',async()=>{
         await readToggle(s,true,true);
         s.changed=false;
-        s.evidence='重进确认小额免密已打开，原限额 500 元，未进行消费。';
+        s.evidence='重进确认小额免密已打开，原限额 500 元。';
       });
     }
     if(u.has('小额免密','返回')&&(u.has(on)||u.has(off)))await u.tap('返回','小额免密',1200);
-    if(u.has(picker)||u.has(pay,'支付限额'))await leavePay(s);
+    if(u.has(picker)||u.has('支付设置','支付限额'))await leavePay(s);
   }
+  if(s.id==='CASE-015')await pay();
 }

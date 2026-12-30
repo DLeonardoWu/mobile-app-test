@@ -2,8 +2,9 @@ import type {Scenario} from './independentRun.ts';
 import type {Session} from './sitRun.ts';
 import {cents,check,guard,SitDevice} from './sitDevice.ts';
 import {visualMatch} from './sitVisual.ts';
-import {openCards} from './cardOrder.ts';
-import {chargeCandidates} from './scenarioDraft.ts';
+import {packetMinimum} from './b13Draft.ts';
+import {returnFromScenario} from './independentRun.ts';
+import {checkCard} from './fundsRun.ts';
 import {amountKeysReady} from './sitKeyboard.ts';
 
 const cash='现金红包',main='RedPacketMainActivity',editor='SendRedPacketActivity';
@@ -21,7 +22,7 @@ function tab(u:SitDevice,key:string){
   return u.focus.endsWith(editor)&&u.has(group,single,back)&&
     u.all(nav).filter(n=>n.attrs.selected==='true').length===1&&u.one(key).attrs.selected==='true';
 }
-async function enter(s:Session){
+export async function enter(s:Session){
   const u=s.ui;
   u.expectHome(s.target,s.targetBalance);
   await u.tap('#ll_transfer','#ll_pay_and_collect',1320);await u.wait('手机号转钱','发红包');
@@ -107,7 +108,7 @@ function blank(u:SitDevice){
   guard(tab(u,group)&&u.one(qty).label.startsWith('发单个好友可填')&&u.one(amount).label==='填写金额'&&
     u.one(total).label==='0.00','群红包草稿不为空，未更改');
 }
-async function fill(u:SitDevice,mode:Mode,count:1|2,value:string){
+export async function fill(u:SitDevice,mode:Mode,count:1|2,value:string){
   guard(/^\d{1,3}\.\d\d$/.test(value)&&amountKeysReady(u.calibration,value),'未核实金额或键盘，未输入');
   groupPage(u,mode);blank(u);
   await u.tap(qty,'个数',940);
@@ -123,32 +124,48 @@ async function fill(u:SitDevice,mode:Mode,count:1|2,value:string){
   await u.keys('amount',value);await u.refresh(900);
   return verifyDraft(u,mode,count,value);
 }
+export async function prepareGroup(s:Session,count:1|2,value:string){
+  const u=s.ui,mode=modeFor(s.id);
+  guard(/^CASE-14[6-9]$/.test(s.id)&&u.calibration.id==='vivo-v2133a-4239'&&
+    s.target===s.origin&&s.target.fields.walletId.endsWith('6848'),'群红包仅限已核实的本行发放账号');
+  await enter(s);
+  if(!tab(u,group))await u.tap(group,'红包规则',1180);
+  blank(u);
+  if(!u.has('#iv_'+modes[mode][0]+'_red_packet_selected'))await u.tap(mode,'个数',1050);
+  const sum=await fill(u,mode,count,value);
+  guard(sum>0&&sum<=200&&s.targetBalance>=sum&&visualMatch(u,'amount')&&u.one(amount).attrs.focused==='true',
+    '群红包金额、余额或按键区域不符');
+  u.tapPoint(u.calibration.funds!.dismiss);
+  await u.refresh(1100);
+  guard(u.one(amount).attrs.focused==='false'&&verifyDraft(u,mode,count,value)===sum,'群红包合计变化');
+  return sum;
+}
 const groupDraft:Scenario={
   async inspect(s){
     const u=s.ui;
     if(s.id==='CASE-144'){
-      guard(s.targetBalance>=0&&s.targetBalance<19999,'双卡余额不在草稿核查范围');
-      await openCards(s);chargeCandidates(u,s.target.fields.cardNo);
-      await u.tap('返回','银行卡扣款管理',1300);await u.front();await u.waitFront(s.target);
+      guard(s.target.id==='sit-huangpeng'&&s.target.fields.boundCardCount==='1'&&s.targetBalance>=0&&s.targetBalance<19999,
+        '需要余额在红包单笔范围内的已登记本行单卡钱包');
+      await checkCard(u,s.target,s.targetBalance,()=>s.captureCheckpoint('核实本行单卡及余额不足样本'));
+      await u.waitFront(s.target);
     }
-    if(s.id==='CASE-141'||s.id==='CASE-144'){
-      if(s.id==='CASE-141')guard(s.targetBalance>=1,'本行钱包余额不足一分钱');
+    if(s.id==='CASE-144'){
       await enter(s);
       if(!tab(u,group))await u.tap(group,'红包规则',1180);
     }else await intro(s,modeFor(s.id));
     blank(u);
   },
   async exercise(s){
-    const u=s.ui,mode=modeFor(s.id),short=s.id==='CASE-144',one=s.id==='CASE-141'||short;
-    const value=short?((s.targetBalance+1)/100).toFixed(2):one?'0.01':'0.03';
+    const u=s.ui,mode=modeFor(s.id),short=s.id==='CASE-144';
+    const value=short?((s.targetBalance+1)/100).toFixed(2):'0.03';
     if(!u.has('#iv_'+modes[mode][0]+'_red_packet_selected'))await u.tap(mode,'个数',920);
-    const sum=await fill(u,mode,one?1:2,value);
-    if(one)check(short?sum-s.targetBalance===1:sum<=s.targetBalance,'草稿与可用余额差不符合预期');
-    s.evidence=(short?'本行两张储蓄卡已核实，草稿超出钱包余额一分':one?'一个红包 0.01 元，余额足额':
+    const sum=await fill(u,mode,short?1:2,value);
+    if(short)check(sum-s.targetBalance===1,'草稿与可用余额差不符合预期');
+    s.evidence=(short?'本行唯一已绑储蓄卡已核实，草稿超出钱包余额一分':
       mode+'领取说明匹配。2 个红包，合计 '+(sum/100).toFixed(2)+' 元')+'。未点塞进红包，未付款、分享或领取。';
   }
 };
-const modeFor=(id:string):Mode=>id==='CASE-147'?'拼手速':id==='CASE-148'?'平均金额':'拼手气';
+export const modeFor=(id:string):Mode=>id==='CASE-147'?'拼手速':id==='CASE-148'?'平均金额':'拼手气';
 
 async function documentPage(u:SitDevice){
   await u.tap('#tv_red_packet_rules','现金红包记录',1480);await u.wait(rules,'返回','~现金红包');
@@ -239,8 +256,7 @@ const history:Scenario={
       const actual=packetStat(u.one(prefix).label,send,true),expected=send?stat.sent:stat.received;
       check(actual[0]===expected[0]&&actual[1]===expected[1],'现金红包首页及明细的同年个数或金额不符');
     }
-    guard(stat.sent[0]>0&&stat.sent[1]>0,'同年收发汇总和明细一致，当前'+s.target.fields.walletLevel+'钱包账号无发出记录，无法核对领取样本');
-    s.evidence='现金红包同年收发个数、金额相符且存在非零发出记录。未验证发放时的实名状态、对端领取或入账。';
+    s.evidence=stat.year+'现金红包汇总与明细一致，发出 '+stat.sent[0]+' 个，收到 '+stat.received[0]+' 个。';
   }
 };
 export async function leaveRed(u:SitDevice){
@@ -262,7 +278,21 @@ export async function leaveRed(u:SitDevice){
   }
   return false;
 }
+const packetBoundary:Scenario={
+  sensitive:['exercise'],
+  async inspect(s){
+    guard(s.targetBalance>=1,'原钱包余额不足一分');
+    if(s.id==='CASE-141'){await enter(s);return;}
+    await history.inspect(s);await history.exercise(s);
+    s.captureCheckpoint('本年度现金红包发送统计');
+    await returnFromScenario(s);
+  },
+  async exercise(s){
+    if(s.id!=='CASE-141')await enter(s);
+    await packetMinimum(s);
+  }
+};
 export const redScenarios:Record<string,Scenario>={
-  'CASE-143':directions,'CASE-145':directions,'CASE-149':directions,'CASE-150':history,'CASE-151':history,
-  'CASE-141':groupDraft,'CASE-144':groupDraft,'CASE-146':groupDraft,'CASE-147':groupDraft,'CASE-148':groupDraft
+  'CASE-143':directions,'CASE-145':directions,'CASE-149':directions,'CASE-150':packetBoundary,'CASE-151':packetBoundary,
+  'CASE-141':packetBoundary,'CASE-144':groupDraft,'CASE-146':groupDraft,'CASE-147':groupDraft,'CASE-148':groupDraft
 };

@@ -6,7 +6,7 @@ const reportText = (() => {
     sit:'测试环境操作','sit-pair':'测试钱包往返操作',manual:'手工记录',arrive:'到达',
     left:'向左',right:'向右',up:'向上',down:'向下',
     home:'钱包首页',card_back:'钱包背面',wallet_top:'钱包管理',wallet_info:'钱包信息',identity:'实名信息',
-    transactions:'交易记录',transaction_detail:'交易详情',feedback:'问题反馈',my:'我的',settings:'更多设置',
+    identity_policy:'个人信息保护政策',transactions:'交易记录',transaction_detail:'交易详情',feedback:'问题反馈',my:'我的',settings:'更多设置',
     offline_error:'设备离线',network_error:'网络连接失败',
     H5Activity:'交易网页',DcepWebActivity:'应用内网页',MainActivity:'应用首页',RechargeWalletActivity:'充钱包页面',
     main_front_iv_top_org_bg:'钱包正面机构区域',main_back_bottom_tv_return_front:'回到钱包正面',
@@ -69,5 +69,12 @@ const reportText = (() => {
     const sub=title||(fallback.startsWith(id)?fallback.slice(id.length).replace(/^[\s·:：-]+/,''):fallback);
     return id+(sub&&sub!=='replay'?' · '+sub:'');
   }
-  return {heading,route,operation,action,assertion,message};
+  // 原表有些标题只有“改密”等泛称，需要和业务模块一起读。
+  function targetTitle(row){
+    return [row.id,row.module,row.title].filter(Boolean).join(' · ');
+  }
+  function criteria(row){
+    return [['细化表第 '+row.line+' 行',row.title],['桌面表同号标题（与功能点错位）',row.desktopTitle],['功能点',row.feature],['原表差异',row.sourceConflict],['当前验收口径',row.criterion],['前置条件',row.prerequisite],['入口',row.entry],['原表预期',row.expected],['注意事项',row.caution]].filter(([,v])=>v);
+  }
+  return {heading,targetTitle,criteria,route,operation,action,assertion,message};
 })();

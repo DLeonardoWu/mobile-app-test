@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { SitDevice, SitStop, guard, check, cents } from './sitDevice.ts';
 import {sitKeyboard} from './sitKeyboard.ts';
 import {primaryCalibration} from './deviceProfile.ts';
-import { sitApp, nameAccount } from './sitPlan.ts';
+import { sitApp, nameAccount, historyCardOwner } from './sitPlan.ts';
 import { PairBook, pairBlock, type Pair } from './pairBook.ts';
 import { fundTests } from './fundsPlan.ts';
 import { loadConventions, type DataItem } from './data.ts';
@@ -19,8 +19,11 @@ export function clockHK(text:string) {
   return m?Date.parse(m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':'+m[6]+'+08:00'):NaN;
 }
 export function verifiedCard(group:string,card:string) {
-  return /^\d{16,19}$/.test(card)&&
-    ['浙商银行储蓄卡尾号'+card.slice(-4),'浙商银行储蓄卡尾号('+card.slice(-4)+')'].includes(normalize(group));
+  return /^\d{16,19}$/.test(card)&&verifiedTail(group,card.slice(-4));
+}
+export function verifiedTail(group:string,tail:string) {
+  return /^\d{4}$/.test(tail)&&
+    ['浙商银行储蓄卡尾号'+tail,'浙商银行储蓄卡尾号('+tail+')'].includes(normalize(group));
 }
 function verifyWalletData(a:DataItem) {
   const f=a.fields;
@@ -28,8 +31,8 @@ function verifyWalletData(a:DataItem) {
     /^\d{6}$/.test(f.payPwd)&&f.payPwd===loadConventions().payPwd,'钱包身份或支付验证资料不符');
 }
 export function paymentAccount(ui:SitDevice) {
-  const owners=ui.accounts.filter(a=>a.fields.boundCardCount==='1'&&a.fields.walletLevel==='二类'&&/^\d{16,19}$/.test(a.fields.cardNo??''));
-  guard(owners.length===1,'唯一的浙商银行一卡二类钱包缺失或有歧义');
+  const owners=ui.accounts.filter(historyCardOwner);
+  guard(owners.length===1,'历史联跑指定的 6962 单卡二类钱包缺失或重复');
   verifyWalletData(owners[0]);
   return owners[0];
 }
@@ -38,7 +41,7 @@ function fundLayout(u:SitDevice){
   guard(p===primaryCalibration&&p.funds,'资金联跑仅允许原校准机型');
   return p.funds;
 }
-function verifyLayouts(u:SitDevice) {
+export function verifyLayouts(u:SitDevice) {
   const layout=fundLayout(u),p=u.calibration,keys=[...'0123456789.'];
   const kb=sitKeyboard(p,'amount',keys);
   guard(kb&&sitKeyboard(p,'pwd',[...'0123456789'])&&keys.every(c=>{
@@ -99,15 +102,16 @@ export class FundRun {
   }
 }
 
-async function checkCard(u:SitDevice,a:DataItem,balance:number) {
+export async function checkCard(u:SitDevice,a:DataItem,balance:number,capture?:()=>void) {
   u.expectHome(a,balance);
   await u.openBack(a);await u.tap('银行卡管理','浙商银行',1400);await u.wait('银行卡管理','银行卡扣款管理');
   const list=u.nodes.filter(e=>/(储蓄卡|信用卡|借记卡)/.test(e.label));
   guard(list.length===1&&/^浙商银行,储蓄卡,/.test(list[0].label)&&list[0].label.replace(/\D/g,'').endsWith(a.fields.cardNo.slice(-4)),
     '未能确认唯一已绑的本人浙商银行储蓄卡');
+  capture?.();
   await u.tap('返回','银行卡扣款管理'); await u.front();u.expectHome(a,balance);
 }
-function moneyPanel(u:SitDevice,charge:boolean,card:string) {
+export function moneyPanel(u:SitDevice,charge:boolean,card:string,boundTail?:string) {
   if(charge){
     guard(u.focus.endsWith('RechargeWalletActivity')&&u.one('#recharge_confirm_card_name').label==='浙商银行储蓄卡'
       &&verifiedCard(u.one('#recharge_confirm_card_selector_group').label,card)
@@ -116,8 +120,8 @@ function moneyPanel(u:SitDevice,charge:boolean,card:string) {
       '充钱包确认页金额或浙商银行卡尾号不符');
   }else{
     guard(u.focus.endsWith('DepositActivity')&&u.has('转银行卡')&&u.one('#deposit_tv_card_name').label==='浙商银行储蓄卡'
-      &&verifiedCard(u.one('#deposit_ll_card_name_group').label,card)
-      &&u.one('#deposit_tv_card_number').label.replace(/\D/g,'').endsWith(card.slice(-4))
+      &&(boundTail?verifiedTail(u.one('#deposit_ll_card_name_group').label,boundTail):verifiedCard(u.one('#deposit_ll_card_name_group').label,card))
+      &&u.one('#deposit_tv_card_number').label.replace(/\D/g,'').endsWith(boundTail??card.slice(-4))
       &&u.one('#deposit_et_amount').label==='0.01','回存卡片或金额不符');
   }
 }
@@ -134,15 +138,15 @@ export async function enterMoney(u:SitDevice,charge:boolean,owner:DataItem) {
   if(charge)await u.tap('下一步','充钱包',1250);
   moneyPanel(u,charge,owner.fields.cardNo);
 }
-function cardAuth(u:SitDevice,charge:boolean,owner:DataItem) {
+export function cardAuth(u:SitDevice,charge:boolean,owner:DataItem,boundTail?:string) {
   guard(u.focus.endsWith(charge?'RechargePwdActivity':'DepositActivity')&&u.has('请输入钱包支付密码')
     &&u.has(charge?'#recharge_pwd_view_input':'#deposit_pwd_view_input')
     &&u.one(charge?'#recharge_pwd_password_input':'#deposit_pwd_password_input').label==='密码输入栏'
     &&oneCent(u.one(charge?'#recharge_tv_pwd_amount':'#deposit_pwd_amount').label),'验密页业务或金额不符，未输入口令');
-  if(!charge)moneyPanel(u,false,owner.fields.cardNo);
+  if(!charge)moneyPanel(u,false,owner.fields.cardNo,boundTail);
 }
 
-async function finishPayment(u:SitDevice,label:string) {
+export async function finishPayment(u:SitDevice,label:string,capture?:()=>void) {
   await u.until(()=>u.has(label)||u.has('~指纹'), '未确认交易成功，禁止重试',5);
   if(u.has('~指纹')){
     const dismiss=['暂不开通','暂不开启','暂不','以后再说','取消','关闭'].filter(k=>u.all(k).length===1);
@@ -150,6 +154,7 @@ async function finishPayment(u:SitDevice,label:string) {
   }
   await u.wait(label,'完成');
   guard(!u.has('~开通指纹')&&!u.has('~开启指纹'),'指纹提示仍在前台，停止并核账');
+  capture?.();
   await u.tap('完成',label,1450);await u.wait('#ll_pay_and_collect','#main_tv_front_wallet_balance_amount');
 }
 
@@ -157,32 +162,87 @@ export function numberIn(text:string) {
   const m=normalize(text).match(/^(?:流水号(?=U?\d{19}$)|凭证号(?=\d{16,48}$))(U?\d+)$/);
   return m?.[1];
 }
-export function receiptRow(label:string,kind:string,incoming:boolean,balance:number,since:number) {
+function receiptAmount(text:string,incoming:boolean,amount:number,detail=false) {
+  const match=text.match(/(收入|支出)((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)元/);
+  return !!match&&(!detail||match[0]===text)&&match[1]===(incoming?'收入':'支出')&&cents(match[2])===amount;
+}
+export function receiptRow(label:string,kind:string,incoming:boolean,balance:number,since:number,amount=1) {
   const t=normalize(label).replaceAll('点','.');
-  if(!t.startsWith(kind)||!t.includes((incoming?'收入':'支出')+'0.01元'))return false;
+  if(!t.startsWith(kind)||!receiptAmount(t,incoming,amount))return false;
   const m=t.match(/(\d{4})年(\d{1,2})月(\d{1,2})日(\d{1,2}):(\d\d)余额([\d.,]+)元$/);
   if(!m||cents(m[6])!==balance)return false;
   const at=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4]-8,+m[5]);
   return at>=since-120000 && at<=Date.now()+60000;
 }
-export async function openRecords(u:SitDevice,a:DataItem) {
-  await u.openBack(a);await u.tap('交易记录','浙商银行',1400);await u.wait('流水打印','筛选');
+// 部分 H5 重绘只保留交易列表，缺少工具栏。仅在能读到完整的交易行时认可该布局。
+export function recordsWithoutToolbar(u:SitDevice) {
+  return u.focus.endsWith('H5Activity')&&u.has('交易记录','筛选')&&!u.has('流水打印')&&!u.has('当前状态')&&
+    u.nodes.some(n=>n.attrs.class==='android.widget.Button'&&
+      /(?:收入|支出)[\d.,]+元\d{4}年\d{1,2}月\d{1,2}日\d{1,2}:\d{2}余额[\d.,]+元$/.test(n.label.replace(/\s/g,'').replaceAll('点','.')));
+}
+export async function openRecords(u:SitDevice,a:DataItem,allowList=false) {
+  const ready=()=>u.has('流水打印','筛选')||allowList&&recordsWithoutToolbar(u);
+  const enter=async()=>{
+    await u.openBack(a);await u.tap('交易记录','浙商银行',1400);
+    for(let i=0;i<5&&!ready();i++)await u.refresh(900);
+  };
+  await enter();
+  // SIT 会只渲染查询页标题和流水打印。仅在未显示交易行和筛选时，从同一钱包重进一次。
+  if(!ready()&&u.focus.endsWith('H5Activity')&&u.has('流水打印','交易记录')&&
+    u.nodes.every(n=>!n.label||['返回','流水打印','交易记录','加载中','加载中...','加载中…'].includes(n.label)||
+      allowList&&['没有找到近一年的相关交易记录','查看更早的交易记录'].includes(n.label))){
+    await u.back('流水打印');await u.front();await u.waitFront(a);
+    guard(u.uniqueWallet().id===a.id,'重查流水前原钱包变化');
+    await enter();
+  }
+  guard(ready(),'未确认钱包交易记录列表');
 }
 export async function exitReceipt(u:SitDevice) {
-  await u.back(u.has('当前状态')?'当前状态':'交易详情');await u.wait('流水打印');
-  await u.back('流水打印');await u.front();
+  await u.back(u.has('当前状态')?'当前状态':'交易详情');
+  await u.until(()=>u.has('流水打印')||recordsWithoutToolbar(u),'交易详情返回后未确认原列表');
+  await u.back(u.has('流水打印')?'流水打印':'交易记录');await u.front();
 }
-async function receipt(u:SitDevice,a:DataItem,kind:string,incoming:boolean,balance:number,since:number,card=false) {
+export async function receipt(u:SitDevice,a:DataItem,kind:string,incoming:boolean,balance:number,since:number,card=false,amount=1) {
   u.expectHome(a,balance);
-  await openRecords(u,a);
-  const entries=()=>u.nodes.filter(n=>n.attrs.class==='android.widget.Button'&&receiptRow(n.label,kind,incoming,balance,since));
+  await openRecords(u,a,true);
+  return receiptFromRecords(u,a,kind,incoming,balance,since,card,amount);
+}
+export async function receiptFromRecords(u:SitDevice,a:DataItem,kind:string,incoming:boolean,balance:number,since:number,card=false,amount=1) {
+  guard(u.has('流水打印','筛选')||recordsWithoutToolbar(u),'当前不是钱包交易记录页');
+  const entries=()=>u.nodes.filter(n=>n.attrs.class==='android.widget.Button'&&receiptRow(n.label,kind,incoming,balance,since,amount));
   await u.until(()=>entries().length>0,'未找到本次收支时间、金额及余额匹配的流水',3);
   guard(entries().length===1,'同一时间范围存在多个候选流水');
-  u.touch(entries()[0]); await u.refresh(1350);await u.until(()=>u.has('当前状态','凭证号')&&(u.has('交易成功')||!card&&u.has('转钱包成功')),
-    '未核实本次交易的成功状态或凭证号');
+  const original=entries()[0];
+  u.touch(original);await u.refresh(1350);
+  // 网络慢时转钱包详情可能一直只有标题。只允许从原列表重开一次同一行，不重走转账。
+  const titleOnly=()=>u.focus.endsWith('H5Activity')&&u.has('交易详情')&&
+    u.nodes.every(n=>!n.label||['交易详情','返回','加载中','加载中...','加载中…'].includes(n.label));
+  if((kind.startsWith('转钱包-')||kind.startsWith('现金红包-'))&&titleOnly()){
+    for(let i=0;i<3&&titleOnly();i++)await u.refresh(900);
+    if(titleOnly()){
+      await u.back('交易详情');
+      await u.until(()=>u.has('流水打印','筛选')||recordsWithoutToolbar(u),'未回到本次交易列表，停止查单');
+      await u.until(()=>entries().length>0,'原交易行已消失，停止查单');
+      const rows=entries();
+      guard(rows.length===1&&rows[0].label===original.label,'原交易行变化或不唯一，停止查单');
+      u.touch(rows[0]);await u.refresh(1350);
+    }
+  }
+  return verifyReceiptDetail(u,a,kind,incoming,balance,since,card,amount);
+}
+export function receiptSuccess(u:SitDevice,kind:string,incoming:boolean,card:boolean) {
+  if(!u.has('当前状态','凭证号'))return false;
+  if(u.has('交易成功')||!card&&u.has('转钱包成功'))return true;
+  // 转银行卡详情展示分阶段时间轴，处理中只代表中间节点，必须另见最终成功节点。
+  return card&&!incoming&&kind.startsWith('转银行卡-浙商银行(')&&u.focus.endsWith('H5Activity')&&
+    u.has('交易详情','发起转银行卡','转银行卡成功','交易时间','银行账户','储蓄卡')&&
+    !u.nodes.some(n=>/失败|已退回|已撤销/.test(n.label));
+}
+export async function verifyReceiptDetail(u:SitDevice,a:DataItem,kind:string,incoming:boolean,balance:number,since:number,card=false,amount=1) {
+  await u.until(()=>receiptSuccess(u,kind,incoming,card),'未核实本次交易的成功状态或凭证号');
   const labels=u.nodes.map(n=>n.label);
   check(labels.some(x=>normalize(x)===kind||(!card&&normalize(x).startsWith(kind)))&&
-    labels.some(x=>normalize(x)===(incoming?'收入':'支出')+'0.01元')&&
+    labels.some(x=>receiptAmount(normalize(x),incoming,amount,true))&&
     labels.some(x=>/^余额[\d.,]+元$/.test(normalize(x))&&cents(normalize(x).slice(2,-1))===balance),
     '详情中交易类型、金额或余额不符合本次变动');
   const at=labels.map(clockHK).find(Number.isFinite);
@@ -246,17 +306,42 @@ export function accountKey(ch:string,profile=primaryCalibration) {
   guard(/^\d$/.test(ch),'收款标识仅接受数字');
   return profile.recipientDigits[Number(ch)];
 }
-export async function selectRegisteredBank(u:SitDevice,phone:string) {
+export function recipientUnavailable(u:SitDevice) {
+  const message='#commonview_notice_content_no_title',close='#commonview_notice_cancel_no_title';
+  return u.focus.endsWith('TransferMoneyActivity')&&u.all(message).length===1&&u.all(close).length===1&&
+    u.one(message).label==='对方手机号在您选择的运营机构无钱包或关闭手机号转钱功能。'&&
+    u.one(close).label==='确定'&&u.one(close).attrs.clickable==='true';
+}
+export async function selectRegisteredBank(u:SitDevice,phone:string,expectClosed=false) {
   const selected='浙商银行,浙商银行已选中',other='浙商银行,浙商银行未选中';
   const key='#transfer_phone_next_btn';
   const match=()=>u.focus.endsWith('TransferMoneyActivity')&&u.has(accountId,key,'手机号转钱')&&
     u.one(accountId).label.replace(/\D/g,'')===phone;
   // 输入前已核对手机号页签。输入完整号码后键盘收起，机构列表可能延后展示。
-  // 只重读本页，不重输号码、不重复点击查询。对每个前提分别给出脱敏原因。
+  // 机构分屏展示时只滚动未做选择的列表。换页后重新校验号码，不重输、不重复查询。
   const ready=()=>match()&&(u.has(selected)||u.has(other));
+  const hint='请选择收款人开通钱包的运营机构';
+  const seen=new Set<string>();
   for(let n=0;n<12&&!ready();n++){
     guard(u.focus.endsWith('TransferMoneyActivity'),'未停留在收款机构选择页');
-    await u.refresh(1250);
+    const names=u.all('#tv_transfer_money_all_inst_name').map(node=>node.label);
+    if(match()&&u.has(hint,'钱包编号转钱')&&names.length>=2){
+      guard(u.one(key).attrs.enabled==='false'&&!u.nodes.some(node=>node.label.endsWith('银行已选中')),
+        '已有其他机构或确认按钮可用，未改选');
+      const page=names.join('|');
+      guard(!seen.has(page),'已到机构列表末尾，未找到浙商银行。已核对 '+seen.size+' 屏，未选择其他机构');
+      seen.add(page);
+      // 机构列表滑得过快会跳过中间几行，按当前可见行距滚动并保留重叠行。
+      const cells=u.all('#tv_transfer_money_all_inst_name').slice().sort((a,b)=>a.bounds[1]-b.bounds[1]);
+      if(cells.length>=4){
+        const start=cells.at(-2)!.bounds,end=cells[Math.max(0,cells.length-5)].bounds;
+        const x=Math.round((start[0]+start[2])/2),y=Math.round((start[1]+start[3])/2);
+        const to=Math.round((end[1]+end[3])/2);
+        guard(y>to+90&&to>u.one(hint).bounds[3]&&y<u.one(key).bounds[1],'运营机构列表边界不明');
+        u.input('swipe',String(x),String(y),String(x),String(to),'920');await u.refresh(950);
+      }else await u.swipe(true,hint);
+      guard(match(),'滚动后收款手机号或页面不一致，未选择机构');
+    }else await u.refresh(1250);
   }
   guard(u.has(accountId,'手机号转钱'),'未读到手机号输入框，未选择机构');
   guard(u.one(accountId).label.replace(/\D/g,'')===phone,'完整手机号回读不符，未选择机构');
@@ -267,11 +352,13 @@ export async function selectRegisteredBank(u:SitDevice,phone:string) {
     guard(u.has('请选择收款人开通钱包的运营机构')&&u.all(other).length===1&&u.one(key).attrs.enabled==='false'&&
       !u.nodes.some(n=>n.label.endsWith('银行已选中')),'机构选择不唯一或已有其他机构，未改选');
     await u.tap(other,'手机号转钱',1350);
+    if(expectClosed&&recipientUnavailable(u))return;
+    guard(!recipientUnavailable(u),'应用提示对方在浙商银行无钱包或已关闭手机号转钱，未进入金额页');
   }
   guard(match()&&u.all(selected).length===1&&!u.has(other)&&u.one(key).attrs.enabled==='true'&&
     !u.nodes.some(n=>n.label.endsWith('银行已选中')&&n.label!==selected),'未核实唯一浙商银行及同号收款入口');
 }
-export async function fillRecipient(u:SitDevice,receiver:DataItem,back:boolean,selectBank=false) {
+export async function fillRecipient(u:SitDevice,receiver:DataItem,back:boolean,selectBank=false,slowWalletInput=false,expectClosed=false) {
   const digits=back?receiver.fields.walletId:receiver.fields.phone;
   const mode=back?'钱包编号转钱':'手机号转钱';
   guard(back?/^\d{16}$/.test(digits):/^1\d{10}$/.test(digits),'收款标识格式不符');
@@ -282,16 +369,39 @@ export async function fillRecipient(u:SitDevice,receiver:DataItem,back:boolean,s
   guard(u.focus.endsWith('TransferMoneyActivity')&&u.one(mode).attrs.selected==='true'&&!/\d/.test(field().label),'收款标识栏状态不符');
   if(field().attrs.focused!=='true')await u.tap(accountId,mode);
   for(let i=0;i<digits.length;i++){
-    if(i%5===0){
-      if(i)await u.refresh(400);
-      guard(field().attrs.focused==='true'&&field().label.replace(/\D/g,'')===digits.slice(0,i),'收款标识前缀校验失败');
+    if(slowWalletInput&&!back){
+      // 手机号键盘可能漏掉一次点击。只在原页、原焦点、原前缀两次稳定时补一个数字。
+      const ready=()=>u.focus.endsWith('TransferMoneyActivity')&&u.has(mode,accountId)&&!u.has('加载中');
+      const same=()=>ready()&&u.one(mode).attrs.selected==='true'&&
+        field().attrs.focused==='true'&&field().label.replace(/\D/g,'')===digits.slice(0,i);
+      if(!i)await u.refresh(800);
+      guard(same(),'手机号编辑焦点或前缀变化，未继续');
+      const key=accountKey(digits[i],u.calibration);
+      u.tapPoint(key);await u.refresh(i===digits.length-1?1900:580);
+      await u.until(ready,'输入手机号后没有回到原页，未继续',5);
+      if(same()){
+        await u.refresh(700);
+        if(same()){
+          u.tapPoint(key);await u.refresh(i===digits.length-1?1900:680);
+          await u.until(ready,'输入手机号后没有回到原页，未继续',5);
+        }
+      }
+      guard(u.focus.endsWith('TransferMoneyActivity')&&u.one(mode).attrs.selected==='true'&&
+        field().label.replace(/\D/g,'')===digits.slice(0,i+1),'手机号逐位校验失败，未查询');
+      continue;
     }
-    u.tapPoint(accountKey(digits[i],u.calibration));await wait(240);
+    if(i%(slowWalletInput?4:5)===0){
+      if(i||slowWalletInput)await u.refresh(slowWalletInput?800:400);
+      if(slowWalletInput)await u.wait(mode,accountId);
+      guard(u.focus.endsWith('TransferMoneyActivity')&&u.one(mode).attrs.selected==='true'&&
+        field().attrs.focused==='true'&&field().label.replace(/\D/g,'')===digits.slice(0,i),'收款标识前缀校验失败');
+    }
+    u.tapPoint(accountKey(digits[i],u.calibration));await wait(slowWalletInput?550:240);
   }
   await u.refresh(1700);
   if(selectBank&&!back){
     guard(receiver.fields.bank==='浙商银行'&&receiver.fields.walletLevel==='二类','只允许已登记实名本行收款方');
-    await selectRegisteredBank(u,digits);
+    await selectRegisteredBank(u,digits,expectClosed);
     return;
   }
   guard(field().label.replace(/\D/g,'')===digits,'完整收款标识不符，禁止继续');
@@ -310,10 +420,12 @@ export async function memo(u:SitDevice) {
   guard(u.focus.endsWith('TransferEnterAmountActivity')&&u.has('收款钱包')&&u.one(amountId).label==='0.01','附言草稿页不符');
   await u.tap('添加附言','立即转钱');await u.wait(memoId,memoCount);
   const text=()=>u.one(memoId);
-  const tags=u.all('#tv_postscript_tag').filter(n=>/^(70|80){10}$/.test(n.label)||n.label===memoValue);
-  guard(tags.length>0,'没有已核实的专用附言标签');
-  u.touch(tags[0]);await u.refresh();
-  check(text().label===tags[0].label&&u.one(memoCount).label==='20/20','标签写入不一致');
+  const tags=u.all('#tv_postscript_tag');
+  const tag=tags.find(n=>/^(70|80){10}$/.test(n.label)||n.label===memoValue)??tags.find(n=>n.label==='生活费');
+  guard(tag&&u.one(memoCount).label==='0/20','没有已核实的附言标签或已有未清空内容');
+  // 没有历史附言的新钱包只有默认标签。只验证写入，清空后再录入测试内容。
+  u.touch(tag);await u.refresh();
+  check(text().label===tag.label&&u.one(memoCount).label===tag.label.length+'/20','标签写入不一致');
   const clear=async()=>{
     guard(text().attrs.focused==='true'&&u.has('添加附言'),'附言框焦点不符');
     u.input('keyevent','KEYCODE_MOVE_END',...Array(21).fill('KEYCODE_DEL'));
@@ -409,7 +521,7 @@ function initials(name:string) {
   guard(transcription.status===0&&/^[a-z]{1,8}$/.test(value),'缺少本地首字拼音转写能力');
   return value;
 }
-async function confirmName(u:SitDevice,receiver:DataItem) {
+export async function confirmName(u:SitDevice,receiver:DataItem) {
   if(!u.has('收款人身份确认'))return;
   const name=receiver.fields.name;
   const fields=u.nodes.filter(n=>n.attrs.class==='android.widget.EditText');
@@ -431,7 +543,7 @@ async function confirmName(u:SitDevice,receiver:DataItem) {
   guard(field()?.label===name[0]&&u.one('#mask_name').label===name.slice(1),'首字与实名对象不符，未确认');
   await u.tap('确定','收款人身份确认',1400);
 }
-function transferAuth(u:SitDevice){
+export function transferAuth(u:SitDevice){
   guard(/Transfer\w*Activity$/.test(u.focus)&&u.has('请输入钱包支付密码','密码输入栏')&&
     oneCent(u.one('#common_pwd_tv_pwd_amount').label)&&u.one('#common_pwd_password_input').label==='密码输入栏'&&
     u.one('#transfer_item_payee_wallet_cl').label.startsWith('浙商银行')&&u.one(amountId).label==='0.01'&&

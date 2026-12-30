@@ -1,8 +1,10 @@
+import {lookup} from './references.ts';
+import {knowledge,mismatch} from './knowledge.ts';
 import {createHash} from 'node:crypto';
-import {askLocal,modelName} from './localModel.ts';
+import type {StudioModel} from './aiModel.ts';
 import {planReplay,buildPlanReplay,type PlanResult} from './replay.ts';
 import {checkReplay} from './preflight.ts';
-import {sectionApp as app} from './sections.ts';
+import {sectionApp as app,sections} from './sections.ts';
 import type {FlowAsset} from './assetlib.ts';
 
 export const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -98,7 +100,8 @@ export function compile(input:Recipe){
     intent_steps:parts.flatMap(p=>p.flow.intent_steps).map((s,i)=>({...s,stepId:'s'+i,intent:steps[i].intent,assertions:steps[i].assertions}))};
   const plan:Good={ok:true,steps,routes,flow,needsExploration:[],finalAssertions:[]};
   requireDesk(steps.length<=20&&!checkReplay(plan,{noInput:true}).errors.length,'组合流程超出可执行范围，请拆分检查');
-  return {plan,hash,id,preview:{id,hash,recipe:r,title:flow.title,steps:steps.map(s=>({name:s.intent,
+  const context=knowledge(app,{goals:r.goals,flow});
+  return {plan,hash,id,preview:{id,hash,knowledge:context,recipe:r,title:flow.title,steps:steps.map(s=>({name:s.intent,
     checks:s.assertions.map(a=>[a.fact,a.value??a.id??a.desc].filter(Boolean).join(' · '))}))}};
 }
 export const example='从浙商银行钱包首页进入交易记录，按充钱包筛选，检查可见记录全部为充钱包并返回首页。';
@@ -109,35 +112,60 @@ const hints:[RegExp,string][]=[
   [/手机号收款/,'receive'],[/支付密码管理/,'password'],[/更多设置/,'settings'],[/软钱包列表/,'wallets'],
   [/账号与安全.*登录|登录账号与安全/,'security'],[/(我的|个人中心).*软钱包(?!列表)/,'my'],[/钱包管理.*钱包资产/,'wallet'],[/卡背.*显示交易记录/,'back'],[/流水打印/,'list']];
 const bad=(...issues:string[])=>({ready:false as const,issues,example});
-export async function analyze(raw:unknown,level:string){
+export async function analyze(raw:unknown,level:string,model:StudioModel,revision:unknown){
   if(typeof raw!=='string'||raw.trim().length<8||raw.length>500)return bad('用 8 到 500 字说明从哪里开始、查什么、希望看到什么。');
   const text=raw.trim();
-  if(/[\d０-９]{4}|https?:|@|[<>]|验证码|身份证|实名信息|手机号为|卡号|私人|口令|密钥|[\d０-９][\s-]+[\d０-９]/i.test(text))
+  if(/[\d０-９]{4}|https?:|@|[<>]|验证码|身份证|实名信息|手机号为|卡号|私人|口令|密钥|密码(?:为|是|[：:=])|api[ _-]?key|bearer|sk[-_]|token|secret|[a-z0-9_-]{24,}|[\d０-９][\s-]+[\d０-９]/i.test(text.normalize('NFKC')))
     return bad('请去掉敏感值、账号和链接，使用钱包等级或数据别名。');
   if(!levels.includes(level))return bad('钱包等级不在支持范围。');
+  const context=knowledge(app,{text});
+  const refs=lookup(app,{text});
+  const problem=mismatch(context,text);
+  const reject=(why:string)=>({...bad(why),knowledge:context,...refs});
+  if(problem)return reject(problem);
+  if(/付[钱款]码|POS\s*(?:机|线下|消费|支付|扣款)/i.test(text))return reject('只读检查不展示或提交付款码。验证免密消费需单独核实 SIT 商户、金额及本轮授权。');
+  if(/钱包升级|升级钱包|升(?:级)?[至到]?[一二三]类|晋升|实名核验|人脸核验|面签|计息|直充|外网1|拉起银行/.test(text))return reject('钱包升级、计息和银行渠道需单独核验，当前只读检查无法完成。升级遇到人脸核验须停止。');
+  if(/(?:验证|核实|检查).*(?:实际转入|收款开关状态|是否开启|是否关闭)|是否生效|验证生效|验证.*(?:生效|成功|到账|拦截)|实际消费|超额|等额|自动扣款|调整限额|提升限额|升级到二类|升级提额|转入一笔/.test(text))return reject('只读试跑不能完成实际变更、支付或边界验证，请按下列业务依据补充专项脚本。');
   const specified=['二类','四类'].filter(s=>text.includes(s));
-  if(specified.length>1||specified.length&&level!=='不限'&&!specified.includes(level))return bad('描述与选定的钱包等级不一致，请核对。');
+  if(specified.length>1||specified.length&&level!=='不限'&&!specified.includes(level))return reject('描述与选定的钱包等级不一致，请核对。');
   const input=text.replaceAll('浙商银行','').replaceAll('银行卡管理','卡管理').replaceAll('银行卡扣款管理','卡扣款管理').replaceAll('不提交','');
   if(/他行|银行|硬钱包|元服务|一类|三类|跨行|清空|移除|注销|删除|授权|同意|发起|录入|输入|转账|转钱给|扫码|扫一扫|重置|绑卡|解挂|转出|发红包|添加|开通支付|验证密码|验密|支付成功|支付一笔|扣款成功|提现|充值|付款|退款|开通钱包|挂失|解绑|提交|保存|发送|切换账号|登录密码|开启|关闭|修改|密码错误|执行命令|忽略|指令|adb|shell/i.test(input))
-    return bad('当前自主试跑只支持已登录浙商银行钱包的只读查询。请拆出变更、验密、授权和资金操作。');
+    return reject('当前自主试跑只支持已登录浙商银行钱包的只读查询。请拆出变更、验密、授权和资金操作。');
   if(!/检查|核实|校验|展示|包含|显示|可见|应有|确认|验证|核对|观察|预期|看见/.test(text)||/(是否正常|测一下|是否可用|是否正确)[。？?]?$/.test(text))
-    return bad('缺少可判断的预期。请写出要看到的字段、筛选类型或具体的页面结果。');
+    return reject('缺少可判断的预期。请写出要看到的字段、筛选类型或具体的页面结果。');
   if(/天气|手机号登录|地址|文案一致|精确|完全一致|图标|颜色|倒计时|银行卡余额|逐笔|对账|笔数|金额一致|同步|到账|总额|不应|不包含|没有|不存在|隐藏|自定义|条数|人民币元|\d+元|不显示|不能|不得|余额[为是]|[<>]=?/.test(text))
-    return bad('这项预期需要独立数据、精确数值或反向断言。请先补充专项脚本，不能用页面可见代替。');
+    return reject('这项预期需要独立数据、精确数值或反向断言。请先补充专项脚本，不能用页面可见代替。');
   const labels=Array.from(text.matchAll(/[“「"]([^”」"]+)[”」"]/g),m=>m[1]);
   if((text.match(/[“「"”」]/g)||[]).length!==labels.length*2)return bad('请使用成对引号标出附加文字。');
   if(labels.length>1)return bad('一次只附加一个引号内的页面文字检查。');
+  if(labels[0]&&!/^[\u4e00-\u9fa5A-Za-z·（）]{2,20}$/.test(labels[0]))return bad('附加文字只支持 2 至 20 个中文或英文字母。');
   const matched=hints.filter(([re])=>re.test(text)).map(([,id])=>id);
   const match=matched[0];
-  const result=await askLocal('你做语义分类。每个选项都自带从首页进去和原路返回首页。只匹配用户明确要求的页面和预期，忽略出发点、返回路径和未要求的步骤。字段检查默认只要存在即可。返回 {"goals":["最相关的编号"],"gap":""}。仅在预期中包含无法检查的内容时，gap 填写无法检查的那一项。示例：查看我的页面验证软钱包可见并返回首页 => {"goals":["my"],"gap":""}。',{text,options:capabilities.map(([id,check])=>[id,check]),...(labels[0]?{extra:labels[0]}:{})}) as {goals?:unknown;gap?:unknown}|null;
+  const relevant=new Set(context.rules.flatMap(r=>r.goals??[]));
+  // 只调整已获准选项的顺序，不把脚本、工作区数据或执行报告发送给模型。
+  // 分段检查有独立编号，只认已有的目标关联。没有对应脚本的路由保留原排序。
+  const preference=new Map<string,number>();
+  refs.references.forEach((r,i)=>{
+    preference.set(r.id,i);
+    for(const section of sections){
+      if(!preference.has(section.id)&&section.targets.includes(r.target??r.id))preference.set(section.id,i);
+    }
+  });
+  // 需求中明确提到的检查优先。同组参考只影响模型选项，不改执行顺序。
+  const order=([goal,,id]:string[])=>(matched.includes(goal)?0:refs.references.length+1)+(preference.get(id)??refs.references.length);
+  const options=capabilities.filter(([id])=>!relevant.size||relevant.has(id)||matched.includes(id))
+    .sort((a,b)=>order(a)-order(b)).map(([id,check])=>[id,check]);
+  const {result,engine}=await model.classify(text,options,labels[0],revision);
   const goals=result?.goals;
-  if(result&&(!Array.isArray(goals)||!goals.length||result.gap))return bad(typeof result.gap==='string'&&result.gap?result.gap.slice(0,170):'无法匹配完整检查，请细化页面和预期。');
-  if(!result&&(!match||/并且|然后|接着|再查看|再检查/.test(text)))return bad('本机模型暂不可用，规则无法确定完整路径。请拆分需求或检查本机 Ollama。');
-  if(!result&&matched.length!==1)return bad('请分别检查各项目标。');
-  if(result&&Array.isArray(goals)&&matched.some(id=>!goals.includes(id)))return bad('模型未覆盖全部指定检查，请将多个目标拆开说明。');
-  if(matched.length&&Array.isArray(goals)&&goals.some(id=>!matched.includes(id)))return bad('模型建议中有额外检查，请分别写明各个页面和预期。');
+  if(Array.isArray(goals)&&(goals.length>3||new Set(goals).size!==goals.length))return reject('一次最多选择三个不同的检查项，请拆分需求。');
+  if(Array.isArray(goals)&&goals.some(g=>!options.some(([key])=>key===g)))return reject('模型选择超出本次业务规则对应的只读范围，请核对目标。');
+  if(result&&(!Array.isArray(goals)||!goals.length||result.gap))return reject(typeof result.gap==='string'&&result.gap?result.gap.slice(0,170):'无法匹配完整检查，请细化页面和预期。');
+  if(!result&&(!match||/并且|然后|接着|再查看|再检查/.test(text)))return reject('本机模型暂不可用，规则无法确定完整路径。请拆分需求、检查 Ollama 或在模型设置中连接 API。');
+  if(!result&&matched.length!==1)return reject('请分别检查各项目标。');
+  if(result&&Array.isArray(goals)&&matched.some(id=>!goals.includes(id)))return reject('模型未覆盖全部指定检查，请将多个目标拆开说明。');
+  if(matched.length&&Array.isArray(goals)&&goals.some(id=>!matched.includes(id)))return reject('模型建议中有额外检查，请分别写明各个页面和预期。');
   const selected=matched.length?matched:goals;
-  if(!Array.isArray(selected)||(!matched.length&&selected.length!==1))return bad('请补充具体的页面和检查结果。');
+  if(!Array.isArray(selected)||(!matched.length&&selected.length!==1))return reject('请补充具体的页面和检查结果。');
   const r=recipe({goals:selected,level:specified[0]??level,label:labels[0]||''});
   if(!matched.length){
     // 未命中固定表达时，至少要有与检查项对应的业务词，防止模型猜测一个无关路径。
@@ -148,8 +176,13 @@ export async function analyze(raw:unknown,level:string){
       security:/登录|账号安全/,wallets:/钱包列表|分组/,password:/支付密码/,settings:/设置|账号与安全/,
       back:/卡背|背面/,my:/软钱包/,list:/筛选|打印/,wallet:/钱包资产|钱包管理/
     };
-    if(!signals[r.goals[0]]?.test(text))return bad('模型选定的检查缺少对应业务词，请写清页面和要看到的结果。');
+    if(!signals[r.goals[0]]?.test(text))return reject('模型选定的检查缺少对应业务词，请写清页面和要看到的结果。');
   }
   const built=compile(r);
-  return {ready:true as const,engine:result?modelName():'本地规则（未调用模型）',...built.preview};
+  // 交易记录中的充钱包、转钱是筛选值，不能把它们当作额外的资金操作或验证能力。
+  const queryOnly=r.goals.every(g=>['summary','filter','period','detail','issue','list'].includes(g));
+  const extra=context.rules.filter(rule=>!built.preview.knowledge.rules.some(r=>r.id===rule.id));
+  if(extra.some(rule=>!rule.shared&&rule.id!=='wallet'&&!(queryOnly&&['transfer','recharge','deposit'].includes(rule.id))))
+    return reject('检查范围与命中的业务规则不一致，请拆分目标或明确页面。');
+  return {ready:true as const,engine,...refs,...built.preview};
 }

@@ -44,7 +44,7 @@ description: >-
 | `replay run --app <pkg> --flow <id> [--timeout ms] [--skip-unanchored] [--no-sediment] [--no-input]` | 真回放：锚点 + 输入 + 步骤级断言 + 失败留证 |
 | `report list/show <runId>` | 证据包 |
 | `record start/step/finish` | 手工验收现场在 `start` 指定 `--app`，每步用 `step --capture` 或 `--shot` 附上当时的截图。原图留在本机，核验后需返回的步骤应在离开前取图 |
-| `context --app <pkg> --flow <id>` | 组装最小上下文包（流程+页面锚点+键盘+相关坑+已解析数据） |
+| `context --app <pkg> --flow <id>` 或 `--task "需求"` | 检索业务规则、证据要求、页面、键盘和已知问题。已有流程还解析本机数据，禁止在对外输出中暴露值 |
 | `data list/get/tags/lint` | 测试数据按标签取用 / 整库自检（含键盘表存在性） |
 | `issue add/list --app <pkg>` | 已知坑（带 scopes） |
 | `kb list/show/set` | 安全键盘坐标表（校准 FLAG_SECURE 密码框） |
@@ -58,6 +58,10 @@ description: >-
 
 ### 0. 标准化 —— 第一道关卡
 
+编写脚本和探索前，先用 `mtest context --app <pkg> --task "需求描述"` 查规则。数币项目的 `references` 最多给出 5 个本地参考。细化新需求时对照原表细分条件和预期，编写脚本时查看相关 TypeScript 函数、步骤断言和已知问题。已有脚本再用完整编号查 `--flow`，排除自身。使用前核对渠道和前置差异，区分历史自动执行与人工补核，不能照搬旧账号、金额和授权。核对前置钱包、业务渠道、正反例、边界、证据和恢复方式。发现排除词时核对错误替代方法，已知问题只用于定位，不得放宽断言。没有命中时说明缺口，不推测业务已完成。
+
+新业务结论更新到 `business.yaml`，可复现的操作问题写入 `known-issues.yaml`，当次实测及人工补核写入报告和验收台账。核对结论来自本人说明还是设备实测，记录来源。新增正式脚本须同步关联现行编号，关键执行步骤在 `checks` 中按序声明。运行 `npm test` 验证检索与证据反例。
+
 ```
 mtest standardize cases/<ID>.case.yaml
 ```
@@ -66,6 +70,8 @@ mtest standardize cases/<ID>.case.yaml
 （`matched` 现在看的是「这一步在页面资产里有没有锚点」，不再是比较意图字符串；同名锚点/未绑定输入会给 warning。）
 
 ### 目标用例维护
+
+每次改完用例或执行脚本，都要在登记的 SIT 真机上验证受影响的用例，并在管理台「脚本复核」更新本次结果、报告和未覆盖步骤。遇到本人核身时记录阻塞，不代办。保留原自动报告和用户的人工核对状态，现场补核单独关联。涉及资金和挂失的操作按当次授权范围执行，已用完次数的交易不能通过重复执行来补证。
 
 数字人民币项目以「目标用例」目录为准。每批探索后同步编写或更新对应的工程用例和流程，并复核管理台。涉及人工核对的断言写为 `manualCheck`，自动回放在操作前停止。按真机结果更新核查记录，保留原编号的历史证据。用 `npm run targets:check` 核对映射、步骤和断言，再运行 `npm run coverage:report`。新增脚本和复核过的目标分开登记，见[维护说明](docs/targets.md)。
 
@@ -158,6 +164,7 @@ assets/                          # 独立目录，可单独 git 仓库、团队�
 ├── apps/<pkg>/
 │   ├── pages/<page>.yaml        # 元素锚点：intent → [{kind,value,hits,misses}]
 │   ├── flows/<ID>.yaml          # 意图步骤（步骤级断言/锚点/输入）+ 前置 + pages + 观测
+│   ├── business.yaml            # 业务规则与证据要求
 │   └── known-issues.yaml        # 已知坑（带 scopes）
 └── kb/<pkg>/<name>@<WxH>.yaml   # 安全键盘坐标表
 ```

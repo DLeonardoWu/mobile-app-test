@@ -1,3 +1,8 @@
+import {businessToken} from './limitRetest.ts';
+import {posTarget} from './knowledge.ts';
+import {posCents} from './b08Plan.ts';
+import {disposition} from './caseDisposition.ts';
+import {knowledge,type Knowledge} from './knowledge.ts';
 import { readBatch } from './readBatch.ts';
 // 面板数据组装：把 cases / assets / reports / data / kb 之间的引用关系算出来，
 // 供 web 面板直接渲染（不把业务逻辑塞进 HTML）。
@@ -5,12 +10,10 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import {
-  resolveIntent,
   listFlows,
   loadFlow,
   listPages,
   loadPageMap,
-  loadIssues,
   stability,
   type FlowAsset,
   type KnownIssue,
@@ -161,6 +164,7 @@ export interface CaseRow extends CaseMeta {
   priorChecks: PriorCheck[];
   manualChecks: number;
   sitEffect?: string;
+  businessToken?: string;
   replayScope?: string;
   fundGroup?: 'card'|'phone';
   batchWeb: boolean;
@@ -202,7 +206,8 @@ function buildCaseRows(): CaseRow[] {
     return {
       ...light,
       fundGroup: (['card','phone'] as const).find(g=>groups[g].includes(f.id)&&f.raw&&validFunds(f.raw as unknown as CaseFile,loadFlow(f.app,f.id),g)),
-      sitEffect: sitSpec(f.app, f.id)?.effect,
+      sitEffect: posCents(f.id)?[replayScope(f.id),posTarget()?.environment,posTarget()?.merchant].join(' · '):sitSpec(f.app,f.id)?.effect,
+      businessToken: sitSpec(f.app,f.id)?businessToken(f.id):undefined,
       replayScope: sitSpec(f.app,f.id)?replayScope(f.id):undefined,
       priorChecks: history.get(f.app)?.get(f.id) ?? [],
       manualChecks: (Array.isArray(f.raw?.steps) ? f.raw.steps : []).filter(s =>
@@ -227,6 +232,8 @@ function buildCaseRows(): CaseRow[] {
 
 function readiness(meta: CaseMeta): string[] {
   try {
+    const hold=disposition(meta.id);
+    if(meta.app==='cn.gov.pbc.dcep'&&hold)return [hold.reason];
     if (!validateCase(meta.raw).ok) return ['用例格式错误'];
     const group=(['card','phone'] as const).find(g=>groups[g].includes(meta.id));
     if(group&&meta.raw&&validFunds(meta.raw as unknown as CaseFile,loadFlow(meta.app,meta.id),group))
@@ -266,8 +273,9 @@ export interface CaseDetail {
   pages: string[];
   kb: string[];
   data: { key: string; ref: string; id: string; field: string; resolved: string | null; item: Record<string, unknown> | null }[];
+  knowledge: Knowledge;
   issues: KnownIssue[];
-  runs: { runId: string; result: string; time: string; steps: number }[];
+  runs: { runId: string; result: string; time: string; steps: number; source: string }[];
 }
 
 /** 用例详情：把 流程 / 页面 / 键盘表 / 数据 / 坑 / 执行 串成一条调用链 */
@@ -289,21 +297,7 @@ export function caseDetail(caseId: string): CaseDetail | null {
     const shown = rawValue == null ? null : /^(amount|table|screen|walletLevel)$/.test(field) ? String(rawValue) : '••••';
     return { key, ref: ref.startsWith('@') ? ref : '••••', id, field: ref.startsWith('@') ? field : '', resolved: shown, item: item ? { verified: !!item.verified } : null };
   });
-  const inferredPages = (() => {
-    const fromFlow = flow?.pages ?? [];
-    if (fromFlow.length || !app) return fromFlow;
-    const found = new Set<string>();
-    for (const st of flow?.intent_steps ?? []) {
-      const hit = resolveIntent(app, st.intent);
-      if (hit) found.add(hit.page);
-    }
-    return [...found];
-  })();
-  const issues = app ? loadIssues(app).filter((i) => {
-    const sc = i.scopes ?? ['global'];
-    return sc.includes('global') || sc.includes(`flow:${caseId}`) ||
-      sc.some((s) => s.startsWith('page:') && (flow?.pages ?? []).includes(s.slice(5)));
-  }) : [];
+  const context=knowledge(app,{id:caseId,flow});
   const bundle = buildCaseReports();
   const rep = bundle.cases.find((c) => c.caseId === caseId);
   return {
@@ -313,11 +307,12 @@ export function caseDetail(caseId: string): CaseDetail | null {
     flow,
     flowSummary: summary,
     replayErrors: flow ? readiness(meta) : ['缺少流程资产'],
-    pages: inferredPages,
-    kb: [...new Set((flow?.intent_steps ?? []).map((s) => s.input?.keyboard).filter((k): k is string => Boolean(k)))],
+    knowledge:context,
+    pages:context.pages,
+    kb:context.keys,
     data,
-    issues,
-    runs: (rep?.runs ?? []).map((r) => ({ runId: r.runId, result: r.result, time: r.time, steps: r.steps })),
+    issues:context.issues,
+    runs: (rep?.runs ?? []).map(({ runId, result, time, steps, source }) => ({ runId, result, time, steps, source })),
   };
 }
 

@@ -1,37 +1,47 @@
 id: CASE-107
 app: cn.gov.pbc.dcep
-title: 转银行卡 · 指纹状态与收款卡草稿
+title: 转银行卡 · 生物支付状态与实付一分
 intent_steps:
   - stepId: home
-    intent: 确认 SIT 设备与浙商银行钱包
+    intent: 核对当前登录的浙商二类钱包和实测余额
     assertions:
       - fact: sit_check
-        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        value: 已登记的 SIT 设备及钱包，余额可见
   - stepId: owner
-    intent: 核实本次回归账号与钱包
+    intent: 检查本人登记卡及业务执行记录
     assertions:
       - fact: sit_check
-        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+        value: 确认钱包 6962 和银行卡登记资料，本条只可执行一次
   - stepId: inspect
-    intent: 检查转出钱包余额及卡背指纹支付入口
+    intent: 从卡背进入生物支付检查指纹状态
     assertions:
       - fact: sit_check
-        value: 登记的本行二类钱包余额充足，指纹状态可读
+        value: 明确记录指纹支付开启状态，保持不变
+  - stepId: amount
+    intent: 输入 0.01 元并回读本人银行卡
+    assertions:
+      - fact: sit_check
+        value: 确认金额、机构、储蓄卡类型及已登记的尾号
+  - stepId: verify
+    intent: 发起本次转银行卡并识别实际验密方式
+    assertions:
+      - fact: sit_check
+        value: 金额和业务一致，若要求本人验证则记录阻塞
   - stepId: exercise
-    intent: 进入转银行卡并填写草稿，核实收款卡
+    intent: 验密一次，检查转银行卡结果
     assertions:
       - fact: sit_check
-        value: 金额回读为 0.01 元，卡号尾号及机构正确，没有进入验密
-  - stepId: leave
-    intent: 退出业务页面并核对原钱包
+        value: 检查是否有额外验证，核实成功页和余额变化
+  - stepId: proof
+    intent: 核对本笔转银行卡流水
     assertions:
       - fact: sit_check
-        value: 已回到同一钱包，余额与操作前一致
+        value: 交易方向、金额、本人卡尾号、时间、余额与凭证号一致
   - stepId: return
-    intent: 恢复测试前登录状态
+    intent: 核对原登录和最终余额
     assertions:
       - fact: sit_check
-        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        value: 保持原钱包，余额与交易一致
 assertions: []
 preconditions:
   app:
@@ -39,8 +49,8 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。核对本行生物支付状态、转出余额与收款卡，仅填写 0.01 元，未确认、未验指纹或转出。
-      仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 只允许已登录的浙商二类钱包 6962 及本人已核实的浙商储蓄卡，转银行卡 0.01
+      元一次。核实生物支付开关。未开通时记录实际密码路径，不代办生物核验。按余额差和本次流水核账，不重复提交。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 observations: []
 schemaVersion: 2

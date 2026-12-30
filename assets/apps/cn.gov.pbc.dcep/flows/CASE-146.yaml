@@ -1,37 +1,62 @@
 id: CASE-146
 app: cn.gov.pbc.dcep
-title: 群红包 · 拼手气规则与发放草稿
+title: 群红包 · 拼手气领取
 intent_steps:
   - stepId: home
-    intent: 确认 SIT 设备与浙商银行钱包
+    intent: 核对当前登录及钱包
     assertions:
       - fact: sit_check
-        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        value: 已核实浙商 SIT 钱包和余额
   - stepId: owner
-    intent: 核实本次回归账号与钱包
+    intent: 核实群红包发放方和领取条件
     assertions:
       - fact: sit_check
-        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
-  - stepId: inspect
-    intent: 查看群红包的拼手气领取规则并进入编辑页
+        value: 6848 已登录，核实接收测试号及原单状态
+  - stepId: entry
+    intent: 进入群红包并选择拼手气场景
     assertions:
       - fact: sit_check
-        value: 应用说明领取金额随机生成，新草稿为空
+        value: 确认群红包类型、个数和金额编辑框
+  - stepId: amount
+    intent: 按最低金额填写并核实红包合计
+    assertions:
+      - fact: sit_check
+        value: 总计 2 分，2 个，金额和类型相符
+  - stepId: verify
+    intent: 塞进红包并核对收银台
+    assertions:
+      - fact: sit_check
+        value: 发群红包，付款账号及余额相符，不用银行卡
   - stepId: exercise
-    intent: 选择拼手气并填写 2 个红包，核对总金额
+    intent: 仅支付一次，核实结果和余额
     assertions:
       - fact: sit_check
-        value: 总额 0.03 元，不按个数倍增，选项及显示金额一致
-  - stepId: leave
-    intent: 退出业务页面并核对原钱包
+        value: 本次扣款 2 分，红包发放成功
+  - stepId: share
+    intent: 分享给朋友 → 更多，复制原链接
     assertions:
       - fact: sit_check
-        value: 已回到同一钱包，余额与操作前一致
+        value: 只在本机使用本次红包的分享链接，不发送到社交平台
+  - stepId: proof
+    intent: 核实发放记录与凭证
+    assertions:
+      - fact: sit_check
+        value: 同一单支出、发放时间、份额与余额差相符
+  - stepId: receive
+    intent: 切到另一数币测试号，打开原分享链接领取
+    assertions:
+      - fact: sit_check
+        value: 核实拼手气、领取结果和份额
+  - stepId: income
+    intent: 核对领取收入及原单剩余份数
+    assertions:
+      - fact: sit_check
+        value: 核实入账、已领份数、未领份额及余额
   - stepId: return
-    intent: 恢复测试前登录状态
+    intent: 恢复并确认原登录和余额
     assertions:
       - fact: sit_check
-        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        value: 已回到本次原钱包
 assertions: []
 preconditions:
   app:
@@ -39,7 +64,7 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。核对拼手气领取规则和发放端计算。未发放、分享或领取，不验证实际分配。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 确认使用 6848 余额发放 2 分群红包。只在本机复制原链接。换到已登记的另一测试号再打开领取。未领份额保留原单，不重复发放。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 observations: []
 schemaVersion: 2

@@ -1,37 +1,47 @@
 id: CASE-038
 app: cn.gov.pbc.dcep
-title: 支付设置 · 指纹支付关闭状态跨入口核对
+title: 未开通指纹时核对转钱包密码验证
 intent_steps:
   - stepId: home
-    intent: 确认 SIT 设备与浙商银行钱包
+    intent: 核实设备、浙商二类钱包和可见余额
     assertions:
       - fact: sit_check
-        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        value: 核对登录钱包编号、等级和实测余额
   - stepId: owner
-    intent: 核实本次回归账号与钱包
+    intent: 确认本次支付范围和收款钱包
     assertions:
       - fact: sit_check
-        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
-  - stepId: inspect
-    intent: 从支付设置核对唯一的本行钱包与指纹支付关闭状态
+        value: 仅允许 6848 向 5486 发起 0.01 元转钱包一次
+  - stepId: bio
+    intent: 支付设置与卡背交叉检查生物支付
     assertions:
       - fact: sit_check
-        value: 指纹支付可开启，未同时显示关闭操作
+        value: 两个入口均为未开启状态，未代办本人验证
+  - stepId: amount
+    intent: 回读本行收款人和 0.01 元转账金额
+    assertions:
+      - fact: sit_check
+        value: 收付款方、原余额和金额准确，尚未支付
+  - stepId: verify
+    intent: 发起转钱包，检查支付验证方式
+    assertions:
+      - fact: sit_check
+        value: 确认本次验密方式与支付对象
   - stepId: exercise
-    intent: 改从本行钱包卡背检查同一开关状态
+    intent: 完成本笔转钱包并核对成功页面
     assertions:
       - fact: sit_check
-        value: 指纹支付说明、按钮和关闭状态与支付设置一致
-  - stepId: leave
-    intent: 退出业务页面并核对原钱包
+        value: 成功结果的金额、收款方及本次余额差匹配
+  - stepId: proof
+    intent: 核对本笔支出流水与余额差
     assertions:
       - fact: sit_check
-        value: 已回到同一钱包，余额与操作前一致
+        value: 转出时间、金额、余额和唯一流水凭证一致
   - stepId: return
-    intent: 恢复测试前登录状态
+    intent: 核对原登录和最终余额
     assertions:
       - fact: sit_check
-        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        value: 同一浙商银行钱包，核实最终状态和余额
 assertions: []
 preconditions:
   app:
@@ -39,8 +49,7 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。在未开通指纹支付的本行钱包，从支付设置和卡背核对关闭后的可开启状态。不执行关闭、验证密码回落或付款。
-      仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 只用已登录的浙商二类钱包 6848，确认指纹支付未开启，不改变生物授权。向本行专用钱包 5486 发起 0.01 元转钱包。不回转，不重复付款。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 observations: []
 schemaVersion: 2

@@ -1,6 +1,6 @@
 id: CASE-002
 app: cn.gov.pbc.dcep
-title: 找回登录密码 · 验证钱包支付密码入口
+title: 通过钱包支付密码重置登录密码、重新登录并恢复
 intent_steps:
   - stepId: home
     intent: 确认 SIT 设备与浙商银行钱包
@@ -13,15 +13,35 @@ intent_steps:
       - fact: sit_check
         value: 设备、钱包等级、机构、编号及余额符合本条数据要求
   - stepId: inspect
-    intent: 核对专用四类钱包、登录账号和找回短信
+    intent: 通过账号与安全进入忘记登录密码，核对同号短信
     assertions:
       - fact: sit_check
-        value: 登录号和同号验证页面一致，未误入支付密码找回流程
+        value: 登录号码、验证码接收号码及业务一致
   - stepId: exercise
-    intent: 检查通过钱包支付密码找回的要求
+    intent: 验证同号短信和钱包支付密码
     assertions:
       - fact: sit_check
-        value: 显示核对当前本行钱包支付密码的要求，未输入凭据
+        value: 核身通过，已到两次输入新登录密码的页面
+  - stepId: set
+    intent: 设置两次相同且不同于原密码的新登录密码并提交
+    assertions:
+      - fact: sit_check
+        value: 确认回到同号登录页
+  - stepId: login
+    intent: 使用本次新登录密码重新登录
+    assertions:
+      - fact: sit_check
+        value: 新密码验证通过，原钱包编号、等级和余额一致
+  - stepId: restore-login
+    intent: 重新核实身份，设置两次原登录密码
+    assertions:
+      - fact: sit_check
+        value: 密码恢复后回到同号登录页
+  - stepId: verify-login
+    intent: 用已恢复的原密码重新登录
+    assertions:
+      - fact: sit_check
+        value: 原登录密码可用，原钱包可见且余额未变
   - stepId: leave
     intent: 退出业务页面并核对原钱包
     assertions:
@@ -39,8 +59,7 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。只在项目专用匿名测试号验证一次同号 SIT 短信，检查支付密码验证入口。不提交钱包支付密码、银行卡、身份证件或新登录密码。
-      仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 限定范围。仅限专用零余额四类钱包。同号短信和钱包支付密码确认后实际重置登录密码，用新密码重新登录，改回并验证原密码。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
     - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

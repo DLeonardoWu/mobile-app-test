@@ -14,10 +14,10 @@ elements:
     anchors:
       - kind: resource-id
         value: cn.gov.pbc.dcep:id/tv_pay_business
-        hits: 1
+        hits: 2
         misses: 0
-        lastSeen: 2026-12-03T06:14:36.371Z
-    lastSeen: 2026-12-03T06:14:36.372Z
+        lastSeen: 2026-12-28T07:31:21.117Z
+    lastSeen: 2026-12-28T07:31:21.117Z
   - intent: 使用说明
     page: pay_code
     anchors:
@@ -50,3 +50,39 @@ elements:
         misses: 0
         lastSeen: 2026-12-04T09:20:00.000Z
     lastSeen: 2026-12-04T09:20:00.000Z
+  - intent: 付钱码条形码
+    page: pay_code
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/iv_payment_code_bar_code
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-28T07:31:21.153Z
+    lastSeen: 2026-12-28T07:31:21.153Z
+  - intent: 付钱码二维码
+    page: pay_code
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/iv_payment_code_qr_code
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-28T07:31:21.203Z
+    lastSeen: 2026-12-28T07:31:21.203Z
+  - intent: 核对当前付款钱包
+    page: pay_code
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/current_wallet
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-28T07:31:21.231Z
+    lastSeen: 2026-12-28T07:31:21.231Z
+  - intent: 关闭付钱码
+    page: pay_code
+    anchors:
+      - kind: resource-id
+        value: cn.gov.pbc.dcep:id/iv_close_pay
+        hits: 1
+        misses: 0
+        lastSeen: 2026-12-28T07:31:21.263Z
+    lastSeen: 2026-12-28T07:31:21.263Z

@@ -6,7 +6,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = {"CASE-" + str(n).zfill(3) for n in (10, 52, 53, 71, 78, 80, 81, 82)}
+CASES = {"CASE-" + str(n).zfill(3) for n in (10, 52, 53, 71, 77, 78, 80, 81, 82)}
 
 
 def audit(folder):
@@ -26,7 +26,8 @@ def audit(folder):
     for case, (_, run) in sorted(latest.items()):
         steps = json.loads((run / "steps.json").read_text(encoding="utf-8"))
         docs = [s for s in steps if any(a.get("fact") == "document_body" for a in s.get("assertions", []))
-                or case == "CASE-052" and s["seq"] in (5, 6) and "打开浙商银行" in s["name"]]
+                or case == "CASE-052" and s["seq"] in (5, 6) and "打开浙商银行" in s["name"]
+                or case == "CASE-082" and s["seq"] == 7 and "快付授权协议" in s["name"]]
         if not docs:
             yield case, run.name, "未执行正文断言"
         for step in docs:

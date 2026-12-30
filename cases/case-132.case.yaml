@@ -1,6 +1,6 @@
 schemaVersion: "1.0"
 id: CASE-132
-title: 最近转钱 · 往来对象选择与草稿复查
+title: 从往来钱包选择本行收款方并实付 · 一分
 app: cn.gov.pbc.dcep
 tags:
   - target
@@ -12,36 +12,51 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限登记的浙商银行一卡二类钱包和专用四类匿名钱包。需要时切换并恢复原账号。只在转账草稿中填写 0.01 元，不点立即转钱，不验密、不提交交易。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 登记 SIT 浙商钱包 6848 → 5486，实付 0.01 元一次，不回转。从 6848 开始。核实本次流水。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 steps:
   - id: home
-    ai: 确认 SIT 设备与浙商银行钱包
+    ai: 核实当前登录、钱包等级及余额
     expect:
       - type: sitCheck
-        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        text: 当前是已登记的浙商银行测试钱包，余额可读
   - id: owner
-    ai: 核对本行测试双方及原余额
+    ai: 核对付款余额和本次收付方 6848 → 5486
     expect:
       - type: sitCheck
-        text: 唯一已登记的浙商银行二类钱包和专用匿名测试钱包，余额与基线相同
+        text: 两端都是指定的浙商钱包，余额足额，每条只允许一次
   - id: entry
-    ai: 从最近转钱选择专用匿名钱包
+    ai: 从最近转钱列表选择原往来钱包
     expect:
       - type: sitCheck
-        text: 完整收款手机号与登记数据一致，预填对象为浙商银行专用钱包，金额为空
-  - id: draft
-    ai: 只填写草稿金额并回读
+        text: 匹配收款机构、登记对象和付款方，确认金额为空
+  - id: amount
+    ai: 填入 0.01 元并回读
     expect:
       - type: sitCheck
-        text: 0.01 元与收付双方信息回读正确，未点击立即转钱
-  - id: discard
-    ai: 退出后重新选择同一往来对象
+        text: 金额一分，原付款余额与收款方无变化
+  - id: verify
+    ai: 核实同一订单，点击立即转钱并识别验密方式
     expect:
       - type: sitCheck
-        text: 重新打开时仍匹配同一手机号，金额为空，余额未变
+        text: 检查实名提示、收款对象和金额，要求本人核身时停止
+  - id: exercise
+    ai: 完成本次 0.01 元转账
+    expect:
+      - type: sitCheck
+        text: 结果页成功，余额减少一分，没有重复提交
+  - id: proof
+    ai: 核对本次转出流水和凭证
+    expect:
+      - type: sitCheck
+        text: 交易时间、支出金额、余额与凭证号匹配
+  - id: recent
+    ai: 重进最近转钱列表
+    expect:
+      - type: sitCheck
+        text: 收款钱包在首位，打开后仍是同一钱包，金额已清空
   - id: return
-    ai: 恢复测试前登录状态
+    ai: 复核原登录和最终余额
     expect:
       - type: sitCheck
-        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        text: 原登录钱包、同一机构及交易后余额相符

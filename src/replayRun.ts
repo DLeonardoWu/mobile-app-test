@@ -6,7 +6,7 @@
 //   - 失败必须留证据：截图 + 层级 + 步骤级 run；锚点失效额外写 heal-proposal.json
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkField, checkPeriod } from './fields.ts';
+import { checkField, checkPeriod, identityMatches } from './fields.ts';
 import { sectionApp } from './sections.ts';
 import { bankChoiceError } from './navigation.ts';
 import { deviceSnapshot, deviceScreenshot, deviceLogcat, adbCmd } from './device.ts';
@@ -57,6 +57,9 @@ export interface RunResult {
 }
 
 export interface RunOptions {
+  knowledge?:import('./knowledge.ts').Knowledge;
+  confirmBusiness?:string;
+  previousChecked?:string;
   batchId?: string;
   onStep?: (runId: string, index: number, intent: string) => void;
   /** 仅重试尚未发送任何操作时的空前台读数。 */
@@ -95,7 +98,7 @@ function walk(node: XmlNode, out: Flat[]): void {
   for (const c of node.children ?? []) walk(c, out);
 }
 
-function flatAll(xml: string): Flat[] {
+export function flatAll(xml: string): Flat[] {
   const root = parseXml(xml);
   if (!root) return [];
   const out: Flat[] = [];
@@ -196,10 +199,15 @@ function sameActivity(actual: string, expected: string): boolean {
 export function documentStatus(texts: string[], title: string) {
   const heading = norm(title);
   const lines = [...new Set(texts.map(norm).filter(Boolean))];
-  const found = !!heading && lines.some(t => t.includes(heading));
+  const needsRisk=heading==='小额免密支付服务协议及风险提示';
+  const found = !!heading && lines.some(t => needsRisk?/小额免密(?:支付)?服务协议/.test(t):t.includes(heading));
+  // 合并标题也含“风险提示”。只有正文另有提示段落，并有可读内容时才算读到提示。
+  const riskText=needsRisk?lines.join('\n').replace(/小额免密(?:支付)?服务协议及风险提示/g,'').split('风险提示').slice(1).join(''):'';
+  const risk=needsRisk&&/[\u4e00-\u9fff].*[。！？]/s.test(riskText);
   const body = lines.filter(t => t !== heading && t.length >= 12).join('').replaceAll(heading, '');
-  const ok = found && body.length >= 80 && /[。！？]/.test(body);
-  const detail = (found ? '标题匹配' : '未读到指定标题') + '，正文候选 ' + body.length + ' 字';
+  const ok = found && (!needsRisk||risk) && body.length >= 80 && /[。！？]/.test(body);
+  const detail = (found ? '标题匹配' : '未读到指定标题') + '，正文候选 ' + body.length + ' 字'+
+    (needsRisk?(risk?'，已读到风险提示':'，未读到风险提示'):'');
   return {ok, detail};
 }
 export function readableDocument(texts: string[], title: string): boolean {
@@ -375,6 +383,15 @@ type PlannedFlow = Extract<ReturnType<typeof planReplay>, { ok: true }>;
 
 type StepImage = { png?: Buffer; reason?: string; screenshotOnly?: boolean };
 
+// 只核对失败时的前台窗口。相同 Activity 可能有多个窗口，不能用后台窗口的标记推断。
+export function secureWindow(dump:string,focus:string) {
+  const current=dump.match(/mCurrentFocus=Window\{([^\s}]+)\s+u\d+\s+([^\s}]+)/);
+  if(!current||current[2]!==focus)return false;
+  const blocks=dump.split(/^\s*Window #\d+ Window\{/m).slice(1);
+  const active=blocks.filter(row=>row.startsWith(current[1]+' ')&&row.split('}',1)[0].split(/\s+/)[2]===focus);
+  return active.length===1&&/^\s*fl=[^\r\n]*\bSECURE\b/m.test(active[0]);
+}
+
 // 截图是本机步骤证据。敏感标记只限制额外的层级和日志采集，不跳过画面。
 export function stepImage(ctx: ScreenCtx, app: string, screenshotOnly = false, expectedFocus?: string): StepImage {
   try {
@@ -391,6 +408,9 @@ export function stepImage(ctx: ScreenCtx, app: string, screenshotOnly = false, e
         return { png, screenshotOnly: screenshotOnly || /Login|VerifyCode|Password|PwdActivity/i.test(focus) };
       if(quality==='blank')blank=true;
     }
+    const info=runCmd(adbCmd(),['-s',ctx.serial,'shell','dumpsys','window'],{timeoutMs:3500});
+    if(info.ok&&secureWindow(info.stdout,focus))
+      return {reason:'Android 当前窗口启用了安全显示（FLAG_SECURE），两次尝试都未取得有效截图'};
     return { reason: blank?'设备返回纯色画面，重取后仍无有效截图':'设备两次均未返回有效截图' };
   } catch {
     return { reason: '截图读取失败，保留步骤结果' };
@@ -523,33 +543,6 @@ async function executeStep(
   return { ...result, ok: true, ms: Date.now() - started };
 }
 
-// 快付入口缺失时保留失败，只允许从已识别的两份本行协议弹层退出。
-export function missingQuickAgreement(labels:string[]) {
-  return ['浙商银行数字人民币钱包用户服务协议','浙商银行数字人民币钱包个人信息保护政策','取消']
-    .every(s=>labels.includes(s)) && !labels.some(s=>s.includes('快付服务协议')||s.includes('同意并'));
-}
-async function leaveAgreementList(ctx:ScreenCtx,app:string):Promise<StepResult> {
-  const before=Date.now();
-  const operations:ActionResult[]=[];
-  const text=(text:string)=>({text});
-  const id=(id:string)=>({id:app+':id/'+id});
-  const actions:import('./navigation.ts').NavigationAction[]=[
-    {type:'tap',target:text('取消'),guard:text('浙商银行数字人民币钱包个人信息保护政策')},
-    {type:'wait',target:text('协议与隐私政策'),guard:text('小额免密')},
-    {type:'back',guard:text('协议与隐私政策')},
-    {type:'tap',target:id('main_back_bottom_tv_return_front'),guard:text('更多功能')},
-    {type:'wait',target:id('ll_pay_and_collect'),guard:{...id('main_front_ll_org_info'),desc:'浙商银行'}}
-  ];
-  for(const action of actions){
-    const op=await navigate(ctx,app,action,10000);
-    operations.push(op);
-    if(!op.ok)break;
-  }
-  const ok=operations.length===actions.length && operations.every(o=>o.ok);
-  return {seq:3,action:'navigation',intent:'快付协议缺失后取消弹层并复核本行首页',ms:Date.now()-before,operations,ok,
-    message:ok?'已返回浙商银行首页，协议入口仍缺失':'未确认回到钱包首页，已停止'};
-}
-
 export async function runReplay(
   app: string, flowId: string, serial: string, opts: RunOptions = {},
 ): Promise<RunResult> {
@@ -563,7 +556,7 @@ export async function runPlannedReplay(app:string, flowId:string, serial:string,
   const result: RunResult = { ok: false, flowId, totalMs: 0, steps: [], assertions: [] };
   if (!plan.ok) return { ...result, blocked: true, message: plan.message };
   const ctx = createCtx(serial);
-  const runId = opts.evidence === false ? undefined : startRun(app === sectionApp && flowId.startsWith('CHECK-') ? plan.flow.title ?? flowId : `${flowId} replay`, app, flowId, 'replay', opts.batchId);
+  const runId = opts.evidence === false ? undefined : startRun(app === sectionApp && flowId.startsWith('CHECK-') ? plan.flow.title ?? flowId : `${flowId} replay`, app, flowId, 'replay', opts.batchId,opts.knowledge);
   result.runId = runId;
   const outcomes: StepOutcome[] = [];
   const timeout = opts.stepTimeoutMs ?? plan.flow.stepTimeoutMs ?? 6000;
@@ -619,6 +612,32 @@ export async function runPlannedReplay(app:string, flowId:string, serial:string,
       const problem = mismatch(ctx, app, plan.routes, String(plan.flow.preconditions.startPage));
       if (problem) return finish('blocked', problem);
     }
+    let identityCheck:((key:string)=>AssertionResult|undefined)|undefined;
+    if(app===sectionApp&&['CASE-077','CASE-078'].includes(flowId)){
+      const {SitDevice,SitStop}=await import('./sitDevice.ts');
+      const {pendingRestore}=await import('./sitPlan.ts');
+      const {existsSync}=await import('node:fs');
+      try{
+        if(existsSync(pendingRestore()))return finish('blocked','存在未完成的恢复记录');
+        const device=new SitDevice(serial,true);
+        device.verify();
+        const owner=device.uniqueWallet(),balance=device.balance();
+        const {walletLevel,name,idCard}=owner.fields;
+        if(walletLevel!=='二类'||!name||!/^\d{17}[\dX]$/i.test(idCard))return finish('blocked','需已核实本人姓名及身份证的二类钱包');
+        let inspected=false;
+        identityCheck=key=>{
+          if(key==='identity'||(flowId==='CASE-077'&&key==='close')){
+            const ok=identityMatches(documentLines(ctx),name,idCard);
+            inspected=true;
+            return {fact:'business_check',ok,value:'姓名、证件号码可见部分、掩码长度及证件类型与登记本人相符'};
+          }
+          if(key==='home'){
+            device.read();device.expectHome(owner,balance);
+            return {fact:'business_check',ok:inspected,value:'已检查本人信息，返回原钱包并核对余额'};
+          }
+        };
+      }catch(e){return finish('blocked',e instanceof SitStop?e.message:'无法确认实名钱包基线');}
+    }
     let audit:import('./b01.ts').BusinessAudit|undefined;
     if(app===sectionApp&&flowId.startsWith('CASE-')){
       const {isB01,BusinessAudit}=await import('./b01.ts');
@@ -636,12 +655,22 @@ export async function runPlannedReplay(app:string, flowId:string, serial:string,
       const checkMs = opts.assertionTimeoutMs === undefined && step.assertions.some(a => a.fact === 'document_body')
         ? 12000 : assertionTimeout;
       const s = await executeStep(ctx, app, step, check.data, outcomes, timeout, checkMs, routes);
+      const stepKey=plan.flow.intent_steps[step.index]?.stepId||'';
+      if(identityCheck&&s.ok){
+        try{
+          const proof=identityCheck(stepKey);
+          if(proof){
+            (s.assertions??=[]).push(proof);
+            if(!proof.ok){s.ok=false;s.message='实名信息与当前钱包登记的本人数据未能匹配';}
+          }
+        }catch{ s.ok=false;s.blocked=true;s.message='无法确认返回原钱包及余额，请核实现场'; }
+      }
       let mismatch:StepImage|undefined;
       if(audit&&s.ok){
         if(runId&&opts.capture!==false&&flowId==='CASE-094'){
           audit.onTimeMismatch=focus=>{mismatch=stepImage(ctx,app,true,focus);};
         }
-        await audit.step(plan.flow.intent_steps[step.index]?.stepId||'',step.assertions.find(a=>a.fact==='transaction_period')?.value,s,step.index===plan.steps.length-1);
+        await audit.step(stepKey,step.assertions.find(a=>a.fact==='transaction_period')?.value,s,step.index===plan.steps.length-1);
         ctx.invalidate();
         if(s.blocked)result.failureKind='environment';
       }
@@ -657,23 +686,15 @@ export async function runPlannedReplay(app:string, flowId:string, serial:string,
           { shotReason: image.reason, ms, anchor, action, assertions, operations },mismatch);
       }
       if (!s.ok) {
-        if(app==='cn.gov.pbc.dcep' && flowId==='CASE-082' && step.index===1 && !s.blocked &&
-          s.assertions?.some(a=>!a.ok && a.fact==='text_visible' && a.value==='钱包快付服务协议') &&
-          missingQuickAgreement(textNodes(ctx).filter(n=>n.attrs.package===app).map(n=>n.text.trim()))){
-          const exit=await leaveAgreementList(ctx,app);
-          result.steps.push(exit);
-          if(runId){
-            const img:StepImage=opts.capture===false?{reason:'执行时已关闭截图'}:stepImage(ctx,app);
-            addStep(runId,exit.intent,exit.ok?'pass':'fail',img.png,exit.message,
-              {ms:exit.ms,action:exit.action,operations:exit.operations,shotReason:img.reason});
-          }
-          break;
-        }
         // 已核实的只读协议页允许在正文空白时按原路径退出，双协议仍要检查另一份。
         // 前台、页面、导航等任一失败仍立即停止。失败证据始终保留。
         const next = plan.steps[step.index + 1]?.actions?.[0];
         const failed = s.assertions?.filter(a => !a.ok);
-        if (app !== 'cn.gov.pbc.dcep' || !['CASE-010','CASE-053','CASE-071','CASE-078','CASE-080','CASE-081','CASE-082'].includes(flowId)
+        // 仅本人比对失败时保留失败结果，仍可核对同一政策并按已知路径退出。
+        if(identityCheck&&!s.blocked&&failed?.length===1&&failed[0].fact==='business_check'&&
+          (stepKey==='identity'&&next?.type==='tap'&&next.target.text==='浙商银行数字人民币钱包个人信息保护政策'&&
+          next.guard?.text==='更新证件信息'||stepKey==='close'&&next?.type==='back'))continue;
+        if (app !== 'cn.gov.pbc.dcep' || !['CASE-010','CASE-053','CASE-071','CASE-077','CASE-078','CASE-080','CASE-081'].includes(flowId)
           || s.blocked || !failed?.length || failed.some(a => a.fact !== 'document_body')
           || !s.assertions?.some(a => a.ok && a.fact === 'activity_equals' && a.value === 'DcepWebActivity')
           || !textNodes(ctx).some(n => n.attrs['resource-id'] === app + ':id/web_view')

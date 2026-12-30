@@ -1,37 +1,57 @@
 id: CASE-072-PAY
 app: cn.gov.pbc.dcep
-title: 支付密码修改 · 原密码核验后取消
+title: 修改支付密码并用新密码转账
 intent_steps:
   - stepId: home
-    intent: 确认 SIT 设备与浙商银行钱包
+    intent: 核对当前浙商银行 SIT 钱包和可见余额
     assertions:
       - fact: sit_check
-        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        value: 匹配登记设备、钱包编号和等级，记录本次实测余额
   - stepId: owner
-    intent: 核实本次回归账号与钱包
+    intent: 核实交易对象及本轮执行资格
     assertions:
       - fact: sit_check
-        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+        value: 付款钱包可用，收款对象或本人银行卡已核实，未重复占用本轮次数
+  - stepId: original
+    intent: 首页划过最右卡，进入软钱包 → 浙商钱包 → 钱包管理 → 支付密码，验证原密码
+    assertions:
+      - fact: sit_check
+        value: 核实钱包编号和手机号尾号，进入首次设置支付密码页面
+  - stepId: change
+    intent: 两次设置同一新支付密码，须与原密码不同
+    assertions:
+      - fact: sit_check
+        value: 明确显示修改成功，回到原钱包
   - stepId: inspect
-    intent: 核对专用钱包并进入原支付密码验证
+    intent: 按完整钱包编号查找收款方，输入 0.01 元
     assertions:
       - fact: sit_check
-        value: 唯一匿名钱包且原密码框为空
+        value: 付款方为原浙商钱包，收款机构和编号匹配，金额回读为一分
+  - stepId: verify
+    intent: 核对付款对象和支付密码页
+    assertions:
+      - fact: sit_check
+        value: 确认本单金额、收款方和空密码框，未授权其他渠道
   - stepId: exercise
-    intent: 按登记资料验证原支付密码并取消
+    intent: 用新支付密码转账 0.01 元
     assertions:
       - fact: sit_check
-        value: 出现新支付密码设置页，未输入新密码
+        value: 转钱包成功，使用的是本次设置的新密码
   - stepId: leave
-    intent: 退出业务页面并核对原钱包
+    intent: 对照本次余额差及转出流水
     assertions:
       - fact: sit_check
-        value: 已回到同一钱包，余额与操作前一致
+        value: 原钱包余额减少一分，金额、方向、时间和凭证号匹配
+  - stepId: reset
+    intent: 用新密码验证并恢复原支付密码
+    assertions:
+      - fact: sit_check
+        value: 明确显示改回成功，未留下未确认的密码变更
   - stepId: return
-    intent: 恢复测试前登录状态
+    intent: 核对原登录和最终余额
     assertions:
       - fact: sit_check
-        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        value: 仍是原登录钱包，交易前后余额差符合场景
 assertions: []
 preconditions:
   app:
@@ -39,7 +59,6 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。专用匿名测试号只核验原支付密码一次，不设置新密码、不付款。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 在浙商实名测试钱包 6848 从钱包管理修改支付密码，用新密码向项目专用浙商钱包实付 0.01 元。随后改回原密码，转账不回转。如旧密码被禁止复用，须人工恢复后再操作。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 observations: []
-schemaVersion: 2

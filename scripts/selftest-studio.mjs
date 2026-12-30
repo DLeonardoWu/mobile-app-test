@@ -40,6 +40,64 @@ try{
   for(const [g] of capabilities)assert.ok(compile(spec(g)).plan.steps.length>1);
   const text='从浙商银行钱包首页进入我的，检查显示软钱包，返回首页。';
   const check=(text)=>api('ai/check',{text,level:'不限'});
+  // 真实 HTTP，模拟服务不接触设备。密钥、测试数据和引号内文字都不能进入模型提示。
+  const secret='test-key-in-memory',calls=[];
+  let variant='ok';
+  const endpoint=createServer(async(req,res)=>{
+    let raw='';for await(const chunk of req)raw+=chunk;
+    calls.push({url:req.url,bearer:req.headers.authorization==='Bearer '+secret,raw});
+    res.setHeader('Content-Type','application/json');
+    if(variant==='redirect'){res.writeHead(307,{Location:'/not-allowed'});return res.end();}
+    if(variant==='denied'){res.writeHead(401);return res.end(secret);}
+    const content=variant==='invalid'?secret:JSON.stringify({goals:variant==='unsafe'?['transfer']:['my'],
+      gap:variant==='echo'?secret:'',...(variant==='action'?{tap:'send'}:{})});
+    res.end(JSON.stringify({choices:[{message:{content}}]}));
+  });
+  endpoint.listen(0,'127.0.0.1');await once(endpoint,'listening');
+  try{
+    const baseUrl='http://127.0.0.1:'+endpoint.address().port+'/v1/';
+    const config={mode:'api',baseUrl,key:secret,model:'example/chat'};
+    const set=(options,status)=>api('ai/model',options,status);
+    assert.equal((await api('studio')).provider.mode,'local');
+    assert.equal((await fetch(origin+'/api/ai/model',{method:'POST'})).status,403);
+    for(const change of [{baseUrl:'http://example.org/v1'},{baseUrl:baseUrl+'?key=x'},{baseUrl:'https://u:p@example.org'},{key:'a\nb'},{key:''},{model:''},{model:secret}]){
+      await set({...config,...change},409);
+    }
+    assert.equal(calls.length,0);
+    const active=await set(config);
+    const {revision}=active;
+    assert.equal(active.mode,'api');
+    assert.ok(!JSON.stringify([active,await api('studio')]).includes(secret));
+    const inspect=(v,status)=>api('ai/check',{text:v,level:'不限',revision},status);
+    await api('ai/check',{text,level:'不限'},409);
+    for(const t of ['输入密码后检查软钱包','检查软钱包 13800001234','转账并检查软钱包','检查软钱包 API Key = abcd']){
+      assert.ok(!(await inspect(t)).ready);
+    }
+    assert.equal(calls.length,1);
+    const ok=await inspect(text.replace('软钱包','软钱包和“仅本机”'));
+    assert.ok(ok.ready&&ok.ticket&&ok.recipe.label==='仅本机'&&ok.engine==='API · example/chat');
+    assert.equal(calls.length,2);
+    for(const c of calls){
+      assert.ok(c.bearer&&c.url==='/v1/chat/completions');
+      const data=JSON.parse(c.raw);
+      assert.equal(data.model,config.model);
+      assert.deepEqual(Object.keys(JSON.parse(data.messages[1].content)).sort(),['options','text']);
+      for(const v of [secret,'仅本机','10000000000','mock-1','walletId','knowledge'])assert.ok(!c.raw.includes(v));
+    }
+    for(variant of ['unsafe','echo','action','invalid','denied','redirect']){
+      const blocked=await inspect(text,['unsafe','echo'].includes(variant)?200:409);
+      assert.ok(!blocked.ticket&&!blocked.ready&&!JSON.stringify(blocked).includes(secret));
+    }
+    assert.equal(calls.length,8);
+    variant='denied';
+    const denied=await set({...config,revision,baseUrl:baseUrl+'chat/completions'},409);
+    assert.ok(denied.error.includes('401')&&!JSON.stringify(denied).includes(secret));
+    assert.equal(calls.at(-1).url,'/v1/chat/completions');
+    assert.equal((await api('studio')).provider.revision,revision);
+    assert.equal((await set({mode:'local',revision})).mode,'local');
+    await inspect(text,409);
+    assert.equal(calls.length,9);
+  }finally{endpoint.close();}
   for(const t of ['测试','测试是否正常','转账给对方，检查显示软钱包','在我的检查软钱包显示100元','在我的检查软钱包显示10000000000'])assert.equal((await check(t)).ready,false);
   assert.equal((await fetch(origin+'/api/ai/run',{method:'POST'})).status,403);
   await api('ai/run',{ticket:'fake',confirm:true},409);
@@ -110,6 +168,7 @@ try{
   renameSync(remote+'.offline',remote);
   assert.equal((await api('team')).offline,false);
   env.MTEST_TEAM_ROLE='viewer';
+  await api('ai/model',{mode:'local'},403);
   await change({op:'claim',key},403);
   await api('ai/check',{text,level:'不限'},403);
   assert.equal(execFileSync('git',['--git-dir='+remote,'ls-tree','--name-only','mtest-team'],{encoding:'utf8'}).trim(),'team.json');

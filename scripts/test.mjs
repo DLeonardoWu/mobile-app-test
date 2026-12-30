@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 
 const root = mkdtempSync(join(tmpdir(), 'mtest-test-'));
 try {
-  for (const name of ['selftest', 'selftest-assets', 'selftest-data', 'selftest-replay', 'selftest-reliability', 'selftest-navigation', 'selftest-routes', 'selftest-coverage', 'selftest-history', 'selftest-quality', 'selftest-adaptation', 'selftest-device-matrix', 'selftest-batch', 'selftest-sit', 'selftest-web', 'selftest-restore', 'selftest-studio', 'selftest-b01']) {
+  for (const name of ['selftest', 'selftest-assets', 'selftest-data', 'selftest-replay', 'selftest-reliability', 'selftest-navigation', 'selftest-routes', 'selftest-coverage', 'selftest-history', 'selftest-quality', 'selftest-knowledge', 'selftest-adaptation', 'selftest-device-matrix', 'selftest-batch', 'selftest-sit', 'selftest-web', 'selftest-restore', 'selftest-studio', 'selftest-b01', 'selftest-b04', 'selftest-b04-live']) {
     const run = spawnSync(process.execPath, ['--experimental-strip-types', `scripts/${name}.mjs`], {
       stdio: 'inherit', env: {
         ...process.env,

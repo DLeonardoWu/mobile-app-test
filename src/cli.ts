@@ -52,9 +52,10 @@ const USAGE = `mtest — 手机端 AI 测试（DSH 原生 + 语义资产）
   secure-input --app --keyboard --text 安全键盘坐标盲点输入（绕过防注入）
   record start|step|finish             步骤级测试记录（step --capture 现场截图，或 --shot 指定图片）
   issue add|list --app <pkg>           已知坑 / bad cases（带作用域，可按需加载）
-  context --app <pkg> --flow <id>      组装该流程的最小上下文包（流程+页面+键盘+相关坑）
+  context --app <pkg> --flow <id>      查业务依据、必核步骤、页面、键盘和相关问题
+  context --app <pkg> --task "需求"    试查新业务和错误替代方式，不操作设备
   data list|get|tags|lint              测试数据（带标签，按需取用 / 整库自检）
-  web --port 8090                     本地面板（总览/目标/工程用例/批量回归/资产/数据/报告）
+  web --port 8090                     本地面板（总览/目标用例/批量回归/AI 自主测试/资产/数据/报告）
 
 退出码: 0 通过 | 1 用例失败 | 2 输入/Schema 错误 | 3 环境问题 | 4 策略阻止 | 5 内部异常
 `;

@@ -1,4 +1,4 @@
-// CASE-388 仅在专用新号的开钱包短信页短时使用。设备端只回传 0/1，原文不进报告。
+// 仅在指定验证页短时使用。设备端只回传 0/1，原文不进报告。
 import {spawn} from 'node:child_process';
 import {adbCmd} from './device.ts';
 
@@ -21,11 +21,18 @@ export const openingEventFilter=String.raw`
 }
 END { print hit ? 1 : 0 }
 `;
-export function openingEventSignal(serial:string):Promise<boolean>{
+const pinPattern=prefix+'((钱包)?支付密码(输入)?(有误|错误|不正确)|密码(输入)?(有误|错误|不正确))'+end;
+export const pinRejection=new RegExp(pinPattern);
+export const pinEventFilter=openingEventFilter.replace(prefix+negative+end,pinPattern);
+const changedFilter=openingEventFilter.replace(prefix+negative+end,'^(钱包)?支付密码修改成功[！。!]?$');
+export function pinChangedSignal(serial:string){return listen(serial,changedFilter);}
+export function openingEventSignal(serial:string){return listen(serial,openingEventFilter);}
+export function pinEventSignal(serial:string){return listen(serial,pinEventFilter);}
+function listen(serial:string,filter:string):Promise<boolean>{
   if(process.platform!=='win32'||process.env.MTEST_ADB)return Promise.resolve(false);
   return new Promise(resolve=>{
     // timeout 结束后释放 UiAutomation。此时才允许再次读取控件树。
-    const cmd="timeout 7 uiautomator events 2>/dev/null | awk '"+openingEventFilter+"'";
+    const cmd="timeout 7 uiautomator events 2>/dev/null | awk '"+filter+"'";
     const child=spawn(adbCmd(),['-s',serial,'shell',cmd],
       {windowsHide:true,stdio:['ignore','pipe','ignore'],timeout:11000});
     let out='';

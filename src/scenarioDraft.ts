@@ -1,11 +1,11 @@
 import type {Scenario} from './independentRun.ts';
 import type {Session} from './sitRun.ts';
-import {cardListPage,openCards} from './cardOrder.ts';
-import {guard,check,masked,cents,SitDevice} from './sitDevice.ts';
+import {cardListPage,openCards,readOrder,backToCards} from './cardOrder.ts';
+import {guard,check,masked,cents,SitDevice,SitStop} from './sitDevice.ts';
 import {nameAccount,sitApp} from './sitPlan.ts';
 import {sleep} from './executor.ts';
 import {amountLayout} from './transferDraft.ts';
-import {fillRecipient,verifiedCard,oneCent} from './fundsRun.ts';
+import {fillRecipient,verifiedCard,verifiedTail,oneCent} from './fundsRun.ts';
 import {notificationOwner} from './notifications.ts';
 import {amountKeysReady} from './sitKeyboard.ts';
 
@@ -13,6 +13,7 @@ const amount='#transfer_item_money_editable_amount_et',bank='浙商银行',field
 const digits=(s:string)=>s.replace(/\D/g,'');
 const clean=(s:string)=>s.replace(/\s/g,'');
 const doubleCards=new WeakMap<Session,string[]>();
+const initialChargeCard=new WeakMap<Session,string>();
 export function chargeCandidates(u:SitDevice,registered:string){
   const cards=u.nodes.filter(n=>/储蓄卡|借记卡|信用卡/.test(n.label));
   const tails=cards.map(n=>digits(n.label).slice(-4));
@@ -47,6 +48,7 @@ export async function openChooser(s:Session) {
     digits(u.one('#recharge_confirm_card_selector_group').label)===selected&&
     oneCent(u.one('#recharge_confirm_amount').label)&&u.one('#recharge_confirm_btn_ok').label==='确定'&&
     u.one('#recharge_confirm_card_selector').attrs.clickable==='true','未确认金额与本行扣款卡');
+  if(s.id==='CASE-099')initialChargeCard.set(s,selected);
   // 只点已核实的换卡列表入口。不会点击支付确认按钮。
   await u.tap('#recharge_confirm_card_selector','#recharge_confirm_amount',1400);
   return pair;
@@ -77,6 +79,36 @@ const recharge:Scenario={
     s.evidence+='已核对金额及卡尾号，未确认支付，未制造余额不足。';
   }
 };
+// 099 换卡后，分组的无障碍描述可能仍指向原卡。以重新打开的两卡列表及可见卡号交叉核实。
+export async function confirmChargeChoice(s:Session){
+  const u=s.ui,pair=doubleCards.get(s),original=initialChargeCard.get(s),tail=s.target.fields.cardNo.slice(-4);
+  guard(s.id==='CASE-099'&&pair?.length===2&&original&&pair.includes(original)&&pair.includes(tail),'缺少本次双卡选择依据');
+  const checkPanel=()=>{
+    guard(u.focus.endsWith('RechargeWalletActivity')&&u.one('#recharge_confirm_card_selector_name').label==='银行卡'&&
+      u.one('#recharge_confirm_card_name').label==='浙商银行储蓄卡'&&digits(u.one('#recharge_confirm_card_num').label)===tail&&
+      oneCent(u.one('#recharge_confirm_amount').label)&&u.one('#recharge_confirm_btn_ok').label==='确定'&&
+      u.one('#recharge_confirm_btn_ok').attrs.enabled==='true'&&!u.has('请选择银行卡'),'可见扣款卡、机构或金额不符');
+    const group=u.one('#recharge_confirm_card_selector_group').label;
+    const stale=!verifiedCard(group,s.target.fields.cardNo);
+    guard(!stale||original!==tail&&verifiedTail(group,original)&&
+      clean(u.one('#recharge_confirm_card_selector').label)==='银行卡浙商银行储蓄卡('+original+')','分组描述不符，禁止提交');
+    return stale;
+  };
+  const stale=checkPanel();
+  await u.tap('#recharge_confirm_card_selector_name','#recharge_confirm_amount',1400);
+  await u.wait('请选择银行卡','#common_view_picker_iv_back_arrow','#common_view_picker_item_tv_name');
+  const options=u.all('#common_view_picker_item_tv_name'),selected=u.all('~已选中');
+  guard(options.length===2&&pair.every(t=>options.some(n=>clean(n.label)==='浙商银行储蓄卡（'+t+'）'||
+    clean(n.label)==='浙商银行储蓄卡('+t+')'))&&selected.length===1&&
+    /^(?:null)?浙商银行储蓄卡[（(]\d{4}[）)]已选中$/.test(clean(selected[0].label))&&digits(selected[0].label)===tail,
+    '复查选卡器未确认唯一勾选的是本人登记卡，停止付款');
+  s.captureCheckpoint('重新打开选卡器，核对勾选的本人登记卡和另一张本行卡');
+  await u.tap('#common_view_picker_iv_back_arrow','请选择银行卡',1200);
+  await u.wait('#recharge_confirm_amount','#recharge_confirm_card_num');
+  checkPanel();
+  s.evidence+='重开选卡器核实唯一勾选项，返回后可见卡号、金额无变化。'+(stale?'无障碍分组仍读原卡，已记录差异。':'');
+  return checkPanel;
+}
 export function addCardPreview(u:SitDevice,tails:string[]){
   guard(u.focus.endsWith('RechargeWalletActivity')&&u.has('请选择银行卡','添加新卡充钱')&&
     u.one('#common_view_picker_tail_tv_hint').label==='添加新卡充钱'&&u.one('#common_view_picker_cl_tail').attrs.clickable==='true',
@@ -225,8 +257,20 @@ const transfer:Scenario={
   sensitive:['inspect','exercise'],
   async inspect(s){
     const b=counterparty(s);
-    await fillRecipient(s.ui,b,false,s.id==='CASE-123');
+    if(s.id==='CASE-121-C2C'){
+      const u=s.ui;
+      await openCards(s);
+      const {pair,order}=await readOrder(s);
+      s.captureCheckpoint('两张浙商银行储蓄卡的授权与随用随充顺序');
+      await backToCards(u);
+      check(chargeCandidates(u,s.target.fields.cardNo).sort().join()===pair,'退出扣款管理后两张本行卡不一致');
+      await u.tap('返回','银行卡扣款管理',1350);await u.front();
+      await u.waitFront(s.target);u.expectHome(s.target,s.targetBalance);
+      s.evidence='两卡均开通随用随充，卡尾号顺序为 '+order.replace(',',' → ')+'。此顺序只供备数，实际选卡及卡内余额需另核。';
+    }
+    await fillRecipient(s.ui,b,false,s.id==='CASE-123',s.id==='CASE-117'||s.id==='CASE-118');
     check(s.ui.has('浙商银行,浙商银行已选中')&&digits(s.ui.one(field).label)===b.fields.phone,'本行手机号查找对象不匹配');
+    if(s.id==='CASE-121-C2C')s.captureExitIfMissing('已核对收款方的手机号转钱页');
   },
   async exercise(s){
     const u=s.ui,b=counterparty(s);
@@ -256,6 +300,13 @@ const transfer:Scenario={
     guard(u.one(amount).attrs.focused==='true'&&amountKeysReady(u.calibration,value,true),'自定义金额键盘布局不匹配');
     await u.keys('amount',value);await u.refresh(1350);
     check(cents(u.one(amount).label)===s.targetBalance+1,'余额临界金额未正确回显');
+    if(s.id==='CASE-121-C2C'){
+      // 此处的余额属于付款钱包。付款前的补足文案不能证明首张卡已被拒付。
+      const info=clean(u.one('#transfer_item_payer_wallet_extra_info_tv').label);
+      const prompt=info.match(/^余额([\d.,]+)元[，,]?可从银行卡补足/);
+      const hint=prompt&&cents(prompt[1])===s.targetBalance?'仅确认钱包余额不足，页面提示可从银行卡补足。':'仅填写超钱包余额的草稿，未确认银行卡补足提示。';
+      throw new SitStop(hint+'尚未验证首卡余额不足、换卡支付及到账。未提交交易。请先查两卡可用余额，勿直接给付款钱包充值。');
+    }
     guard(['~余额不足','~银行卡','~随用随充','~更换付款方式'].some(key=>u.has(key)),'超余额一分草稿已回读，付款渠道需到支付阶段才能确认，未提交交易');
     s.evidence='按实测余额加一分填写草稿并读到银行卡或不足提示，未出资、未确认。';
   }

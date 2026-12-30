@@ -14,9 +14,9 @@ function validDate(value: string): boolean {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m-1 && date.getUTCDate() === d;
 }
 
-export function checkField(texts: string[], label: string, format: FieldFormat): boolean {
+function fieldValue(texts: string[], label: string):string {
   const key = label.trim();
-  if (!key) return false;
+  if (!key) return '';
   // Android 无障碍节点会把标签和值拼成“标签,值”。排除同名前缀和空标签。
   const visible = texts.map(t => t.trim()).filter(Boolean);
   const values = visible.filter(t => t.startsWith(key))
@@ -26,8 +26,26 @@ export function checkField(texts: string[], label: string, format: FieldFormat):
   for (const [index, text] of visible.entries()) {
     if (text === key) values.push(visible[index+1] ?? '');
   }
-  if (values.length !== 1) return false;
-  const value = values[0];
+  return values.length===1?values[0]:'';
+}
+
+// 仅在内存比对已核实钱包的可见字符和掩码长度。报告不记录实名值。
+export function identityMatches(texts:string[],name:string,idCard:string){
+  const stars=(v:string)=>v.replace(/(\d{1,2})个星号/g,(_,n)=>'*'.repeat(Number(n)))
+    .replace(/星号/g,'*').replace(/[,，\s]/g,'');
+  const visibleName=stars(fieldValue(texts,'姓名'));
+  const visibleId=stars(fieldValue(texts,'证件号码')).toUpperCase();
+  const expected=name.trim();
+  if([...expected].length<2||!/^\d{17}[\dX]$/i.test(idCard))return false;
+  const parts=visibleId.match(/^(\d{1,6})(\*+)(\d{1,4}[\dX]?)$/);
+  return fieldValue(texts,'证件类型')==='居民身份证'&&
+    visibleName==='*'.repeat([...expected].length-1)+[...expected].at(-1)&&
+    !!parts&&visibleId.length===18&&idCard.startsWith(parts[1])&&idCard.toUpperCase().endsWith(parts[3]);
+}
+
+export function checkField(texts: string[], label: string, format: FieldFormat): boolean {
+  const value = fieldValue(texts,label);
+  if(!value)return false;
   switch (format) {
     case 'date': return validDate(value);
     case 'amount': return /^[+-]?[¥￥]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2}|点\d{1,2})?元?$/.test(value);

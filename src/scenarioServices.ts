@@ -1,9 +1,12 @@
-import {guard,check,SitDevice} from './sitDevice.ts';
+import {guard,check,masked,SitDevice} from './sitDevice.ts';
+import {visualMatch} from './sitVisual.ts';
 import type {Session} from './sitRun.ts';
 import type {Scenario} from './independentRun.ts';
 import {listData} from './data.ts';
 import {sitApp} from './sitPlan.ts';
 import {quickListEmpty} from './walletLifecycle.ts';
+import {installMerchantCode,scanWeifutong} from './merchantScan.ts';
+import {returnFromScenario} from './independentRun.ts';
 import {documentStatus} from './replayRun.ts';
 
 const pages:Record<string,string>={
@@ -37,6 +40,112 @@ function signedRow(u:SitDevice,merchant:string){
   guard(active.length===1&&!u.has('暂无')&&!u.has('~立即开通'),'已签约列表中未确认唯一登记商户');
   return active[0];
 }
+const quickDoc='钱包快付服务协议';
+const bankAgreement='浙商银行数字钱包授权钱包快付服务协议';
+
+// 082 的前提是本行钱包已签约。推荐区、搜索历史与可开通商户均不能证明已签约。
+export function signedAgreementRow(u:SitDevice,quickMerchant:string){
+  guard(/^[\u4e00-\u9fffA-Za-z0-9（）()·]{2,48}$/.test(quickMerchant)&&
+    !/开通|确认|同意|取消|解绑|关闭|授权|注册|签约|银行|查看全部/.test(quickMerchant),
+    '未登记有效的本行快付签约商户');
+  guard(u.focus.endsWith(isQuick)&&u.all('已开通').length===1&&!u.has('暂无'),
+    '未能核实已开通商户区，不点击推荐或可开通商户');
+  const top=u.one('已开通').bounds[3];
+  const bottom=Math.min(u.view.height,...u.all('可开通').filter(n=>n.bounds[1]>=top).map(n=>n.bounds[1]));
+  const hits=u.all(quickMerchant);
+  guard(hits.length===1&&hits[0].bounds[1]>=top&&hits[0].bounds[3]<=bottom&&
+    hits[0].attrs.clickable==='true'&&!u.has('立即开通')&&!u.has('同意并开通'),
+    '未在已开通栏核实唯一的登记商户，未尝试签约');
+  return hits[0];
+}
+function virtualMerchant(s:Session){
+  const u=s.ui;
+  if(!u.calibration.signedVirtual||s.target.fields.quickPayMerchant!=='虚拟推送'||
+     s.target.fields.quickPayCount!=='1'||!visualMatch(u,'signedVirtual'))return false;
+  return true;
+}
+function signedDetail(s:Session){
+  const u=s.ui,f=s.target.fields;
+  return u.focus.endsWith('SubwalletManageActivity')&&u.has('交易记录','取消钱包快付',quickDoc)&&
+    u.one('#subwallet_manage_tv_subname').label===f.quickPayMerchant&&
+    u.one('#subwallet_manage_tv_name').label==='浙商银行钱包 · '+masked(f.phone)&&
+    u.all('#subwallet_manage_tv_info').some(n=>n.label===masked(f.phone))&&
+    u.one(quickDoc).id==='subwallet_manage_tv_service';
+}
+export async function inspectSignedWallet(s:Session){
+  const u=s.ui,f=s.target.fields;
+  await s.stage('choose-signed',async()=>{
+    const calibration=u.calibration.signedVirtual;
+    if(calibration&&virtualMerchant(s)){
+      const [x,y,r,b]=calibration.row;
+      u.tapPoint([Math.round((x+r)/2),Math.round((y+b)/2)]);
+    }else u.touch(signedAgreementRow(u,f.quickPayMerchant));
+    await u.refresh(1500);
+    await u.wait('管理','开通更多','#subwallet_choose_tv_name');
+    guard(u.focus.endsWith('ChooseManagementWalletActivity')&&
+      u.one('#subwallet_choose_tv_name').label===f.quickPayMerchant&&
+      u.one('#subwallet_choose_tv_detail').label==='浙商银行钱包 · '+masked(f.phone)&&
+      u.one('#subwallet_choose_tv_account').label===masked(f.phone),'签约商户、平台账号或浙商银行钱包不匹配');
+  });
+  await s.stage('manage-signed',async()=>{
+    await u.tap('#subwallet_choose_tv_detail','管理',1500);
+    await u.wait('交易记录',quickDoc);
+    guard(signedDetail(s),'无法核对快付管理详情的商户、账号和钱包');
+  });
+  await s.stage('documents',async()=>{
+    await u.tap(quickDoc,'交易记录',1350);
+    await u.wait('服务协议','取消');
+    const titles=u.all('#bottom_list_item_tv_content').map(n=>n.label);
+    guard(u.focus.endsWith('SubwalletManageActivity')&&titles.length===2&&
+      titles.includes(bankAgreement)&&titles.includes(f.quickPayMerchant+'钱包快付用户协议'),
+      '未能区分本行快付授权协议和商户用户协议');
+  });
+}
+export async function returnToSignedWallet(s:Session){
+  await s.ui.back('#title_left_ly');
+  await s.ui.wait('交易记录',quickDoc);
+  check(signedDetail(s),'未返回原签约商户与浙商银行钱包');
+}
+
+// 导航栏标题与 WebView 内容来自不同位置，必须独立核对。
+export function quickAgreementStatus(header:string,content:string[]){
+  const lines=content.map(v=>v.replace(/\s/g,'')).filter(Boolean);
+  const clearError=lines.some(v=>/网页无法打开|无法访问此网站|ERR_[A-Z_]+/.test(v));
+  const mismatch=lines.some(v=>v.startsWith('浙商银行浙银普惠用户隐私政策'))&&
+    !lines.some(v=>v.includes(bankAgreement));
+  const ok=header===bankAgreement&&!clearError&&!mismatch&&documentStatus(lines,bankAgreement).ok&&
+    lines.join('').replaceAll(bankAgreement,'').includes('快付');
+  return {ok,detail:ok?'协议标题和快付正文匹配':mismatch?'标题为浙商银行快付授权协议，正文却为《浙商银行浙银普惠用户隐私政策》':
+    clearError?'网页无法打开':'未读到匹配的浙商银行钱包快付授权协议标题和正文'};
+}
+const quickAgreement:Scenario={
+  async inspect(s){
+    const u=s.ui;
+    await u.openBack(s.target);await u.tap(pay,'浙商银行',1600);
+    if(u.has('一键开通钱包快付','不同意'))await u.tap('不同意','一键开通钱包快付',1400);
+    guard(u.focus.endsWith(isQuick),'未确认本行钱包快付管理页');
+    guard(!u.has('暂无')&&!quickListEmpty(u),'已开通暂无。请使用已开通快付的浙商银行钱包，未检查协议正文');
+    guard(/^[1-9]\d*$/.test(s.target.fields.quickPayCount??''),'未登记已签约钱包，未选择推荐商户');
+    if(!virtualMerchant(s))signedAgreementRow(u,s.target.fields.quickPayMerchant??'');
+    s.evidence='已在已开通栏核实'+s.target.fields.quickPayMerchant+'，未选择可开通商户。';
+  },
+  async exercise(s){
+    const u=s.ui;
+    guard(u.one(bankAgreement).id==='bottom_list_item_tv_content','本行快付协议入口已变化');
+    await u.tap(bankAgreement,'服务协议',1550);
+    await u.wait('#web_view','#title_left_ly');
+    const doc=()=>u.focus.endsWith('DcepWebActivity')&&u.has('#web_view','#title_left_ly');
+    const deadline=Date.now()+12000;
+    for(;;){
+      guard(doc(),'快付协议页面已变化');
+      const result=quickAgreementStatus(u.all('#tv_title_center')[0]?.label??'',
+        u.nodes.filter(n=>n.id!=='tv_title_center'&&n.id!=='title_left_ly').map(n=>n.label));
+      if(result.ok){s.evidence=result.detail;return;}
+      check(Date.now()<deadline,'快付协议正文检查失败，'+result.detail);
+      await u.refresh(1000);
+    }
+  }
+};
 const quick:Scenario={
   async inspect(s){
     const u=s.ui;
@@ -131,6 +240,8 @@ const red='消费红包',record='消费红包记录';
 const redRecords:Scenario={
   async inspect(s){
     const u=s.ui;
+    guard(s.target===s.origin&&s.target.fields.walletId.endsWith('6848'),'需要登记的 6848 本行钱包');
+    installMerchantCode(u);
     await fromServices(s,red);
     await u.wait(red,'更多','返回');
     s.evidence=u.has('~暂无已领取红包')?'消费红包显示暂无已领取红包，继续核对记录入口。':'已进入消费红包页面，继续检查记录。';
@@ -139,18 +250,24 @@ const redRecords:Scenario={
     const u=s.ui;
     const empty=u.has('暂无已领取红包');
     await u.tap('更多',red,1300);await u.wait(record,'红包规则','使用说明','取消');
-    await u.tap(record,'红包规则',1800);await u.wait(record,'返回','~浙商银行');
-    const rows=u.nodes.filter(n=>n.label.startsWith('浙商银行')&&n.label.includes('点击展开'));
-    guard(!u.has('取消')&&rows.length===1&&rows[0].label.replace(/\D/g,'')===s.target.fields.walletId.slice(-4),
-      '未核对唯一的本行红包记录钱包');
-    guard(empty||u.has('~已使用')||u.has('~已过期'),'未确认领取或记录状态，未据空白判通过');
+    await u.tap(record,'红包规则',1800);
+    await u.until(()=>u.has(record,'返回')&&(u.has('~浙商银行')||u.has('没有红包历史记录')),'未确认消费红包记录状态',6);
+    s.captureCheckpoint('支付后消费红包历史记录');
+    guard(!empty,'暂无已领取的消费红包。已核实记录页，现金红包或余额支付不计作核销，不再付款');
     await u.tap('返回',record,1300);await u.wait(red,'更多');
-    check(u.has('暂无已领取红包')===empty,'返回后领取状态改变');
-    s.evidence=empty?'记录入口和当前本行钱包编号尾号相符。返回后仍为暂无已领取红包，未验核销及四处金额。':
-      '本行钱包记录与状态可读，仍需逐笔核对订单与金额。';
+    guard(!u.has('暂无已领取红包')&&u.has('~有效期','~可使用'),'未核实可用红包及有效期');
+    await returnFromScenario(s);u.expectHome(s.target,s.targetBalance);
+    await scanWeifutong(u);
+    guard(u.focus.endsWith('ScanPayMoneyActivity')&&u.one('#tv_scan_pay_business').label==='付款给 数币商户'&&
+      !u.one('#et_scan_input_edit').label,'未确认威富通商户与空金额页');
+    s.captureCheckpoint('相册商户码与数币商户金额页');
+    await u.back('付款给 数币商户');
+    if(u.focus.endsWith('DcepScanActivity')&&u.has('#scan_iv_album'))await u.back('#scan_iv_album');
+    guard(false,'已核实主扫码。本次只复核，需在适用红包的收银台核对抵扣及四处优惠金额，未再次支付');
   }
 };
 export const serviceScenarios:Record<string,Scenario>={
+  'CASE-082':quickAgreement,
   'CASE-182':redRecords,'CASE-222':quick,'CASE-223':quick,
   ...Object.fromEntries(Object.keys(pages).map(id=>[id,cards]))
 };

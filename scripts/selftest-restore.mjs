@@ -86,6 +86,32 @@ try {
   assert.equal(readFileSync(join(dir,'meta.json'),'utf8'),meta);
   assert.deepEqual(readdirSync(env.MTEST_REPORTS_DIR),[runId]);
   assert.equal(JSON.parse(readFileSync(env.MTEST_MOCK_STATE,'utf8')).clicks,1);
+  // 已挂失的实名钱包只允许 068 认领一次。失败后不能凭一张首页清空挂失标记。
+  const {claimRelease}=await import('../src/sitRun.ts');
+  const {realLossRecord}=await import('../src/sitPlan.ts');
+  const loss=startRun('专用实名钱包挂失',app,'CASE-066','replay');
+  const pending=new RestoreJournal(journal);
+  pending.accountRef='sit-yujianping';
+  pending.begin(loss,'CASE-066','REALLOSS');
+  addStep(loss,'钱包挂失列表','pass');
+  finishRun(loss,'pass');
+  assert.equal(realLossRecord(),loss);
+  assert.match((await status()).problem,/CASE-068/);
+  const release=startRun('实名钱包解挂',app,'CASE-068','replay');
+  assert.throws(()=>claimRelease(release));
+  addStep(release,'重读挂失列表','pass');
+  claimRelease(release);
+  assert.equal(realLossRecord(),undefined);
+  assert.equal(realLossRecord(release),loss);
+  assert.throws(()=>claimRelease(release));
+  addStep(release,'同号短信','pass');
+  addStep(release,'本人核身','blocked');
+  finishRun(release,'blocked');
+  const held=await status();
+  assert.equal(held.runId,release);assert.equal(held.id,'CASE-068');assert.equal(held.release,true);
+  await blocked(/变化/,{runId:loss,confirm:true});
+  await blocked(/原实名钱包|本人完成核身/,{runId:release,confirm:true});
+  assert.equal(realLossRecord(release),loss);
   console.log('SIT 恢复核对、并发保护、归档及原报告保留通过');
 }finally{
   server.close();

@@ -1,6 +1,6 @@
 schemaVersion: "1.0"
 id: CASE-131
-title: 收钱 · 语音提醒开关复核与恢复
+title: 二维码收钱 · 开启语音提醒后扫码实收并恢复
 app: cn.gov.pbc.dcep
 tags:
   - target
@@ -12,36 +12,76 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。仅限当前实名钱包。若到账语音原为关闭则临时开启并恢复，原已开启时只重进核对。不扫码，不验证真实入账播报。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 从浙商 SIT 二类钱包 6848 首页开始。临时开启收钱到账语音提醒并恢复，收款号退出期间不能确认实际播报。下拉收钱，不设金额，将收钱码截屏保存到系统相册。切换至 6962 扫描刚保存的图，向 6848 实付 0.01 元一次，不回转。核对双方流水并恢复 6848 登录。单机不验证到账播报。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 steps:
   - id: home
-    ai: 确认 SIT 设备与浙商银行钱包
+    ai: 核对收款账号与余额
     expect:
       - type: sitCheck
-        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        text: 登记机型、浙商二类钱包 6848 及起始余额可识别
   - id: owner
-    ai: 核实本次回归账号与钱包
+    ai: 检查收付款双方和登录条件
     expect:
       - type: sitCheck
-        text: 设备、钱包等级、机构、编号及余额符合本条数据要求
-  - id: inspect
-    ai: 核实浙商银行收钱页的更多菜单
+        text: 两个不同的本行测试账号，未发起过本轮支付
+  - id: voice
+    ai: 开启收钱到账语音提醒并重进确认
     expect:
       - type: sitCheck
-        text: 收钱页机构、尾号和更多入口相符
+        text: 记录原设置，更多菜单显示关闭收钱到账语音提醒
+  - id: amount
+    ai: 下拉收钱，保持金额为空
+    expect:
+      - type: sitCheck
+        text: 显示设置金额，无预设金额
+  - id: switch
+    ai: 保存本次收钱码并切换付款账号
+    expect:
+      - type: sitCheck
+        text: 相册仅新增一张匹配原码的截图，已登录 6962 并确认钱包余额足额
+  - id: scan
+    ai: 扫一扫，从系统相册选中刚保存的图
+    expect:
+      - type: sitCheck
+        text: 扫码页金额为空且可输入，收款方为浙商实名个人钱包
+  - id: entry
+    ai: 由付款方输入 0.01 元并确认
+    expect:
+      - type: sitCheck
+        text: 收银台核对收款方、付款钱包、金额及余额，未选择银行卡
+  - id: verify
+    ai: 点击立即转钱，核对本单验密页
+    expect:
+      - type: sitCheck
+        text: 仅当前一分订单，支付密码输入框为空
   - id: exercise
-    ai: 检查语音提醒开启状态并复原
+    ai: 验密一次，核对扫码转钱包结果
     expect:
       - type: sitCheck
-        text: 重新进入菜单核对启用及恢复状态，不产生收款
-  - id: leave
-    ai: 退出业务页面并核对原钱包
+        text: 转钱包成功，付款钱包余额减少一分
+  - id: proof
+    ai: 核对 6962 的扫码付钱流水
     expect:
       - type: sitCheck
-        text: 已回到同一钱包，余额与操作前一致
+        text: 本次支出金额、时间、余额匹配，保留流水号原图
+  - id: received
+    ai: 切回 6848，核对二维码收钱流水
+    expect:
+      - type: sitCheck
+        text: 收入一分、余额增加一分，交易成功且双方流水号一致
+  - id: restore-voice
+    ai: 回到收款账号复查语音提醒并恢复
+    expect:
+      - type: sitCheck
+        text: 核对重新登录后的状态，恢复为运行前的设置
+  - id: reset
+    ai: 复查收钱页无预设金额
+    expect:
+      - type: sitCheck
+        text: 收款钱包仍为 6848，保持语音开关原状
   - id: return
-    ai: 恢复测试前登录状态
+    ai: 核实原账号与最终余额
     expect:
       - type: sitCheck
-        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        text: 已恢复收款账号登录，实收一分

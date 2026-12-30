@@ -25,6 +25,7 @@ export type SitCalibration={
   areas:{passwordPadding:number;qrMin:number;transactionTop:number;transactionBottom:number;noticeLeft:number;noticeRight:number;
     cityIndex:number;cityTop:number;cityBottom:number;inputTop:number;popupTop:number;popupRight:number};
   marks:Record<'quotaNumbers'|'quotaDelete'|'keypad'|'heading'|'available'|'browse'|'enable'|'empty',Mark>;
+  signedVirtual?:{summary:Mark;row:Mark};
 };
 
 // 仅装载随工程交付的配置，不接受网页下发坐标。配置无效时阻止使用该配置。
@@ -70,7 +71,8 @@ export function calibrationIssues(p:SitCalibration):string[]{
     ![q.fieldTop,q.editTop,q.lastBottom,q.labelTop,q.trackTop,q.labelTop+2*q.rowStep,
       q.trackTop+2*q.rowStep,s.labelTop,s.trackTop].every(y=>y>0&&inside(v,0,y)))errors.push('滑杆或编辑区域异常');
   const marks=Object.values(p.marks);
-  if(marks.length!==8||marks.some(([l,t,r,b,hash,mode])=>!visibleBox(v,[l,t,r,b])||
+  if(p.signedVirtual)marks.push(p.signedVirtual.summary,p.signedVirtual.row);
+  if(marks.length!==(p.signedVirtual?10:8)||marks.some(([l,t,r,b,hash,mode])=>!visibleBox(v,[l,t,r,b])||
     !/^[a-f0-9]{64}$/.test(hash)||(mode!==undefined&&mode!=='text')))errors.push('图像校准区域或摘要异常');
   const within=([x,y]:Point,[l,t,r,b]:Mark)=>x>=l&&x<r&&y>=t&&y<b;
   if(!within(p.points.quickBrowse,p.marks.browse)||!within(p.points.quotaDelete,p.marks.quotaDelete)||

@@ -2,30 +2,31 @@ issues:
   - id: anonymous-wallet
     category: precondition
     symptom: 匿名钱包：转银行卡/充钱包提示「暂无可用银行卡」
-    workaround: 需先升级实名钱包并绑定银行卡
+    workaround: 核实钱包等级和可用的本人银行卡。四类钱包需实名核验并验证、绑定本人境内银行账户。遇到升级人脸核验停止自动化。
     confidence: confirmed
     date: 2026-12-03
     scopes:
-      - global
+      - page:deposit
+      - page:recharge
   - id: biometric-login-required
+    signals: [人脸, 本人核身]
     category: state
-    symptom: 实名钱包（三类/二类/一类）登录时，密码提交成功后强制进入人脸识别（com.zoloz.zeta.zface.activity.ZFaceGroupActivity）
-    workaround: 匿名账号不受影响。实名账号需 SIT 提供人脸 bypass，或人工过一次人脸后在会话内跑用例；一旦登出即失效
+    symptom: 部分实名钱包登录后触发本人核身。
+    workaround: 停在核身前记录阻塞，保留当前操作及钱包状态，等待本人处理。
     confidence: confirmed
     date: 2026-12-10
     scopes:
-      - flow:login
-      - global
+      - page:login
 
   - id: uiautomator-idle-timeout
+    signals: [idle state, 层级为空]
     category: environment
     symptom: uiautomator dump 报 ERROR - could not get idle state，层级读不到（常见于页面有无限循环动画，如「我的」页头像气泡）
     workaround: adb shell settings put global window_animation_scale 0 / transition_animation_scale 0 / animator_duration_scale 0，关掉动画后 dump 正常
     confidence: confirmed
     date: 2026-12-10
     scopes:
-      - global
-      - page:me
+      - page:my
 
   - id: webview-text-with-spaces
     category: ui
@@ -35,20 +36,31 @@ issues:
     date: 2026-12-10
     scopes:
       - page:settings
-      - global
 
   - id: sms-code-needs-submit
+    signals: [短信已输入, 短信验证控件, 倒计时]
     category: input
     symptom: 验证码 6 位填满后页面不自动提交（停留在验证码页，无错误提示）；H5 自绘输入框尤其明显
-    workaround: 再点一次输入区让输入框失焦，或发一次 KEYCODE_ENTER 触发校验；校验通过才跳转，错误才提示
+    workaround: 各页面提交方式不同。核实同号、倒计时和输入回读，等待页面变化。状态不明时不重复提交。
     confidence: confirmed
     date: 2026-12-11
     scopes:
-      - page:verify-code
-      - flow:login
-      - flow:open-wallet
+      - page:login
+      - page:open_wallet
+      - page:register
+
+  - id: opening-bank-layers
+    signals: [开通机构列表层次不明, 未找到完整可见的浙商银行, 全部机构弹层未展开]
+    category: ui
+    symptom: 软钱包可直接列出机构，也可能要展开「全部运营机构」。弹层出现后底层行仍能被读到，列表上沿的行可能被标题栏遮挡。
+    workaround: 复用 selectOpeningBank。直接列表只认唯一的浙商银行行及行尾逗号，展开后只认弹层的完整银行名。排除被遮挡和已开通的行，核对同号及浙商两份协议后才继续。
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-28
+    scopes: [page:open_wallet, flow:CASE-005, flow:CASE-084, flow:CASE-085]
 
   - id: pay-pwd-input-timeout
+    signals: [密码超时]
     category: state
     symptom: 支付密码面板有输入超时（约 60~90 秒未输完弹「输入支付密码超时，请重试」），超时后需重新发起支付
     workaround: 打开密码面板后 6 位必须连续快速输入，中间不要 dump/截图停留
@@ -56,19 +68,19 @@ issues:
     date: 2026-12-11
     scopes:
       - kb:pwd
-      - flow:transfer
 
   - id: recent-recipient-bypass-name
+    actionsOnly: true
     category: workaround
     symptom: 每次转给实名收款人都要填姓名首字，慢且易错
     workaround: 先成功转一次，「转钱包」页「最近转钱」会记录该收款人（如「浙商银行钱包 (测试账户)」）；之后直接点这条记录进金额页，立即转钱不再要求姓名首字（2026-12-14 实测：第二次直接到核对页）
     confidence: confirmed
     date: 2026-12-14
     scopes:
-      - page:transfer-money
-      - flow:transfer
+      - rule:transfer
 
   - id: register-session-timeout
+    actionsOnly: true
     category: state
     symptom: 注册账号页停留过久后，「同意并注册」点了完全无反应（按钮仍可点、无 toast、logcat 无业务报错）
     workaround: 视为会话超时。回退到手机号登录页重新获取验证码，快速走完「验证码→同意并注册→设密码」；不要在注册页停顿
@@ -76,7 +88,6 @@ issues:
     date: 2026-12-10
     scopes:
       - page:register
-      - flow:register
   - id: fast-input-drops
     category: input
     symptom: input text 快输入丢键（11位手机号只进4位）
@@ -84,8 +95,11 @@ issues:
     confidence: confirmed
     date: 2026-12-03
     scopes:
-      - global
+      - page:login
+      - page:transfer
+      - page:register
   - id: flag-secure-pwd
+    signals: [FLAG_SECURE, 安全键盘]
     category: security
     symptom: 密码页 FLAG_SECURE（截图全黑），input text / keyevent 被拒
     workaround: 用坐标盲点 secure-input + 键盘表
@@ -95,13 +109,16 @@ issues:
       - kb:pwd
       - kb:login
   - id: chinese-input
+    actionsOnly: true
     category: input
     symptom: adb shell input text 直接发中文抛 NullPointerException，中文姓名首字填不进去
     workaround: 发 ASCII 拼音（如 li）→ 读候选项栏 → 视觉定位候选字点击（李为第1候选）；拼音与候选序随姓名变，禁止硬编码坐标，必须读屏确认。2026-12-14 实测通过（「李」写入成功）
     confidence: confirmed
     date: 2026-12-14
     scopes:
-      - global
+      - rule:name
+      - rule:transfer
+      - rule:phone
   - id: animated-page-dump
     category: ui
     symptom: 主界面动画导致 uiautomator dump 报 could not get idle state
@@ -146,14 +163,17 @@ issues:
       - page:home
       - page:service
   - id: name-confirm
+    actionsOnly: true
     category: security
     symptom: 转账需填收款人姓名首字（中文），掩码如「*宇」
     workaround: 拼音+候选；同一收款人选过一次后候选排第一
     confidence: confirmed
     date: 2026-12-03
     scopes:
-      - flow:DCEP-TRANSFER-WALLET-001
+      - rule:transfer
+      - rule:phone
   - id: bank-list-scroll
+    signals: [机构列表, 收款机构]
     category: navigation
     symptom: 运营机构列表需滑动才能看到浙商银行（不在顶部）
     workaround: 先滑到底部再定位
@@ -170,6 +190,7 @@ issues:
     scopes:
       - global
   - id: my-page-scroll
+    signals: [更多设置, 未读到当前账号]
     category: navigation
     symptom: 「我的」页需下滑才能看到「更多设置」（在用户保护中心/帮助与反馈之后）
     workaround: 先 swipe 上滑再定位
@@ -201,7 +222,7 @@ issues:
     confidence: confirmed
     date: 2026-12-04
     scopes:
-      - page:home
+      - page:wallet_upgrade
 
   - id: first-login-policy-dialog
     category: navigation
@@ -210,7 +231,7 @@ issues:
     confidence: confirmed
     date: 2026-12-04
     scopes:
-      - global
+      - page:login
   - id: pay-result-activities
     category: ui
     symptom: 充值/转银行卡/转钱包的结果页 activity 各不相同，用文字断言容易误判
@@ -219,25 +240,29 @@ issues:
     date: 2026-12-04
     scopes:
       - page:result
-      - global
+      - page:result_deposit
+      - page:result_recharge
 
   - id: unbind-no-success-page
+    actionsOnly: true
     category: ui
     symptom: 解绑银行卡没有成功页，输完支付密码直接回卡列表
     workaround: 以「该卡从银行卡管理列表消失」为成功判据，不要等「成功」字样
     confidence: confirmed
     date: 2026-12-04
     scopes:
-      - page:card_back
+      - rule:cards
 
   - id: bank-app-test-build
     category: environment
     symptom: 浙商手机银行是测试版，启动即 TestActivity 要求选「服务地址」；未登录时 DCEP 拉起后 MarsH5Container 白屏
-    workaround: 需先在 com.czbank.mbank 里选服务地址并登录，再回来做绑卡/手机银行充值；否则流程只能走到「拉起成功」
+    workaround: 需拉起银行时，在浙商银行 App（com.czbank.mbank）的「服务地址」选择测试环境「外网1」并登录，返回数币 App 继续原流程。仅拉起不能证明绑卡或充值成功。
     confidence: confirmed
     date: 2026-12-04
+    actionsOnly: true
     scopes:
-      - global
+      - rule:funding-channel
+      - rule:cards
   - id: register-needs-location
     category: permission
     symptom: 注册页点「同意并注册」弹「需要获取您的地理位置信息判断是否位于试点地区」
@@ -245,16 +270,18 @@ issues:
     confidence: confirmed
     date: 2026-12-04
     scopes:
-      - global
+      - page:register
 
   - id: wallet-id-not-found
+    signals: [钱包不存在]
     category: input
     symptom: 钱包编号转钱输入编号后弹「钱包不存在，请重新输入」
     workaround: toast 只显示 2~3 秒且盖在页面上，需点完键盘「确定」立刻截图；键盘「确定」本身只收起键盘+提交，不会跳页
     confidence: confirmed
     date: 2026-12-04
     scopes:
-      - page:transfer
+      - rule:transfer
+      - rule:transfer-limit
 
   - id: setpwd-readable-by-a11y
     category: security
@@ -263,7 +290,7 @@ issues:
     confidence: confirmed
     date: 2026-12-04
     scopes:
-      - global
+      - page:set_pwd
   - id: pay-pwd-no-sequential
     category: input
     symptom: 开通钱包设 6 位支付密码时提示「不能是重复或连续的数字」
@@ -271,4 +298,163 @@ issues:
     confidence: confirmed
     date: 2026-12-04
     scopes:
-      - global
+      - page:set_pwd
+  - id: receipt-switch-label
+    signals: [手机号收款开关, 本行收款账号, 手机号收款状态]
+    category: state
+    symptom: 允许手机号收款开启后，Android 的 checked 仍可能是 false。
+    workaround: 匹配本行和手机号尾号，读取同一行的中文开关状态，退出重进复核。
+    confidence: confirmed
+    date: 2026-12-27
+    scopes: [rule:phone]
+  - id: pos-payment-code
+    category: state
+    symptom: 付钱码有时效，提前取图或切走付款页可能使 POS 收款失败。平台金额默认 100 分。
+    workaround: 先匹配 SIT 商户及分值，后上滑取码，保持付款码页打开并立即提交。1 分传 1，保留 19 位字符串。超时先查原单及流水，不重新发起。
+    signals: [取码后耗时过长, POS 请求未确认, 未读到同帧一致]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-28
+    scopes: [rule:merchant-pos, page:pay_code]
+  - id: pos-cashier
+    category: ui
+    symptom: 免密成交后可能仍停在付钱码。需验密时收银台显示「向 商户名 付款」，点击「立即付钱」才出现密码栏。
+    workaround: 停留在码页先用原消息号查单，核对 PR00、余额和唯一流水。收银台须核对完整商户名、金额、付款钱包及余额，密码栏为空才能对该单验密一次。禁止重新提交 POS。
+    signals: [未核实本笔 POS, 收银台未确认, POS 原单返回]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-28
+    scopes: [rule:merchant-pos, page:pay_code]
+  - id: collection-album-expiry
+    category: ui
+    symptom: 同机下拉收钱后截屏，常规切号到相册选图耗时 83.7 秒，提示“已过期，请提示对方刷新二维码”。未付新图在截屏后 114.2 秒首次选图和 133.4 秒复扫均提示过期。时间从客户端截屏计，不等同于服务端码龄。收钱页的更多菜单只显示语音设置。收钱控件出现时码图可能还未加载，退出登录后也会短暂没有窗口焦点。
+    workaround: 先核实收付款号、登录条件和相册入口。截屏前先确认码区有唯一可读二维码。使用 UIAutomator2 加快切号，空焦点时只重新读屏，不重放点击。正常付款仅选刚保存且校验一致的截图。过期验证单独保留未付款的原图，比对新增媒体的时间、顺序和图片内容。重扫已支付图只观察提示，不得再付。实测 55.7 秒和 47.1 秒可识别。扫码后核实是否为定额，不能把这两个时长当作有效期。付款方详情可能只读到标题、金额和余额，需对照完整原图的流水号。
+    signals: [已过期，请提示对方刷新二维码, 从相册中选择二维码, 扫码付钱, 二维码收钱]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-29
+    scopes: [rule:personal-collection]
+  - id: pos-topup-result
+    category: ui
+    symptom: 零余额收银台显示“支持随用随充，从银行卡补足”，组合控件也包含同一句提示。验密后可能只显示“支付失败／交易失败”。
+    workaround: 匹配同一钱包、商户和金额，不能将提示当作已扣卡。失败时核对原单、余额和收支流水，恢复卡序。未获银行明细时无法判断实际扣款卡、余额或轮询。
+    signals: [未核实本笔 POS, 交易失败, 实际扣款卡不可核实]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-28
+    scopes: [flow:CASE-031]
+  - id: feedback-avatar
+    category: ui
+    symptom: 订单反馈提交成功后可能弹出头像活动提示，关闭后进入帮助与反馈。
+    workaround: 核实提交成功回执后选择“我知道了”，从帮助与反馈返回原钱包。即使返回中断也不要重复提交。
+    signals: [头像活动中心, 未确认已知退出路径, 没有确认已知退出路径]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-28
+    scopes: [flow:CASE-093]
+  - id: pos-receipt-detail
+    category: ui
+    symptom: 本次 POS 消费列表显示 16:01，详情两次均显示 16:02:39。凭证号初始折叠。
+    workaround: 从交易记录按商户、支出金额、余额差和时间筛选唯一候选，进入详情点「查看更多」核对凭证号、付款钱包和交易状态。时间差单独记录，不只凭分钟判断或重新扣款。
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-28
+    scopes: [rule:merchant-pos, page:pay_code]
+  - id: receipt-title-only
+    signals: [未核实本次交易的成功状态, 交易详情, 未找到本次收支]
+    category: ui
+    symptom: 转账成功后交易详情可能只读到标题，或先出现网络连接失败，点刷新重试后仍只显示标题。
+    workaround: 只查原单，不重付。详情仅有标题时先等加载，仍未显示才回原列表重开一次。金额、时间、余额匹配的行必须唯一且文本未变。核实凭证，双边场景核对相同流水号。
+    confidence: confirmed
+    date: 2026-12-29
+    scopes: [page:transactions]
+  - id: wallet-query-consent
+    category: ui
+    symptom: 查询本人实名钱包的 H5 协议勾选后画面显示红色对勾，但系统仍读到 checked=false。申请一次后转到原生身份证 NFC 引导。
+    workaround: 确认唯一协议框、本人查询限制和按钮初始禁用。单独授权后勾选，核实申请按钮从禁用转为启用，只点一次。遇到验证身份证即停，仅用 nfc_display_back 返回并核对原钱包，不点下一步，不重新申请或停用。
+    signals: [本人钱包查询授权状态未确认, 需本人持身份证原件做 NFC 核验, 需本人核身]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-29
+    scopes: [flow:CASE-195]
+  - id: packet-recharge-auth
+    category: ui
+    symptom: 已绑卡余额不足时，专属红包从充值支付页验密。余额支付的密码面板定位在这里不适用。6848 实测可用 0.30 元，补 0.70 元。首次验密后提示系统异常，另一次补足差额成功。
+    workaround: 核实本人卡、可用余额和实际差额。付款密码框的金额仍为红包全额，按补差页控件查找。失败只查原单和余额，不推断银行未扣款或余额不足，不重复支付。
+    signals: [未确认本单一元和空验密框, 发放结果未确认, 发专属红包支付失败]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-29
+    scopes: [flow:CASE-144]
+  - id: packet-cashier-offline
+    category: ui
+    symptom: 打开专属红包收银台时提示网络开小差了，关闭提示后付款钱包显示不可用。
+    workaround: 仅在尚未点过立即付钱且未占用付款记录时，退出收银台，核对原草稿收款人、金额和本单标记后重开一次。严禁改选钱包。支付已开始时只查原单。
+    signals: [当前钱包不可用, 原草稿收银台仍未加载, 网络开小差了]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-29
+    scopes: [rule:packet]
+  - id: packet-history-empty
+    category: ui
+    symptom: 首页已扣款且有成功回执，交易记录偶尔只有流水打印，或错误显示没有找到近一年的相关交易记录。
+    workaround: 仅在当前钱包、只读记录页和空白状态均可确认时，退出重进原钱包的交易记录一次。发放及银行卡补足须分别核对金额、时间、余额和不同凭证，禁止重发。
+    signals: [未确认钱包交易记录列表, 没有找到近一年的相关交易记录]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-29
+    scopes: [rule:packet]
+  - id: packet-empty-template
+    category: ui
+    symptom: 发放详情偶尔仅显示空模板“个红包共元, 红包已被抢光”，没有个数和金额。
+    workaround: 回到同一交易详情，重新比对凭证、金额、时间和余额，再打开原红包。须看到实际数量、金额、接收手机和待领状态才能换号。已扣款不得重发。
+    signals: [个红包共元, 未能核实原红包待领状态, 红包已被抢光]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-29
+    scopes: [rule:packet]
+  - id: exclusive-gift-opening
+    category: state
+    symptom: 已登记钱包点击打开红包后，偶尔仍弹出“请先开通数字钱包”。取消后原红包可能才显示到账。匿名发放还可能留在原打开弹层。
+    workaround: 已有钱包不要新开户。只取消提示，确认原余额和待领取状态。核对发放人或匿名标记，关闭首页红包，进入服务 → 现金红包 → 待领取红包，唯一匹配后再领取。如原匿名红包标记仍在，须退回核实余额未变，再查最新待领列表，仅唯一标记一致才继续领取。核实到账详情、余额差和独立收入凭证。149 另按原链接核对空号预占。
+    signals: [开户提示已取消, 已点击领取, 请先开通数字钱包]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-29
+    scopes: [flow:CASE-141, flow:CASE-144, flow:CASE-145, flow:CASE-150, flow:CASE-151]
+  - id: transfer-again-back
+    category: ui
+    symptom: 从交易详情点给 TA 转钱，支付成功后点完成可能直接回到钱包卡背。只等待首页会在已经扣款后超时。
+    workaround: 先保存成功结果和收款人。若同时看到更多功能与返回正面入口，先翻回钱包正面，核对同一钱包的新余额和本笔支出。不得重付。历史订单余额只用于匹配原流水。
+    signals: [付款后未返回原钱包, 余额与基线不符, 本次支出时间]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-29
+    scopes: [rule:transfer-again]
+  - id: group-share-browser
+    category: ui
+    symptom: 群红包从更多取得原链接后，在 vivo 浏览器打开显示“不支持打开此链接”。点“打开数字人民币”跳到使用指南与下载页，未回到 SIT 领取页。
+    workaround: 先从发放明细核实同一笔的凭证与已领份数。保留原单，不在社交平台外发，不下载替换测试版，不把打开网页当作领取。空号预占要在原链接显示成功后再用同一手机号注册开户。
+    signals: [不支持打开此链接, 打开数字人民币, 立即下载, 红包已包好，请分享]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-29
+    scopes: [rule:group-packet]
+  - id: merchant-receipt-name
+    category: ui
+    symptom: 威富通 SIT 扫码收银台显示数币商户，交易明细使用数币小微003。消费红包记录也可能仅显示没有红包历史记录。
+    workaround: 先核对已登记码图，用成功时间、金额、钱包余额差和凭证定位原单。空列表或交易助手的普通扣款通知均不证明优惠核销。详情空白时重查原单，禁止重新支付。
+    signals: [数币商户, 数币小微003, 没有红包历史记录, 暂无已领取红包]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-29
+    scopes: [rule:merchant-qr]
+  - id: receipt-login-incomplete
+    category: ui
+    symptom: 切换收款账号或恢复原登录时，可能停在登录页、首页报数据加载失败，或只显示占位余额。
+    workaround: 先保留原单流水和切号前账号。若未完整加载的首页有红包弹层，先关闭，不点开。首页同时显示“数据加载失败”和“刷新重试”时只刷新一次，核对钱包身份与余额。空卡框须核对钱包编号和所属手机号后从软钱包列表刷新，不将占位值当成零余额。登录未完成时停止自动提交，恢复后只查同笔收款、红包或附言，核实原登录。
+    signals: [未进入钱包首页, 钱包名称、等级或编号未加载完整, 钱包等级与项目登记不符, 数据加载失败, 未能确认本次登录, 登录短信已输入]
+    actionsOnly: true
+    confidence: confirmed
+    date: 2026-12-29
+    scopes: [rule:transfer-memo, rule:personal-collection, rule:packet]

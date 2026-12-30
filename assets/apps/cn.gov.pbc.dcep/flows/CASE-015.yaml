@@ -1,42 +1,67 @@
 id: CASE-015
 app: cn.gov.pbc.dcep
-title: 支付设置 · 开启小额免密并检查限额
+title: 支付设置 · 重新开启免密后付钱码消费 0.01 元（小额验证）
 intent_steps:
   - stepId: home
-    intent: 确认 SIT 设备与浙商银行钱包
+    intent: 核对已登录的浙商银行二类钱包
     assertions:
       - fact: sit_check
-        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        value: 确认本次测试设备、钱包身份和起始余额
+  - stepId: owner
+    intent: 登录 POS 测试平台并核对商户
+    assertions:
+      - fact: sit_check
+        value: 精确匹配当前 SIT 商户，限浙商钱包 6848 消费 0.01 元一次
   - stepId: open
-    intent: 支付设置选择唯一浙商银行钱包
+    intent: 从支付设置进入小额免密
     assertions:
       - fact: sit_check
-        value: 核对登录号码、浙商银行及唯一钱包，小额免密已打开且限额 500 元
+        value: 原开关已打开，免密限额为 500 元
   - stepId: disable
-    intent: 先准备免密关闭状态
+    intent: 先准备关闭状态
     assertions:
       - fact: sit_check
-        value: 提示付钱需验证支付密码，只确认一次，开关变为已关闭
+        value: 同一钱包开关显示已关闭
   - stepId: closed
-    intent: 重新进入同一钱包检查关闭状态
+    intent: 退出重进确认关闭
     assertions:
       - fact: sit_check
-        value: 开关已关闭，限额入口已隐藏
+        value: 开关保持关闭且限额入口隐藏
   - stepId: enable
-    intent: 按原协议验密开启免密
+    intent: 验密开启小额免密
     assertions:
       - fact: sit_check
-        value: 机构和手机尾号正确，免密重新开启并显示原额度
+        value: 按同号支付密码验证，免密已打开
   - stepId: enabled
-    intent: 重进小额免密检查开启状态
+    intent: 重进核对免密开关和限额
     assertions:
       - fact: sit_check
-        value: 开关已打开，免密限额 500 元，未发起实际消费
+        value: 开关已打开且额度为 500 元
+  - stepId: amount
+    intent: 核实 POS 商户、消费金额 0.01 元和付款钱包
+    assertions:
+      - fact: sit_check
+        value: 商户、支付环境和本条金额 1 分一致，余额充足
+  - stepId: verify
+    intent: 首页上滑打开付钱码，即时提交一笔 POS 消费并观察验密方式
+    assertions:
+      - fact: sit_check
+        value: 同帧条形码和二维码一致，保持付款页打开。无需输入支付密码
+  - stepId: exercise
+    intent: 完成 0.01 元商户付款并核对成交结果
+    assertions:
+      - fact: sit_check
+        value: 商户名、支付金额及钱包余额差一致，需验密时仅验一次
+  - stepId: proof
+    intent: 展开消费详情并核对原单
+    assertions:
+      - fact: sit_check
+        value: 本次消费商户、支出金额、时间、余额、成功状态和凭证号匹配
   - stepId: return
-    intent: 恢复测试前登录状态
+    intent: 核对原钱包、设置恢复和最终余额
     assertions:
       - fact: sit_check
-        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        value: 仍为原登录，免密状态已恢复，余额符合本笔消费结果
 assertions: []
 preconditions:
   app:
@@ -44,8 +69,8 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 仅限免密已打开且限额 500
-      元的浙商银行二类测试钱包。会先关闭，重进验证后重新开启。恢复时输入支付密码即同意页面所列小额免密支付服务协议及风险提示。未验证实际消费。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 仅限浙商二类钱包 6848，原免密开启且限额 500 元。重新开启免密，向已确认的 SIT 商户发起 POS 线下消费 0.01
+      元一次，不回转。按页面要求验密、核账并恢复原设置。开启时验密即同意小额免密支付服务协议及风险提示。付钱码支付应无需输入支付密码。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 observations: []
 schemaVersion: 2

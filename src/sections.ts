@@ -1,6 +1,7 @@
 // 经审核的只读检查。共享流程有独立编号，不会复用目标用例的通过状态。
 import type { Assertion, FlowAsset, FlowStep } from './assetlib.ts';
 import type { NavigationAction } from './navigation.ts';
+import { disposition } from './caseDisposition.ts';
 import type { Selector } from './types.ts';
 
 export const sectionApp = 'cn.gov.pbc.dcep';
@@ -38,7 +39,6 @@ const walletStart = '已登录浙商银行钱包并停在首页';
 const my = {...id('nav_my_item'),selected:true}, soft = text('软钱包');
 const goMy = step('从浙商银行钱包核对我的页面', [requirePage(org),tap(id('nav_my_item'),front),wait(soft),{type:'scrollUntil',guard:my,target:id('tv_me_phone'),direction:'down',maxSwipes:2,timeoutMs:18000}],seen('软钱包'),present('tv_me_phone'));
 const fromMy = (...actions: NavigationAction[]) => home(...actions,tap(id('nav_home_item'),my));
-const account = text('账号与安全');
 function group(key: string, title: string, ids: (number|string)[], scope: string, remaining: string, steps: FlowStep[], start = walletStart) {
   return {id:'CHECK-' + key, title, targets: ids.map(n => 'CASE-' + String(n).padStart(3,'0')), start, scope, remaining, steps};
 }
@@ -97,15 +97,10 @@ export const sections = [
       {fact:'activity_equals',value:'RechargeWalletActivity'},seen('充钱包'),present('recharge_input_edit'),has('本次最多可充'),present('recharge_wallet_name'),{fact:'element_present',...id('recharge_footer'),desc:'浙商银行'}),
     home(tap(id('title_left_ly'),id('recharge_input_edit'))),
   ]),
-  group('TRANSFER','转钱包的收款人查询页',['121-C2C',122,123,132,135,136], '核对手机号、钱包编号两种转钱入口和收款人栏。','收款人匹配、附言、换卡、付款及双方流水。', [
+  group('TRANSFER','转钱包的收款人查询页',[122,123,132,135,136], '核对手机号、钱包编号两种转钱入口和收款人栏。','收款人匹配、附言、换卡、付款及双方流水。', [
     step('从浙商银行钱包核对收款人查询方式', [requirePage(org),tap(id('ll_transfer'),front),wait(id('common_view_decp_account_et'))],
       seen('手机号转钱'),seen('钱包编号转钱'),present('common_view_decp_account_et')),
     home(back(id('common_view_decp_account_et'))),
-  ]),
-  group('LOGIN-ID','登录账号安全入口',[9], '核对登录账号与安全设置，不进入修改流程。','手机号变更、身份认证与钱包同步。', [
-    goMy,step('打开更多设置并核对登录账号', [{type:'swipe',direction:'up',guard:my},tap(text('更多设置'),my),
-      tap(account,text('退出登录')),wait(account)],seen('账号与安全'),has('登录账号')),
-    fromMy(back(account),back(text('退出登录'))),
   ]),
   group('PHONE-RECEIVE','手机号收款设置',[35,36], '检查支付设置页的手机号收款、允许收款及默认钱包选项。','转钱收款检查开关是否存在、变更及真实转入。', [
     goMy,step('检查手机号收款和默认钱包', [tap(text('支付设置'),my),tap(text('手机号收款设置'),text('支付设置')),wait(text('手机号收款设置'))],
@@ -119,10 +114,6 @@ export const sections = [
     goMy,step('核对首页展示分组与运营机构', [tap(id('cl_me_wallet_manager'),my),wait(text('软钱包'))],
       has('首页展示'),has('浙商银行')),fromMy(back(text('软钱包'))),
   ]),
-  group('PASSWORD','钱包支付密码管理',['072-PAY',73,74], '查看浙商银行钱包的支付密码管理及修改入口。','旧密码核验、找回、实名升级、修改和登录复查。', [
-    wallet,step('检查支付密码管理功能', [tap(text('支付密码'),bank),wait(text('修改支付密码'))],
-      seen('修改支付密码'),has('支付密码')),fromCard(back(text('修改支付密码'))),
-  ]),
   group('NAME','钱包名称管理',[63,65], '核对钱包管理页的名称、账户信息与相关设置入口。','改名、长度限制、跨页回读与恢复。', [
     wallet,settings,step('核对钱包名称入口', [wait(manage)],has('钱包名称'),has('浙商银行')),fromCard(back(manage)),
   ]),
@@ -131,11 +122,26 @@ export const sections = [
       has('您正在申请注销浙商银行的钱包'),has('注销后'),has('仍要注销'),seen('返回')),
     fromCard(back(text('注销钱包')),back(manage)),
   ],walletStart+'，使用专用测试钱包'),
+].map(section=>({...section,targets:section.targets.filter(id=>!disposition(id))}))
+  .filter(section=>section.targets.length>0);
+
+// 自主测试只读导航的固定入口，不计为挂起目标或支付用例的独立执行。
+const account=text('账号与安全');
+const readOnlyRoutes=[
+  group('LOGIN-ID','登录账号安全入口',[], '核对登录账号与安全设置，不进入修改流程。','手机号变更、身份认证与钱包同步。', [
+    goMy,step('打开更多设置并核对登录账号', [{type:'swipe',direction:'up',guard:my},tap(text('更多设置'),my),
+      tap(account,text('退出登录')),wait(account)],seen('账号与安全'),has('登录账号')),
+    fromMy(back(account),back(text('退出登录'))),
+  ]),
+  group('PASSWORD','钱包支付密码管理',[], '查看浙商银行钱包的支付密码管理及修改入口。','旧密码核验、找回、实名升级、修改和登录复查。', [
+    wallet,step('检查支付密码管理功能', [tap(text('支付密码'),bank),wait(text('修改支付密码'))],
+      seen('修改支付密码'),has('支付密码')),fromCard(back(text('修改支付密码'))),
+  ]),
 ];
 
 export function sectionFlow(app: string, id: string): FlowAsset | undefined {
   if (app !== sectionApp) return;
-  const s = sections.find(s => s.id === id);
+  const s = sections.find(s => s.id === id) ?? readOnlyRoutes.find(s=>s.id===id);
   if (!s) return;
   return {schemaVersion:2, id, app, title:'分段检查 · ' + s.title, stepTimeoutMs:18000,
     preconditions:{app:{state:'keep'}, requirements:[s.start,s.scope,'未覆盖：'+s.remaining]},

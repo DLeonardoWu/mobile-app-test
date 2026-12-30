@@ -1,6 +1,6 @@
 // 只读核验正式目标与工程资产的对应关系。不会连接设备，不将预检当成执行。
 import assert from 'node:assert/strict';
-import { coverage } from '../src/coverage.ts';
+import { coverage,reportTargets } from '../src/coverage.ts';
 import { existsSync } from 'node:fs';
 import { listCaseFiles, manualHistory } from '../src/panel.ts';
 import { validateCase } from '../src/validate.ts';
@@ -13,6 +13,7 @@ import { readBatch } from '../src/readBatch.ts';
 const data = coverage();
 assert.ok(data, '目标目录不存在');
 const files = new Map(listCaseFiles().filter(c => c.app === 'cn.gov.pbc.dcep').map(c => [c.id,c.raw]));
+const reportMap=reportTargets([...files].map(([caseId,raw])=>({caseId,app:raw.app})));
 const seen = new Set();
 const progress = {};
 let steps = 0;
@@ -28,10 +29,18 @@ for (const row of data.rows) {
   const tested = ['通过','失败','部分验证'].includes(row.status);
   if (tested || row.added) assert.ok(scriptId && row.hasFlow, id + ' 已核查或新增，需同步建立脚本和流程');
   if (!scriptId) continue;
+  const target=reportMap.get(scriptId);
+  for(const key of ['id','line','title','module','feature','prerequisite','entry','steps','expected','caution','criterion','desktopTitle','sourceConflict','queue','audit','note','status'])assert.deepEqual(target?.[key],row[key],id+' 报告与目标字段不同 '+key);
+  assert.ok(row.audit&&row.audit.scope!=='映射待更新'&&row.audit.steps.length===row.steps.length,id+' 缺少原表步骤对照');
   assert.ok(!seen.has(scriptId), id + ' 与其他目标重复使用脚本');
   seen.add(scriptId);
   const source = files.get(scriptId);
   assert.ok(source && validateCase(source).ok, scriptId + ' 源文件无效');
+  for (const [i,mapping] of row.audit.steps.entries()) {
+    const matched = /第 (\d+) 步/.exec(mapping);
+    if (matched) assert.ok(Number(matched[1]) >= 1 && Number(matched[1]) <= source.steps.length,
+      id + ' 原表第 ' + (i+1) + ' 步指向无效的脚本步骤');
+  }
   const flow = loadFlow(source.app,scriptId);
   assert.equal(flow?.id,scriptId, scriptId + ' 缺少流程资产');
   assert.equal(flow.intent_steps.length,source.steps.length,scriptId + ' 步数不同');

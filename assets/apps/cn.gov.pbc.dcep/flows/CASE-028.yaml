@@ -1,37 +1,52 @@
 id: CASE-028
 app: cn.gov.pbc.dcep
-title: 开启随用随充 · 本行卡状态与授权条件
+title: 核对单卡随用随充授权 · 实付一分核对来源
 intent_steps:
   - stepId: home
-    intent: 确认 SIT 设备与浙商银行钱包
+    intent: 核实当前浙商二类钱包和实测余额
     assertions:
       - fact: sit_check
-        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        value: 登记设备、钱包编号、机构及余额一致
   - stepId: owner
-    intent: 核实本次回归账号与钱包
+    intent: 检查本次用例与收付款钱包
     assertions:
       - fact: sit_check
-        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+        value: 仅用 6962 向本行测试钱包 5486 付 0.01 元一次
   - stepId: inspect
-    intent: 核实唯一已绑定储蓄卡及随用随充入口
+    intent: 核对本行唯一储蓄卡的随用随充授权
     assertions:
       - fact: sit_check
-        value: 与测试库记录的本行卡尾号一致，无他行卡
+        value: 卡尾匹配并核实授权状态
+  - stepId: check
+    intent: 重进核实开关和自动补足条件
+    assertions:
+      - fact: sit_check
+        value: 保持已开通状态，确认余额不足时的扣款说明
+  - stepId: amount
+    intent: 核对收款方和一分转账金额
+    assertions:
+      - fact: sit_check
+        value: 本行收款钱包、付款钱包、可用余额与 0.01 元草稿准确
+  - stepId: verify
+    intent: 发起转钱并检查支付方式
+    assertions:
+      - fact: sit_check
+        value: 转账金额和收款人未变化，记录实际验证方式
   - stepId: exercise
-    intent: 核对已开启分组及扣款提示，重进复查
+    intent: 完成 0.01 元转钱包并核实结果
     assertions:
       - fact: sit_check
-        value: 本行卡已开启，前后状态一致
-  - stepId: leave
-    intent: 退出业务页面并核对原钱包
+        value: 转出成功，收款方与金额准确，余额减少 0.01 元
+  - stepId: proof
+    intent: 核对本笔支出流水与余额差
     assertions:
       - fact: sit_check
-        value: 已回到同一钱包，余额与操作前一致
+        value: 按余额及支出流水核实实际扣款来源，余额足额不推定银行卡轮询
   - stepId: return
-    intent: 恢复测试前登录状态
+    intent: 核实原登录及最终余额
     assertions:
       - fact: sit_check
-        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        value: 同一钱包、设置与实际支付后余额一致
 assertions: []
 preconditions:
   app:
@@ -39,7 +54,8 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。仅核对本行储蓄卡及开启状态。不能确认可恢复授权时不切换，未做消费。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 仅用已登录的本行二类钱包 6962，核实已有随用随充授权，不重新签约。向本行测试钱包 5486 转出 0.01
+      元一次，不回转。仅允许足额钱包，核对实际扣款来源。余额不足时的自动补足和轮询另验。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 observations: []
 schemaVersion: 2

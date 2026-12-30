@@ -1,24 +1,47 @@
 schemaVersion: "1.0"
 id: DCEP-LOGOUT-001
-title: 数字人民币退出登录（我的-更多设置-退出登录）
+title: 退出登录 · 核对确认框与退出结果
 app: cn.gov.pbc.dcep
+tags:
+  - target
+  - single-web
+  - sit-restore
 preconditions:
-  app: { state: keep }
-  data: {}
+  app:
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 在原浙商银行测试账号上退出登录，核实手机号登录页后再登录同一账号。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 steps:
-  - id: my
-    ai: 切换到底部我的
+  - id: home
+    ai: 确认 SIT 设备与浙商银行钱包
     expect:
-      - { type: textVisible, text: "钱包总资产" }
-  - id: more-settings
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - id: my
+    ai: 进入我的核对登录号码
+    expect:
+      - type: sitCheck
+        text: 手机号掩码与原账号一致
+  - id: settings
     ai: 进入更多设置
     expect:
-      - { type: textVisible, text: "更多设置" }
-  - id: logout
-    ai: 点击退出登录
+      - type: sitCheck
+        text: 显示账号与安全及退出登录
+  - id: prompt
+    ai: 点击退出登录并核对确认框
     expect:
-      - { type: textVisible, text: "退出登录" }
-  - id: confirm
-    ai: 确认退出登录
+      - type: sitCheck
+        text: 同时出现取消和退出登录
+  - id: exit
+    ai: 确认退出，核对手机号登录页
     expect:
-      - { type: activityEquals, activity: "PreLoginActivity" }
+      - type: sitCheck
+        text: 已离开原账号并回到手机号登录入口
+  - id: return
+    ai: 恢复测试前登录状态
+    expect:
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

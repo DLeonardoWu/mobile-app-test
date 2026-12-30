@@ -25,6 +25,11 @@ export const vivoV2133A:SitCalibration={
     passwordPadding:60,qrMin:300,transactionTop:320,transactionBottom:2240,noticeLeft:76,noticeRight:1004,
     cityIndex:900,cityTop:530,cityBottom:2110,inputTop:100,popupTop:150,popupRight:230,
   },
+  // 快付管理页轮播时控件树为空。只识别“已开通 1 家”和“虚拟推送 已开通 1 个钱包”。
+  signedVirtual:{
+    summary:[91,1430,369,1589,'08d5ed3c3a6cdd9dec807d89f595618794c0f707e02cefcaa644c85cb4b06a2a'],
+    row:[253,1672,555,1817,'b713faeb8f1d73356942fbe06e6f9d2d195efb6d5bf353dc48a287e845051711']
+  },
   marks:{
     quotaNumbers:[20,1520,795,2170,'2bdd710749455b24793a89605040f76e0291b14026bc4dc3d4cffa1db9f747ea'],
     quotaDelete:[824,1526,1040,1826,'d3708e9af815c3ca8e5cf4d2c5df32e040550c99278b5e4b04f00f6057fe60d2'],

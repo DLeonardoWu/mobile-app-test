@@ -1,6 +1,6 @@
 schemaVersion: "1.0"
 id: CASE-027
-title: 调高消费限额 · 编辑草稿及取消
+title: 支付设置 · 转钱包单笔限额 1 元，超限调额入口与实测 1.01 元
 app: cn.gov.pbc.dcep
 tags:
   - target
@@ -12,36 +12,82 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。仅验证同一未保存草稿从 5000 调高到 7000 元，取消并复核。未验证收银台提额弹窗、保存或付款。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 只用已登录的浙商二类钱包 6848，将转钱包单笔改为 1 元，同时调低日、年累计限额，重进复查，测试后恢复。向本行专用钱包 5486 发起 1.01
+      元转钱包。应拦截，如实际放行最多付本笔金额。明确拦截后，从提示入口调至 2 元并继续原 1.01 元转账。不回转，不重复付款。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 steps:
   - id: home
-    ai: 确认 SIT 设备与浙商银行钱包
+    ai: 核实设备、浙商二类钱包和可见余额
     expect:
       - type: sitCheck
-        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        text: 核对登录钱包编号、等级和实测余额
   - id: owner
-    ai: 核实本次回归账号与钱包
+    ai: 确认本次支付范围和收款钱包
     expect:
       - type: sitCheck
-        text: 设备、钱包等级、机构、编号及余额符合本条数据要求
-  - id: inspect
-    ai: 核对本行三项消费限额，编辑单笔为 5000 元
+        text: 仅允许 6848 向 5486 发起 1.01 元转钱包一次
+  - id: baseline
+    ai: 从支付设置进入转钱包限额，核实原始单笔、日、年值
     expect:
       - type: sitCheck
-        text: 草稿金额 5000 元，日和年累计限额不变
+        text: 当前为二类钱包，三项均为本次可恢复的上限
+  - id: edit
+    ai: 编辑转钱包三项限额，单笔调至 1 元
+    expect:
+      - type: sitCheck
+        text: 核实单笔、日累计、年累计顺序、目标值与编辑结果
+  - id: apply
+    ai: 提交本次调低并验密
+    expect:
+      - type: sitCheck
+        text: 当前浙商钱包匹配，限额设置成功
+  - id: readback
+    ai: 退出重进限额页复查
+    expect:
+      - type: sitCheck
+        text: 重进后三项均为保存值，单笔 1 元
+  - id: activity
+    ai: 保存转账前余额和最近流水摘要
+    expect:
+      - type: sitCheck
+        text: 从原钱包读取有效交易列表，用于超限核对
+  - id: amount
+    ai: 回读本行收款人和 1.01 元转账金额
+    expect:
+      - type: sitCheck
+        text: 收付款方、原余额和金额准确，尚未支付
+  - id: raise
+    ai: 从超限提示入口将单笔限额调高至 2 元
+    expect:
+      - type: sitCheck
+        text: 保存成功，原金额和收款钱包不变，立即转钱恢复可用
+  - id: verify
+    ai: 核对原订单并发起本次支付
+    expect:
+      - type: sitCheck
+        text: 确认收款钱包、金额和实际验密方式
   - id: exercise
-    ai: 将这份草稿调高至 7000 元，核对确认状态
+    ai: 完成调额后的 1.01 元转账
     expect:
       - type: sitCheck
-        text: 单笔草稿 7000 元，确定可用，取消后原三项额度未变
-  - id: leave
-    ai: 退出业务页面并核对原钱包
+        text: 成功页的金额、收款方与余额差匹配
+  - id: proof
+    ai: 核对本笔支出流水与余额差
     expect:
       - type: sitCheck
-        text: 已回到同一钱包，余额与操作前一致
+        text: 支出 1.01 元，凭证号、交易时间和余额一致
+  - id: restore
+    ai: 恢复原单笔、日和年限额
+    expect:
+      - type: sitCheck
+        text: 核实同一钱包及原始三项限额，验密保存
+  - id: restored
+    ai: 退出重进复查原限额
+    expect:
+      - type: sitCheck
+        text: 三项设置已恢复，余额符合实测结果
   - id: return
-    ai: 恢复测试前登录状态
+    ai: 核对原登录和最终余额
     expect:
       - type: sitCheck
-        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        text: 同一浙商银行钱包，核实最终状态和余额

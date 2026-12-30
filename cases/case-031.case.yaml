@@ -1,6 +1,6 @@
 schemaVersion: "1.0"
 id: CASE-031
-title: 双卡随用随充 · 扣款顺序调换并复原
+title: 银行卡扣款顺序 · 调序后零余额 POS 实付并核对补足卡
 app: cn.gov.pbc.dcep
 tags:
   - target
@@ -12,41 +12,66 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 临时切换至已核实的双卡二类钱包。只拖动两张浙商银行储蓄卡排序，重新进入验证后恢复原序与原登录，保持已有授权和开关。不发起支付或扣款。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 仅从浙商二类双卡钱包 6939 零余额开始，调换两张已签约储蓄卡的扣款顺序，向指定 SIT 商户实付 0.01 元一次。检查实际补足卡并恢复原顺序。不会自动转走余额。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 steps:
   - id: home
-    ai: 确认 SIT 设备与浙商银行钱包
+    ai: 核实当前浙商二类钱包和实测余额
     expect:
       - type: sitCheck
-        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        text: 登记设备、钱包编号、机构及余额一致
   - id: owner
-    ai: 核实唯一登记双卡测试钱包
+    ai: 确认零余额双卡钱包及 SIT 商户
     expect:
       - type: sitCheck
-        text: 浙商银行二类钱包编号、余额符合登记
+        text: 已登录 6939，余额为零，付款一分仅允许由签约卡补足
   - id: cards
-    ai: 记录两张浙商银行储蓄卡及扣款顺序
+    ai: 记录双卡原顺位和授权
     expect:
       - type: sitCheck
-        text: 尾号不同且含测试库指定的已绑卡，两张随用随充均已开启
+        text: 确认两张不同的本行储蓄卡，均已开启随用随充
   - id: sort
-    ai: 仅拖动银行卡排序手柄
+    ai: 拖动排序手柄，调换两张卡
     expect:
       - type: sitCheck
-        text: 第二张移至首位，两卡开关均未改变
+        text: 两张卡的授权不变，第二张排到首位
   - id: check
-    ai: 退出并重新进入随用随充设置
+    ai: 重进检查新顺序
     expect:
       - type: sitCheck
-        text: 原卡集合未变，顺序与调整后相同
+        text: 原卡集合不变，调序已保存
+  - id: amount
+    ai: 核对商户、消费金额及钱包余额缺口
+    expect:
+      - type: sitCheck
+        text: 指定 SIT 商户收款 0.01 元，钱包余额 0.00 元
+  - id: verify
+    ai: 打开动态付钱码，提交一笔 POS 消费
+    expect:
+      - type: sitCheck
+        text: 付款钱包、商户和金额均匹配，同一订单只发起一次
+  - id: exercise
+    ai: 核对实际付款结果及钱包余额
+    expect:
+      - type: sitCheck
+        text: 本笔商户付款成功，钱包最终余额为零
+  - id: proof
+    ai: 核对商户支出凭证和 POS 原单
+    expect:
+      - type: sitCheck
+        text: 本次商户、支出金额、时间、余额和订单状态相符
+  - id: funding
+    ai: 核对银行卡补足流水及实际扣款卡
+    expect:
+      - type: sitCheck
+        text: 同一时段一分补足入账，与支出凭证不同，实际扣款卡与调序后的首卡相同
   - id: reset
-    ai: 恢复初始顺序并再次进入
+    ai: 恢复卡序并重新进入复核
     expect:
       - type: sitCheck
-        text: 逐张核对原序及开关状态，不发起扣款
+        text: 两张卡的顺序、授权均已恢复
   - id: return
-    ai: 恢复测试前登录状态
+    ai: 核实原登录及最终余额
     expect:
       - type: sitCheck
-        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        text: 原钱包和零余额已核实

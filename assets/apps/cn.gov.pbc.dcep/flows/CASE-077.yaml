@@ -1,9 +1,9 @@
 id: CASE-077
 app: cn.gov.pbc.dcep
-title: 实名信息脱敏字段检查
+title: 本人实名字段与个人信息保护政策核对
 intent_steps:
   - stepId: identity
-    intent: 检查实名信息字段与隐私政策入口
+    intent: 核对当前钱包的姓名和证件号掩码、证件类型及政策入口
     toPage: identity
     assertions:
       - fact: field_format
@@ -16,6 +16,17 @@ intent_steps:
         value: 证件类型,居民身份证
       - fact: text_contains
         value: 钱包个人信息保护政策
+  - stepId: agreement
+    intent: 从实名信息打开个人信息保护政策，核对标题和正文
+    toPage: identity_policy
+    assertions:
+      - { fact: activity_equals, value: DcepWebActivity }
+      - { fact: document_body, value: 浙商银行数字人民币钱包个人信息保护政策 }
+  - stepId: close
+    intent: 关闭政策并核对返回的实名信息
+    toPage: identity
+    assertions:
+      - { fact: text_visible, value: 更新证件信息 }
   - stepId: home
     intent: 返回钱包首页
     toPage: home
@@ -24,6 +35,8 @@ intent_steps:
         id: cn.gov.pbc.dcep:id/ll_pay_and_collect
 assertions: []
 preconditions:
+  requirements:
+    - 已登录登记过本人姓名及证件号码的浙商银行二类钱包，仅核对可见信息和政策
   startPage: home
   app:
     state: keep
@@ -34,4 +47,5 @@ pages:
   - wallet_top
   - wallet_info
   - identity
+  - identity_policy
 schemaVersion: 2

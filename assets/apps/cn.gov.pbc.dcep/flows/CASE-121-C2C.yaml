@@ -1,6 +1,6 @@
 id: CASE-121-C2C
 app: cn.gov.pbc.dcep
-title: 银行卡兑出转钱 · 双卡钱包的付款方式
+title: 转钱包换卡支付 · 仅检查付款前提示
 intent_steps:
   - stepId: home
     intent: 确认 SIT 设备与浙商银行钱包
@@ -13,15 +13,15 @@ intent_steps:
       - fact: sit_check
         value: 设备、钱包等级、机构、编号及余额符合本条数据要求
   - stepId: inspect
-    intent: 按手机号选择已登记的本行专用收款方
+    intent: 只读核对两卡授权及顺序，再按手机号选择本行专用收款方
     assertions:
       - fact: sit_check
-        value: 本行双卡二类钱包、对方手机号及机构匹配
+        value: 两张浙商银行储蓄卡已授权，登记卡在列，对方手机号及机构匹配
   - stepId: exercise
-    intent: 在草稿填入比钱包余额多一分的金额，核对付款选项
+    intent: 核对钱包余额和超额草稿，辨别银行卡补足提示
     assertions:
       - fact: sit_check
-        value: 金额、余额和银行卡选择或余额不足提示相符，不提交订单
+        value: 仅有补足提示时阻塞。完整验收需首卡余额不足且未扣款、改选另一张浙商银行卡扣款一次、收款方到账一次
   - stepId: leave
     intent: 退出业务页面并核对原钱包
     assertions:
@@ -39,7 +39,7 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。只验证本行专用收款方及余额不足草稿的付款方式，不点立即转钱，不验密。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 限定范围。只读核对双卡和收款方，再检查金额页银行卡补足提示，不提交交易。首卡余额不足、换卡支付和收款方到账尚需验证。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
     - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

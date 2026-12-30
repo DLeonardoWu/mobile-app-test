@@ -25,10 +25,10 @@ const partialChecks = sections.filter(s=>partial.some(r=>s.targets.includes(r.sc
 const funds = localFunds();
 const labels={pass:'通过',fail:'失败',blocked:'阻塞',running:'进行中'};
 const latest=state=>playable.filter(row=>row.lastReplay?.result===state).length;
-const replayTable=table(['目标','脚本','本次可执行范围','最近自动回放','原表验收','本机步骤报告'],playable.map(r=>{
+const replayTable=table(['目标','细化表案例','脚本','本次可执行范围','最近自动回放','原表验收','本机步骤报告'],playable.map(r=>{
   const run=r.lastReplay;
   const link=run?`[${run.steps} 步](http://127.0.0.1:8090/#reports/report/${encodeURIComponent(run.runId)}/${encodeURIComponent(r.scriptId)})`:'—';
-  return [r.id,r.script,r.replayScope??'见脚本步骤',run?labels[run.result]??run.result:'未执行',r.status,link];
+  return [r.id,r.module+' · '+r.title,r.script,r.criterion??r.replayScope??'见脚本步骤',run?labels[run.result]??run.result:'未执行',r.status,link];
 }));
 const replaySummary=`最近自动回放通过 ${latest('pass')} 条、失败 ${latest('fail')} 条、阻塞 ${latest('blocked')} 条、进行中 ${latest('running')} 条，尚无自动记录 ${playable.filter(r=>!r.lastReplay).length} 条。原表验收通过 ${playable.filter(r=>r.status==='通过').length} 条。人工记录不覆盖自动结果。`;
 const awaitingEvidence=scripted.filter(r=>r.merchantCheck);

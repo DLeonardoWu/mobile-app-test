@@ -45,7 +45,7 @@ steps:
       - type: textVisible
         text: 小额免密
   - id: identity
-    ai: 进入实名信息，检查脱敏字段和政策入口
+    ai: 进入实名信息，核对本人姓名及证件号可见部分和政策入口
     actions:
       - type: tap
         guard:

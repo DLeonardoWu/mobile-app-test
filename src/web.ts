@@ -1,18 +1,24 @@
+import {knowledge,knowledgeBoard,saveRule,KnowledgeError,mismatch,diagnostics} from './knowledge.ts';
+import {posMerchants} from './pos.ts';
+import {lookup} from './references.ts';
+import {scriptSource} from './scriptSource.ts';
+import {posCents} from './b08Plan.ts';
 // 本地面板（v2）：总览 / 用例（含调用链）/ 资产（页面·键盘表·已知坑）/ 数据 / 报告。
 import {checkAI,startAI,studio,jobById} from './aiJobs.ts';
 import {board,changeTeam,sampleFor} from './team.ts';
 import {identity} from './teamGit.ts';
 import {DeskError} from './aiPlan.ts';
+import {StudioModel,ModelError} from './aiModel.ts';
 import { fork } from 'node:child_process';
 import { BatchError, batchMarkdown, listBatches, loadBatch, requestStop, validateSelection, type Selection } from './batch.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { extname, join, relative, isAbsolute } from 'node:path';
 import { parse, stringify } from 'yaml';
 import {receiptIds,receiptTemplate} from './receiptIntake.ts';
 import { listFlows, listPages, loadFlow, loadPageMap, loadIssues } from './assetlib.ts';
 import { inferCaseId, loadRun, reportsDir, runDir } from './record.ts';
-import { hasAttachment, isFallback, shotSummary } from './shotEvidence.ts';
+import { attachmentIssue, hasAttachment, isFallback, shotSummary } from './shotEvidence.ts';
 import { listData, listTags, loadConventions } from './data.ts';
 import { buildCaseReports, listCaseRefs, listRuns } from './caseReports.ts';
 import { registeredBatch } from './pairBook.ts';
@@ -22,9 +28,10 @@ import { localFunds } from './sitLedger.ts';
 import { restoreStatus } from './sitRestore.ts';
 import { deviceOverview } from './deviceProbe.ts';
 import { deviceCases } from './deviceCases.ts';
+import {reviewEvidence,groupEvidence} from './reviewEvidence.ts';
 import { reviewProgress,markReview } from './reviewProgress.ts';
 import { sections, sectionApp } from './sections.ts';
-import { coverage } from './coverage.ts';
+import { coverage, reportTargets } from './coverage.ts';
 import { caseDetail, caseRows, dataRefIndex, kbGroups, listApps, overview, pagesByApp, routeGroups, timeline } from './panel.ts';
 
 const ROOT = process.cwd();
@@ -65,20 +72,6 @@ function listReports(): unknown[] {
       }
     })
     .sort((a: { time?: string }, b: { time?: string }) => ((a.time ?? '') < (b.time ?? '') ? 1 : -1));
-}
-
-// 按流程组装最小上下文包（与 commands/context.ts 同逻辑，供面板复用）
-function buildContext(app: string, flowId?: string): unknown {
-  const flow = flowId ? loadFlow(app, flowId) : null;
-  const pages = (flow && (flow as { pages?: string[] }).pages) ?? listPages(app);
-  const issues = loadIssues(app).filter((i) => {
-    const sc = i.scopes ?? ['global'];
-    if (sc.includes('global')) return true;
-    if (flowId && sc.includes(`flow:${flowId}`)) return true;
-    if (sc.some((s) => s.startsWith('page:') && pages.includes(s.slice(5)))) return true;
-    return sc.some((s) => s.startsWith('kb:'));
-  });
-  return { app, flow, pages, issues };
 }
 
 function sendJson(res: ServerResponse, data: unknown, code = 200): void {
@@ -127,7 +120,8 @@ async function batchPost(req: IncomingMessage, res: ServerResponse, path: string
     requestStop(body.batchId);
     return sendJson(res, { ok: true });
   }
-  const selection: Selection = { app: body.app, ids: body.ids, retries: body.retries, web: true, confirmSit: body.confirmSit === true };
+  const selection: Selection = { app: body.app, ids: body.ids, retries: body.retries, web: true, confirmSit: body.confirmSit === true,
+    confirmBusiness:typeof body.confirmBusiness==='string'?body.confirmBusiness:undefined };
   if(body.funds!==undefined){
     if(!['card','phone'].includes(body.funds)||body.confirmPair!==true) return sendJson(res,{error:'需明确确认两笔资金联跑'},400);
     selection.funds=body.funds;
@@ -136,8 +130,13 @@ async function batchPost(req: IncomingMessage, res: ServerResponse, path: string
   startWorker(res,selection);
 }
 
+let posLogin={MTEST_POS_USER:process.env.MTEST_POS_USER??'',MTEST_POS_PASSWORD:process.env.MTEST_POS_PASSWORD??''};
 function startWorker(res:ServerResponse, request:Selection|{restoreRunId:string}) {
+  const pos='ids' in request&&request.ids.length===1&&posCents(request.ids[0]);
+  if(pos&&(!posLogin.MTEST_POS_USER||!posLogin.MTEST_POS_PASSWORD))
+    return sendJson(res,{error:'请在资产库「商户 POS 线下支付」提供平台凭据并读取商户，再重新确认本笔消费。'},409);
   const child = fork(new URL('./batchWorker.ts', import.meta.url), [], {
+    env:pos?{...process.env,...posLogin}:process.env,
     execArgv: ['--experimental-strip-types'], silent: true,
   });
   child.stdout?.resume();
@@ -171,6 +170,7 @@ function probeOnce(){
 
 export function startWeb(port: number): { url: string; server: ReturnType<typeof createServer> } {
   cache.clear();
+  const aiModel=new StudioModel();
   const server = createServer(async (req, res) => {
     const cached = <T>(key: string, ttl: number, fn: () => T) =>
       readCached(key, ttl, fn, req.headers['x-mtest-refresh'] === '1');
@@ -180,7 +180,7 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
     const url = (req.url ?? '/').split('?')[0];
     const q = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
     try {
-      if(['/api/ai/check','/api/ai/run','/api/team/change','/api/review-mark'].includes(url)){
+      if(url==='/api/knowledge'&&req.method==='POST'||['/api/ai/model','/api/ai/check','/api/ai/run','/api/team/change','/api/review-mark'].includes(url)){
         if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host||req.headers['x-mtest']!=='studio'
           ||req.headers['content-type']!=='application/json'||!identity().write)return sendJson(res,{error:'仅允许本机有权限的成员操作'},403);
         let raw='';
@@ -190,6 +190,22 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
         let body;
         try{body=JSON.parse(raw);}catch{}
         if(!body||typeof body!=='object'||Array.isArray(body))return sendJson(res,{error:'请求格式无效'},400);
+        if(url==='/api/knowledge'){
+          if(!identity().review)return sendJson(res,{error:'仅维护人可修改业务规则'},403);
+          if(body.action==='posMerchants'){
+            const session=body.username||body.password?{MTEST_POS_USER:body.username,MTEST_POS_PASSWORD:body.password}:posLogin;
+            const {MTEST_POS_USER:user,MTEST_POS_PASSWORD:password}=session;
+            if(![user,password].every(v=>typeof v==='string'&&v.length>0&&v.length<=128&&!/[\x00-\x1F]/.test(v)))
+              return sendJson(res,{error:'请填写平台账号和密码，再读取商户。'},409);
+            try{
+              const names=posMerchants(body.environment,user,password);
+              posLogin=session;
+              return sendJson(res,{names});
+            }catch{return sendJson(res,{error:'无法加载商户，请检查测试平台网络、环境与登录信息。'},409);}
+          }
+          try{const saved=saveRule(body);cache.clear();return sendJson(res,saved);}
+          catch(e){return sendJson(res,{error:e instanceof KnowledgeError?e.message:'保存失败，请检查规则文件'},409);}
+        }
         if(url==='/api/review-mark'){
           try{
             const result=markReview(body);
@@ -197,22 +213,42 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
           }catch{return sendJson(res,{error:'未保存，请检查本机人工核对记录和目录权限'},409);}
         }
         try{
-          const result=url==='/api/ai/check'?await checkAI(body):url==='/api/ai/run'?startAI(body):await changeTeam(body);
+          if(url==='/api/ai/model')return sendJson(res,await aiModel.configure(body));
+          const result=url==='/api/ai/check'?await checkAI(body,aiModel):url==='/api/ai/run'?startAI(body):await changeTeam(body);
           return sendJson(res,result,url==='/api/ai/run'?202:200);
-        }catch(e){return sendJson(res,{error:e instanceof DeskError?e.message:'处理失败，请核对本地资产和协作仓库'},409);}
+        }catch(e){return sendJson(res,{error:e instanceof DeskError||e instanceof ModelError?e.message:'处理失败，请核对本地资产和协作仓库'},409);}
       }
       if (req.method === 'POST' && ['/api/batch/start', '/api/batch/stop','/api/batch/confirm-restore'].includes(url)) {
         return await batchPost(req, res, url);
       }
       if (req.method !== 'GET') return sendJson(res, { error: 'method not allowed' }, 405);
-      if(['/studio.js','/team.js','/quality.js','/report-text.js','/studio.css'].includes(url))return serveFile(res,join(ROOT,'web',url.slice(1)),url.endsWith('js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8');
+      if(['/references.js','/studio.js','/team.js','/quality.js','/report-text.js','/targets.js','/knowledge.js','/studio.css'].includes(url))return serveFile(res,join(ROOT,'web',url.slice(1)),url.endsWith('js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8');
       if(['/api/studio','/api/team','/api/ai/job'].includes(url)){
-        try{return sendJson(res,url==='/api/team'?await board():url==='/api/studio'?await studio():jobById(q.get('id')||''));}
+        try{return sendJson(res,url==='/api/team'?await board():url==='/api/studio'?await studio(aiModel):jobById(q.get('id')||''));}
         catch(e){return sendJson(res,{error:e instanceof DeskError?e.message:'无法读取，请检查本机数据目录和 Git 仓库'},409);}
       }
       if (url === '/api/sit-restore') return sendJson(res,{...restoreStatus(),canWrite:identity().write});
       if (url === '/api/device-profiles') return sendJson(res,deviceOverview());
       if (url === '/api/device-cases') return sendJson(res,deviceCases(cached('cases',3000,caseRows)));
+      if(url==='/api/review-board'){
+        const plan=reviewProgress();
+        const board=cached('reviewBoard',5000,()=>{
+          const rows=caseRows();
+          const extras=[];
+          const keys=Object.values(plan.reviewEvidence).flatMap(ref=>[
+            ...('earlier' in ref?ref.earlier.map(part=>part.runId):[]),
+            'supplement' in ref?ref.supplement:ref.runId
+          ]);
+          for(const key of new Set(keys)){
+            const meta=loadRun(key)?.meta;
+            if(meta?.runId===key&&meta.source==='manual')extras.push({runId:key,caseId:meta.caseId,source:meta.source,time:meta.startedAt,result:meta.result,steps:meta.steps});
+          }
+          return {rows,catalog:coverage(rows),extras};
+        });
+        const group=q.get('group')||plan.groups.find(b=>/^B\d{2}$/.test(b.id)&&!b.ids.every(id=>plan.manual[id]==='checked'))?.id||'B01';
+        return sendJson(res,{...board,plan:{...plan,canWrite:identity().write},proofs:groupEvidence(group,board.rows)});
+      }
+      if(url==='/api/review-evidence')return sendJson(res,groupEvidence(q.get('group')||'',cached('cases',3000,caseRows)));
       if (url === '/api/review-plan') return sendJson(res,{...reviewProgress(),canWrite:identity().write});
       if (url === '/api/device-probe') {
         if(req.headers['x-mtest']!=='inspect'||req.headers['sec-fetch-site']!=='same-origin')
@@ -274,9 +310,21 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
       if (url === '/api/case-detail') {
         const id = q.get('caseId') ?? '';
         const d = caseDetail(id);
-        return d ? sendJson(res, d) : sendJson(res, { error: '找不到用例 ' + id }, 404);
+        if (!d) return sendJson(res, { error: '找不到用例 ' + id }, 404);
+        // 先按普通接口规则脱敏，再生成可读 YAML。禁止把原始文件作为字符串返回。
+        const scriptYaml = d.case.raw ? stringify(JSON.parse(JSON.stringify(d.case.raw, publicJson)), { lineWidth: 0 }) : null;
+        return sendJson(res, { ...d, scriptYaml,typescript:scriptSource(d.case.app,d.case.id) });
       }
-      if (url === '/api/timeline') return sendJson(res, cached('timeline', 3000, timeline));
+      if (url === '/api/timeline') return sendJson(res, cached('timeline',3000,()=>{
+        const days=timeline();
+        try{
+          const targets=reportTargets(listCaseRefs());
+          return days.map(day=>({...day,runs:day.runs.map(run=>{
+            const t=targets?.get(run.caseId);
+            return t?{...run,target:{id:t.id,module:t.module,title:t.title,feature:t.feature}}:run;
+          })}));
+        }catch{return days;}
+      }));
       if (url === '/api/apps') return sendJson(res, cached('apps', 3000, listApps));
       if (url === '/api/routes') return sendJson(res, cached('routes', 3000, routeGroups));
       if (url === '/api/pages') return sendJson(res, cached('pages', 3000, pagesByApp));
@@ -311,7 +359,20 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
       if (url === '/api/datatags') return sendJson(res, cached('datatags', 5000, listTags));
       if (url === '/api/reports') return sendJson(res, cached('reports', 3000, listReports));
       if (url === '/api/case-reports') return sendJson(res, cached('caseReports', 3000, buildCaseReports));
-      if (url === '/api/context') return sendJson(res, buildContext(q.get('app') ?? '', q.get('flow') ?? undefined));
+      if(url==='/api/knowledge')return sendJson(res,{...knowledgeBoard(),canEdit:identity().review,posReady:!!(posLogin.MTEST_POS_USER&&posLogin.MTEST_POS_PASSWORD)});
+      if(url==='/api/references'){
+        const text=q.get('task')?.trim(),id=q.get('flow')||undefined;
+        if(!text&&!id||text&&text.length>500||id&&!/^[A-Za-z0-9_-]{1,100}$/.test(id))
+          return sendJson(res,{error:'请输入案例编号或 500 字以内的业务描述'},400);
+        return sendJson(res,lookup(sectionApp,{text,id}));
+      }
+      if(url==='/api/context'){
+        const app=q.get('app')??sectionApp,id=q.get('flow')||undefined,text=q.get('task')||undefined;
+        if(!/^[\w-]+(?:\.[\w-]+)*$/.test(app)||id&&!/^[\w-]+$/.test(id)||text&&text.length>500)return sendJson(res,{error:'上下文参数无效'},400);
+        const flow=id?loadFlow(app,id):null;
+        const k=knowledge(app,{id,flow,text});
+        return sendJson(res,{app,flow,...k,...lookup(app,{id,text}),problem:text&&mismatch(k,text)});
+      }
       if (url === '/api/report') {
         const id=q.get('runId')??'';
         const r = loadRun(id);
@@ -319,18 +380,33 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
         const dir=runDir(id);
         const steps=r.steps.map(s=>{
           const step={...s};
-          if(s.shot&&!hasAttachment(dir,s.shot)){
-            step.shot=undefined;step.shotReason='截图文件丢失、为空或路径不可用';
-          }else if(isFallback(s))step.shotFallback=s.shotFallback||'使用同一步较早画面';
-          if(s.detailShot&&!hasAttachment(dir,s.detailShot)){
-            step.detailShot=undefined;step.detailShotReason='详情截图文件丢失、为空或路径不可用';
+          const issue=s.shot&&attachmentIssue(dir,s.shot);
+          if(issue){
+            step.shot=undefined;step.shotReason=issue;
+          }else if(isFallback(s))step.shotFallback=s.shotFallback||'使用同一步替代画面';
+          const detail=s.detailShot&&attachmentIssue(dir,s.detailShot);
+          if(detail){
+            step.detailShot=undefined;step.detailShotReason='详情'+detail;
           }
           return step;
         });
         const caseId=r.meta.caseId||inferCaseId(r.meta.name||'');
-        const ref=caseId&&cached('reportCases',3000,listCaseRefs).find(c=>c.caseId===caseId&&(!r.meta.app||c.app===r.meta.app));
+        const refs=caseId?cached('reportCases',3000,listCaseRefs):[];
+        const matches=refs.filter(c=>c.caseId===caseId&&(!r.meta.app||c.app===r.meta.app));
+        const ref=matches.length===1?matches[0]:undefined;
         const caseTitle=ref&&ref.title!=='（解析失败）'?ref.title:undefined;
-        return sendJson(res,{meta:r.meta,caseId,caseTitle,steps,images:shotSummary(dir,steps,r.meta.steps)});
+        let target;
+        if(ref?.app==='cn.gov.pbc.dcep'&&caseTitle){
+          try {target=cached('reportTargets',3000,()=>reportTargets(refs))?.get(ref.caseId);}
+          catch { /* 原表或脚本映射异常时仍可查看原始报告，不推断业务结论。 */ }
+        }
+        let proof;
+        if(ref)try{proof=reviewEvidence(id,ref.app,ref.caseId);}catch{/* 原始记录仍可查阅 */}
+        let current;
+        if(caseId&&ref?.app===sectionApp)try{current=knowledge(sectionApp,{id:caseId});}
+        catch{/* 规则损坏不能遮住原始执行记录。 */}
+        const suggestions=diagnostics(r.meta.knowledge??current,[r.meta.reason,...r.steps.filter(s=>s.status!=='pass').map(s=>s.note)]);
+        return sendJson(res,{meta:r.meta,current,suggestions,caseId,caseTitle,target,proof,steps,images:shotSummary(dir,steps,r.meta.steps)});
       }
       if (url === '/api/case') {
         const safe = (q.get('file') ?? '').replace(/[^a-zA-Z0-9._-]/g, '');
@@ -360,7 +436,7 @@ export function startWeb(port: number): { url: string; server: ReturnType<typeof
         if (!existsSync(file)) return sendJson(res, { error: 'not found' }, 404);
         const real = realpathSync(file);
         const rel = relative(realpathSync(reportsDir()), real);
-        if (rel.startsWith('..') || isAbsolute(rel) || !statSync(real).isFile()) return sendJson(res, { error: 'not found' }, 404);
+        if (rel.startsWith('..') || isAbsolute(rel) || !hasAttachment(join(reportsDir(),parts[0]),parts.slice(1).join('/'))) return sendJson(res, { error: 'not found' }, 404);
         return serveFile(res, real, extname(real).toLowerCase() === '.png' ? 'image/png' : 'image/jpeg');
       }
       res.writeHead(404);

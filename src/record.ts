@@ -1,7 +1,9 @@
 // 步骤级测试记录：run 开始 → 每步截图+状态 → 结束生成步骤级 report.md。
 // 与旧 report.ts 的区别：旧的是"跑完拍一张"的证据包；这个记录**每一步**的截图与断言结果。
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {createHash} from 'node:crypto';
 import { basename, join } from 'node:path';
+import {knowledge,evidenceGaps,type Knowledge} from './knowledge.ts';
 import { shotSummary } from './shotEvidence.ts';
 
 const ROOT = process.cwd();
@@ -29,6 +31,8 @@ export interface RunMeta {
   reason?: string;
   source?: 'manual' | 'replay';
   batchId?: string;
+  knowledge?: Knowledge;
+  evidenceGaps?: string[];
   assertions?: CheckRecord[];
 }
 
@@ -40,7 +44,9 @@ export interface StepRec extends StepEvidence {
   status: 'pass' | 'fail' | 'blocked';
   note?: string;
   shot?: string;
+  capture?:{runId:string;caseId?:string;seq:number;digest:string};
   detailShot?: string;
+  detailKind?: 'album';
   detailShotReason?: string;
   ts: string;
 }
@@ -64,13 +70,15 @@ export function inferCaseId(name: string): string | undefined {
 }
 
 let sequence = 0;
-export function startRun(name: string, app?: string, caseId?: string, source: RunMeta['source'] = 'manual', batchId?: string): string {
+export function startRun(name: string, app?: string, caseId?: string, source: RunMeta['source'] = 'manual', batchId?: string, context?:Knowledge): string {
+  const k=context??(source==='replay'&&app&&caseId?knowledge(app,{id:caseId}):undefined);
   const runId = `run-${Date.now()}-${process.pid}-${++sequence}`;
   const dir = runDir(runId);
   mkdirSync(join(dir, 'steps'), { recursive: true });
   const meta: RunMeta = {
     runId,
     name,
+    knowledge:k&&(k.rules.length||k.issues.length)?k:undefined,
     source,
     batchId,
     caseId: caseId ?? inferCaseId(name),
@@ -84,11 +92,13 @@ export function startRun(name: string, app?: string, caseId?: string, source: Ru
   return runId;
 }
 
-export function addStep(runId: string, name: string, status: 'pass' | 'fail' | 'blocked', shotPath?: string | Buffer, note?: string, evidence: StepEvidence = {}, detail?: {png?:Buffer;reason?:string}): number {
+export function addStep(runId: string, name: string, status: 'pass' | 'fail' | 'blocked', shotPath?: string | Buffer, note?: string, evidence: StepEvidence = {}, detail?: {png?:Buffer;reason?:string;album?:{data:Buffer;ext:'jpg'|'png'}}): number {
   const dir = runDir(runId);
   if (!existsSync(dir)) throw new Error(`run 不存在: ${runId}`);
   if (!['pass','fail','blocked'].includes(status)) throw new Error('步骤状态无效');
-  if (JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')).result !== 'running') throw new Error('记录不存在或已结束');
+  const meta=JSON.parse(readFileSync(join(dir,'meta.json'),'utf8')) as RunMeta;
+  if(meta.runId!==runId||meta.result!=='running')throw new Error('记录不存在或已结束');
+  if(meta.source==='replay'&&typeof shotPath==='string')throw new Error('自动回放只接收本步采集的画面，不可引用已有图片');
   const steps = JSON.parse(readFileSync(join(dir, 'steps.json'), 'utf8')) as StepRec[];
   const seq = steps.length + 1;
   let rel: string | undefined;
@@ -103,7 +113,15 @@ export function addStep(runId: string, name: string, status: 'pass' | 'fail' | '
     }
   } else if (shotPath) evidence = { ...evidence, shotReason: '指定的图片不存在' };
   const step:StepRec={ ...evidence, seq, name, status, note, shot: rel, ts: new Date().toISOString() };
-  if(detail?.png){
+  if(rel&&Buffer.isBuffer(shotPath)&&meta.source==='replay'){
+    step.capture={runId,caseId:meta.caseId,seq,digest:createHash('sha256').update(shotPath).digest('hex')};
+  }
+  if(detail?.album){
+    step.detailKind='album';
+    const path='steps/'+String(seq).padStart(2,'0')+'-album.'+detail.album.ext;
+    try{writeFileSync(join(dir,path),detail.album.data,{flag:'wx'});step.detailShot=path;}
+    catch{step.detailShotReason='相册原图写入报告失败';}
+  }else if(detail?.png){
     const path='steps/'+String(seq).padStart(2,'0')+'-time-detail.png';
     try{writeFileSync(join(dir,path),detail.png);step.detailShot=path;}
     catch{step.detailShotReason='时间差异详情截图写入失败';}
@@ -124,6 +142,10 @@ export function finishRun(runId: string, result: Finished, reason?: string, asse
   if (!['pass','fail','blocked'].includes(result)) throw new Error('结果无效');
   if (steps.some(s => s.status === 'fail') || assertions?.some(a => !a.ok)) result = 'fail';
   else if (result === 'pass' && (!steps.length || steps.some(s => s.status !== 'pass'))) result = 'blocked';
+  if(meta.knowledge?.required.length){
+    meta.evidenceGaps=evidenceGaps(meta.knowledge,steps);
+    if(result==='pass'&&meta.evidenceGaps.length){result='blocked';reason='缺少本次业务证据 '+meta.evidenceGaps.join('、');}
+  }
   meta.result = result;
   meta.reason = reason ?? (!steps.length ? '无执行步骤' : undefined);
   meta.assertions = assertions;
@@ -147,10 +169,12 @@ function writeMarkdown(runId: string): void {
     `- 结果: ${resultLabel[meta.result]}`,
     ...(meta.reason ? [`- 原因: ${meta.reason}`] : []),
     `- 步骤: ${steps.length}`,
-    `- 截图附件 ${images.shots} / ${images.steps}，缺图 ${images.missing} 步，同一步较早画面 ${images.fallback} 步`,
+    `- 截图附件 ${images.shots} / ${images.steps}，缺图 ${images.missing} 步，同一步替代画面 ${images.fallback} 步`,
     `- 开始: ${meta.startedAt}`,
     `- 结束: ${meta.finishedAt ?? '-'}`,
     '',
+    ...(meta.knowledge?['## 本次业务依据 · '+meta.knowledge.version,'',...meta.knowledge.rules.map(r=>'- '+r.title+' · '+[r.given,r.expect,r.exclude,r.restore,r.pending].filter(Boolean).join(' ')),
+      '关联问题 '+meta.knowledge.issues.map(i=>i.id).join('、'),...(meta.evidenceGaps?.length?['待核步骤 '+meta.evidenceGaps.join('、')]:[]),'']:[]),
     '## 步骤',
     '',
   ];
@@ -164,7 +188,8 @@ function writeMarkdown(runId: string): void {
     if (s.note) lines.push('', `> ${s.note}`);
     if (s.shot) lines.push('', `![${s.name}](<${s.shot}>)`);
     else if (s.shotReason) lines.push('', `未附截图 · ${s.shotReason}`);
-    if (s.detailShot) lines.push('',`![时间差异 · 同笔交易详情](<${s.detailShot}>)`);
+    if (s.detailKind==='album') lines.push('',s.detailShot?`![相册保存原图](<${s.detailShot}>)`:(s.detailShotReason||'未附相册保存原图'));
+    else if (s.detailShot) lines.push('',`![时间差异 · 同笔交易详情](<${s.detailShot}>)`);
     else if(s.detailShotReason) lines.push('','时间差异详情未附图 · '+s.detailShotReason);
     lines.push('');
   }

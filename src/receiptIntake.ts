@@ -64,8 +64,8 @@ export function receiptTemplate(id:string){
     if(id==='CASE-142'){
       row('现金红包','sender',fields);row('现金红包','receiver','amount before after');
     }else if(id==='CASE-124-CROSS'){
-      row('钱包收支','wallet',fields+' lookup peerRef peerPhone');
       row('钱包收支','wallet',fields+' lookup peerRef');
+      items[0].fields.lookup='钱包编号';
     }else if(id==='CASE-116'){
       for(let i=0;i<3;i++)row('钱包收支','wallet',fields+' groupRef');
     }else row('钱包收支','wallet',fields);
@@ -105,7 +105,10 @@ export function previewReceipts(raw:unknown,local:DataItem[]){
     const missing=new Set<string>();
     for(const src of new Set(template.map(t=>t.fields.source))){
       const need=template.filter(t=>t.fields.source===src),found=candidate.filter(r=>r.fields.source===src);
-      if(found.length<need.length||(id!=='CASE-116'&&found.length>need.length))missing.add(src+' 数量');
+      const max=id==='CASE-116'?Infinity:id==='CASE-124-CROSS'?2:need.length;
+      if(found.length<need.length||found.length>max)missing.add(src+' 数量');
+      if(id==='CASE-124-CROSS'&&found.some(r=>r.fields.lookup==='手机号'&&!r.fields.peerPhone?.trim()))
+        missing.add(src+'.peerPhone');
       for(const field of new Set(need.flatMap(t=>Object.keys(t.fields)))){
         const count=need.filter(t=>Object.hasOwn(t.fields,field)).length;
         if(found.filter(r=>r.fields[field]?.trim()).length<(count===need.length?found.length:count))missing.add(src+'.'+field);

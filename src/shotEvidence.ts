@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { openSync, readSync, closeSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { crc32, inflateSync } from 'node:zlib';
 import type { StepRec } from './record.ts';
@@ -54,15 +54,33 @@ export function isFallback(step:StepRec) {
   return !!step.shotFallback || (step.note?.includes('本步截图为「') && step.note.includes('未取到画面'))===true;
 }
 
-export function hasAttachment(dir:string,shot?:string) {
-  if(!shot || !/^(?:steps\/)?[^\\/:]+\.(?:png|jpe?g)$/i.test(shot))return false;
+// 早期有 UI 层级 XML 被存成 .png。列表仅检查文件头，按文件版本缓存，避免反复打开历史图。
+const headers=new Map<string,{version:string;issue:string}>();
+const missing='截图文件丢失、为空或路径不可用';
+export function attachmentIssue(dir:string,shot?:string):string {
+  if(!shot || !/^(?:steps\/)?[^\\/:\x00-\x1f]+\.(?:png|jpe?g)$/i.test(shot))return missing;
   try {
-    const file=statSync(join(dir,shot),{throwIfNoEntry:false});
-    return !!file && file.isFile() && file.size>0;
-  } catch { return false; }
+    const path=join(dir,shot),file=statSync(path,{throwIfNoEntry:false});
+    if(!file?.isFile()||!file.size)return missing;
+    const version=[file.size,file.mtimeMs,file.ctimeMs,file.ino].join('/');
+    const cached=headers.get(path);
+    if(cached?.version===version)return cached.issue;
+    const header=Buffer.alloc(64),fd=openSync(path,'r');
+    try {readSync(fd,header,0,header.length,0);} finally {closeSync(fd);}
+    const image=/\.png$/i.test(shot)?header.toString('hex',0,8)==='89504e470d0a1a0a':
+      header.toString('hex',0,3)==='ffd8ff';
+    const issue=image?'':/^\s*<(?:\?xml|hierarchy\b)/i.test(header.toString())?
+      '旧附件仅含页面层级 XML，未保存截图':'附件文件头与图片格式不符';
+    if(headers.size>=10000)headers.clear();
+    headers.set(path,{version,issue});
+    return issue;
+  } catch { return missing; }
+}
+export function hasAttachment(dir:string,shot?:string) {
+  return !attachmentIssue(dir,shot);
 }
 
-// 历史记录只核对附件存在性，不推断截图里的业务内容，也不改变脚本判定。
+// 不推断截图里的业务内容，也不改变历史判定。
 export function shotSummary(dir:string, steps:StepRec[], expected=steps.length) {
   let shots=0, fallback=0;
   for(const step of steps){

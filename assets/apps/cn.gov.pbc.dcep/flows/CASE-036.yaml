@@ -1,37 +1,47 @@
 id: CASE-036
 app: cn.gov.pbc.dcep
-title: 转钱收款检查 · 关闭状态核查
+title: 关闭允许手机号收款并用另一账号按手机号转钱验证拦截
 intent_steps:
   - stepId: home
-    intent: 确认 SIT 设备与浙商银行钱包
+    intent: 核对原实名收款钱包和初始余额
     assertions:
       - fact: sit_check
-        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        value: 当前登录为本行登记的 6962
+  - stepId: receiver
+    intent: 支付设置 → 手机号收款设置 → 允许手机号收款，切换到关闭并重进
+    assertions:
+      - fact: sit_check
+        value: 记录原开关，核实从开启到关闭的变化
   - stepId: owner
-    intent: 核实本次回归账号与钱包
+    intent: 切换到独立的浙商付款钱包 5486
     assertions:
       - fact: sit_check
-        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
-  - stepId: inspect
-    intent: 从我的进入支付设置，检查当前版本收款功能
+        value: 付款方余额可读，留存近期交易列表
+  - stepId: entry
+    intent: 按登记手机号向 6962 发起本行转钱
     assertions:
       - fact: sit_check
-        value: 本机账号一致，能核实收款设置入口
+        value: 手机号完整回读，运营机构唯一为浙商银行
+  - stepId: verify
+    intent: 核对本行拒绝提示，禁止付款
+    assertions:
+      - fact: sit_check
+        value: 明确提示在所选机构无钱包或已关闭手机号转钱，未进入金额或付款页
   - stepId: exercise
-    intent: 核对转钱收款检查是否关闭
+    intent: 退出本次尝试并复核付款方余额和流水
     assertions:
       - fact: sit_check
-        value: 仅直接核对同名开关的关闭状态，缺少开关或样本时阻塞
-  - stepId: leave
-    intent: 退出业务页面并核对原钱包
+        value: 未新增支出，余额保持原值
+  - stepId: restore-phone
+    intent: 重登收款钱包，核对余额并恢复开关
     assertions:
       - fact: sit_check
-        value: 已回到同一钱包，余额与操作前一致
+        value: 余额未变，恢复并重进确认原开关状态
   - stepId: return
-    intent: 恢复测试前登录状态
+    intent: 核对原账号登录和最终余额
     assertions:
       - fact: sit_check
-        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        value: 原登记收款钱包及余额一致
 assertions: []
 preconditions:
   app:
@@ -39,7 +49,8 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。查找原表的转钱收款检查开关，不改动手机号收款或默认钱包，未做转入。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 从浙商 6962 开始，若原已关先开启，再关闭并重进。切到 5486
+      向原实名手机号发起本行转钱，必须出现不可收款提示，不提交付款。核对双方余额及原设置。
     - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

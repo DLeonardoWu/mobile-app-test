@@ -4,6 +4,7 @@ import {guard,check,SitDevice,cents} from './sitDevice.ts';
 import type {DataItem} from './data.ts';
 import {listData} from './data.ts';
 import {sitApp} from './sitPlan.ts';
+import {atHK} from './movementProof.ts';
 import {eventRules,eventProof} from './eventProof.ts';
 import {openQuotaTab,quotas} from './walletQuota.ts';
 import {openRecords} from './fundsRun.ts';
@@ -50,7 +51,13 @@ export function rejectedCandidate(label:string,w:DataItem['fields']){
   if(!['转钱包','充钱包','转银行卡'].includes(kind))return purchaseLine(label,w.merchant,w.amount,false);
   const line=label.replace(/[\s,，]/g,'').replaceAll('点','.');
   const direction=kind==='充钱包'?'收入':'支出';
-  return line.startsWith(kind==='转钱包'?'转钱包-转给':kind)&&line.includes(direction+w.amount+'元');
+  if(!line.startsWith(kind==='转钱包'?'转钱包-转给':kind)||!line.includes(direction+w.amount+'元'))return false;
+  // 仅排除拒付日之前的流水。同日列表和详情的时间可能不同，时间不全也保留核查。
+  const m=line.match(/元(\d{4})年(\d{1,2})月(\d{1,2})日(\d{1,2}):(\d\d)(?:余额|$)/);
+  if(!m||!w.occurredAt)return true;
+  const row=atHK(m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0')+' '+m[4].padStart(2,'0')+':'+m[5]+':00');
+  const event=atHK(w.occurredAt);
+  return !Number.isFinite(row)||!Number.isFinite(event)||Math.floor(row/86_400_000)>=Math.floor(event/86_400_000);
 }
 function verify(s:Session){
   const u=s.ui,w=events.get(s);

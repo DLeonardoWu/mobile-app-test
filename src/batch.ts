@@ -1,3 +1,5 @@
+import {businessToken} from './limitRetest.ts';
+import {disposition} from './caseDisposition.ts';
 import { pairBlock, type Pair } from './pairBook.ts';
 import { groups, validFunds } from './fundsPlan.ts';
 import { FundRun } from './fundsRun.ts';
@@ -10,9 +12,10 @@ import { readBatch } from './readBatch.ts';
 import { validateCase } from './validate.ts';
 import { standardizeCase } from './standardize.ts';
 import { sectionApp, sectionFlow, sections } from './sections.ts';
-import { sitErrors, sitSpec } from './sitPlan.ts';
+import { realLossRecord, pendingRestore, isSessionCase, sitErrors, sitSpec } from './sitPlan.ts';
 import { runSit } from './sitRun.ts';
 import { loadFlow } from './assetlib.ts';
+import {livePlan} from './b04Plan.ts';
 import { planReplay } from './replay.ts';
 import { checkReplay } from './preflight.ts';
 import { reportsDir } from './record.ts';
@@ -25,6 +28,7 @@ export interface Selection {
   retries: number;
   web?: boolean;
   confirmSit?: boolean;
+  confirmBusiness?:string;
   funds?: Pair;
 }
 export interface BatchItem {
@@ -74,7 +78,7 @@ export function planBatch(selection: Selection, serial?: string): BatchItem[] {
       const pairs=ids.map(id=>files.filter(f=>f.app===selection.app&&f.id===id));
       const ready=pairs.every(set=>set.length===1&&set[0].raw&&validateCase(set[0].raw).ok&&
         validFunds(set[0].raw as unknown as CaseFile,loadFlow(selection.app,set[0].id),group));
-      const reason=!ready?'资金脚本未完成登记或定义有变化':pairBlock(group);
+      const reason=serial&&existsSync(pendingRestore())?'上次恢复尚未确认，禁止资金回归':!ready?'资金脚本未完成登记或定义有变化':pairBlock(group);
       return ids.map((id,i):BatchItem=>({id,title:pairs[i][0]?.title??id,stepCount:pairs[i][0]?.steps??0,step:0,retries:0,
         status:reason?'blocked':'queued',kind:reason?'preflight':undefined,reason}));
     }
@@ -83,6 +87,11 @@ export function planBatch(selection: Selection, serial?: string): BatchItem[] {
       const c = matches[0];
       const item: BatchItem = { id, title: c?.title ?? id, status: 'queued', step: 0, stepCount: c?.steps ?? 0, retries: 0 };
       const block = (reason: string): BatchItem => ({ ...item, status: 'blocked', kind: 'preflight', reason });
+      if(serial&&selection.app===sectionApp&&existsSync(pendingRestore())&&!(id==='CASE-068'&&realLossRecord()))
+        return block('上次恢复尚未确认，请先完成当前挂失或恢复核查，不允许开始其他用例');
+      if(serial&&id==='CASE-068'&&!realLossRecord())return block('请先准备实名钱包挂失样本并停在软钱包列表');
+      const hold=disposition(id);
+      if(selection.app==='cn.gov.pbc.dcep'&&hold)return block(hold.reason);
       if (selection.app === sectionApp && id.startsWith('CHECK-')) {
         const section = sections.find(s => s.id === id);
         const flow = sectionFlow(selection.app, id);
@@ -100,6 +109,12 @@ export function planBatch(selection: Selection, serial?: string): BatchItem[] {
       try {
         if (sitSpec(c.app,c.id)) {
           if (selection.ids.length!==1) return block('可恢复 SIT 流程只能单独执行');
+          if((isSessionCase(id)||['DCEP-REGISTER-001','DCEP-OPEN-WALLET-001','CASE-066','CASE-068','CASE-002','CASE-003','CASE-005','CASE-093'].includes(id))&&selection.retries!==0)
+            return block('账号验证只允许独立执行一次，不能自动重试');
+          if(id==='CASE-195'&&(selection.retries!==0||selection.confirmSit!==true||selection.confirmBusiness!==id))
+            return block('本人钱包查询需单独确认协议和查询次数，不得自动重试');
+          if(livePlan(id)&&(selection.retries!==0||!selection.confirmBusiness||selection.confirmBusiness!==businessToken(id)||selection.confirmSit!==true))
+            return block('请单独确认本次业务的金额、对象和操作范围，不可重试');
           if (selection.web && selection.confirmSit!==true) return block('请先核对并确认本次 SIT 设置变更及恢复范围');
           const errors=sitErrors(source,loadFlow(c.app,c.id),serial);
           return errors.length ? block(errors.join('；')) : item;
@@ -266,7 +281,7 @@ export async function runBatch(selection: Selection, serial: string, notify?: (b
         const execute:typeof runSit = funds ? (_app,id,_serial,opts)=>funds!.run(id,opts??{}) :
           sitSpec(selection.app,item.id) ? runSit : runReplay;
         const r = await execute(selection.app, item.id, serial, {
-          batchId, screenshotsOnly: true, sediment: false, noInput: selection.web, focusRetries: selection.retries,
+          batchId, confirmBusiness:selection.confirmBusiness, screenshotsOnly: true, sediment: false, noInput: selection.web, focusRetries: selection.retries,
           onRetry(n) { item.retries = n; publish(); },
           onStep(runId, index, intent) { Object.assign(item, { runId, step: index + 1, intent }); publish(); },
         });

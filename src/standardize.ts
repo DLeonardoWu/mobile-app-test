@@ -1,3 +1,4 @@
+import {knowledge,mismatch,type Knowledge} from './knowledge.ts';
 import { sitErrors, sitSpec } from './sitPlan.ts';
 import { readBatch } from './readBatch.ts';
 // 标准化：执行前的第一道关卡。把一条用例对着资产库做可执行性预检——
@@ -24,6 +25,7 @@ export interface StepCheck {
 }
 
 export interface StandardizeResult {
+  knowledge?:Knowledge;
   ok: boolean;
   app: string;
   hasAssets: boolean;
@@ -38,7 +40,15 @@ export interface StandardizeResult {
 const TABLE_RE = /^([A-Za-z0-9._-]+)@(\d{3,4}x\d{3,4})$/;
 
 export function standardizeCase(caseFile: CaseFile): StandardizeResult {
-  return readBatch(() => buildStandardizeCase(caseFile));
+  return readBatch(() => {
+    const result=buildStandardizeCase(caseFile);
+    const text=[caseFile.title,...caseFile.steps.map(s=>'ai' in s?s.ai:s.id)].join(' ');
+    const k=knowledge(caseFile.app,{id:caseFile.id,text});
+    const gap=!result.flow&&mismatch(k,text);
+    const errors=[...k.errors,...(gap?[gap]:[])];
+    return {...result,knowledge:k,ok:result.ok&&!errors.length,replayReady:result.replayReady&&!errors.length,
+      missing:[...new Set([...result.missing,...errors])],replayErrors:[...new Set([...result.replayErrors,...errors])]};
+  });
 }
 
 function buildStandardizeCase(caseFile: CaseFile): StandardizeResult {

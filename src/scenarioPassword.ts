@@ -1,3 +1,4 @@
+import {identityForm} from './sitIdentityInput.ts';
 import {sleep} from './executor.ts';
 import {check,guard,masked} from './sitDevice.ts';
 import {loadConventions} from './data.ts';
@@ -16,54 +17,37 @@ export function originalPinScreen(s:Session) {
 }
 export async function openPassword(s:Session){
   const u=s.ui;
-  await u.openBack(s.target);
-  await u.tap('支付密码','更多功能',1400);await u.wait('修改支付密码','请输入原支付密码');
+  const f=s.target.fields;
+  guard(u.uniqueWallet().id===s.target.id,'首页不是本次付款钱包');
+  // 专用号只有一张卡。按首页向左划过最右一张卡，禁止降级到卡背入口。
+  const {width,height}=u.view;
+  u.input('swipe',...[width*.8,height*.34,width*.18,height*.34,415].map(n=>String(Math.round(n))));
+  await u.refresh(1250);
+  await u.wait('软钱包','已在首页展示','#tv_overall_nick','#tv_overall_content');
+  const row=u.one('#tv_overall_content').label.replace(/\s/g,'');
+  guard(u.focus.endsWith('WalletOverallActivity')&&row==='浙商银行'+f.walletId.slice(0,4)+'****'+f.walletId.slice(-4)
+    &&!u.has('已挂失'),'最右侧软钱包列表未唯一匹配本次浙商钱包');
+  s.captureCheckpoint('首页划过最右卡进入软钱包，核实机构和编号');
+  await u.tap('#tv_overall_nick','已在首页展示',1600);
+  await u.wait('钱包管理','钱包名称','关闭');
+  const number=f.walletId.slice(0,4)+'4个星号'+f.walletId.slice(-4);
+  guard(u.focus.endsWith('H5Activity')&&u.nodes.filter(n=>n.label.replace(/[,，\s]/g,'').endsWith('浙商银行'+number)).length===1,
+    '钱包管理页未匹配本次钱包编号');
+  s.captureCheckpoint('钱包管理页已匹配本次浙商钱包');
+  if(!u.has('支付密码'))await u.swipe(true,'钱包管理');
+  await u.wait('支付密码','钱包管理','钱包名称');
+  s.captureCheckpoint('钱包管理中的支付密码入口');
+  await u.tap('支付密码','钱包管理',1400);await u.wait('修改支付密码','请输入原支付密码');
   originalPinScreen(s);
+  s.captureCheckpoint('原支付密码验证页');
 }
-const modify:Scenario={
-  sensitive:['inspect','exercise'],
-  inspect:openPassword,
-  async exercise(s){
-    const u=s.ui,f=s.target.fields;
-    guard(s.target.id===nameAccount&&s.targetBalance===0&&f.walletLevel==='四类'&&
-      f.payPwd===loadConventions().payPwd&&/^\d{6}$/.test(f.payPwd),'只允许登记的零余额专用匿名钱包');
-    for(let i=0;i<6;i++){
-      const current=originalPinScreen(s);
-      const box=u.one('#payPwdView');
-      guard(current.label.startsWith('SIT')&&u.focus.endsWith('VerifyPwdActivity')&&
-        box.attrs.text===''&&box.attrs.enabled==='true'&&
-        (i===0?box.label==='密码输入栏'||box.label.endsWith('当前输入0位'):box.label.endsWith('当前输入'+i+'位')),
-        '本机专用支付密码框对象或位数不一致，立即停止，不重复验密');
-      await u.keys('pwd',f.payPwd.slice(i,i+1));await u.refresh(i===5?1800:350);
-    }
-    await u.until(()=>!u.has('请输入原支付密码')&&u.nodes.some(n=>/新.{0,3}支付密码|设置.{0,5}支付密码/.test(n.label)),
-      '未确认设置新支付密码页，禁止重复输入',4);
-    check(!u.has('~再次输入'),'不应进入第二次输入页');
-    s.evidence='已通过一次原支付密码验证并进入设置页，未设置新口令。';
-  }
-};
-const forgotten:Scenario={
-  sensitive:['inspect','exercise'],
-  inspect:openPassword,
-  async exercise(s){
-    const u=s.ui;
-    const options=u.nodes.filter(n=>/^(忘记(支付)?密码|重置支付密码)[?？]?$/.test(n.label));
-    guard(options.length===1,'未找到唯一忘记或重置密码入口');
-    u.touch(options[0]);await u.refresh(1750);
-    await u.until(()=>u.has('~验证码')||u.has('~身份')||u.has('~升级钱包')||u.has('~重置支付密码'),'未确认本钱包重置要求');
-    if(u.has('~验证码')){
-      const p=s.target.fields.phone;
-      const matches=u.nodes.some(n=>n.label.replace(/\s/g,'').includes(masked(p))||
-        n.label.replace(/\D/g,'')===p||n.label.replace(/\D/g,'')===p.slice(0,3)+p.slice(-4));
-      guard(matches,'验证手机号无法与本次样本匹配，不输入验证码');
-      s.evidence='已进入'+s.target.fields.walletLevel+'钱包同号短信验证。未提交验证码、身份证件或新密码。';
-    }else{
-      guard(u.has('~身份')||u.has('~升级钱包'),'尚未读到身份验证或匿名钱包升级要求');
-      s.evidence='已核对身份验证或升级要求，未提交身份资料或密码。';
-    }
-  }
-};
-// 只核对登录密码找回分支。验证码只能用于已经核对的找回登录密码页。
+export function newPaymentPinPage(labels:string[],focus:string){
+  // 开户也会显示“请设置6位支付密码”。只接受从原密码验证进入的设置页。
+  if(!focus.endsWith('.setting.activity.SetPwdActivity'))return false;
+  const text=labels.map(v=>v.replace(/\s/g,''));
+  if(text.some(v=>/原支付密码|旧支付密码|登录密码|重新输入|再次输入|确认(?:6位|新)?支付密码|重试|有误|不正确|错误|失败|已锁|剩余.*次|当前输入[1-6]位/.test(v)))return false;
+  return text.some(v=>v==='请设置6位支付密码'||/^(?:请)?(?:设置|输入)?新(?:的)?(?:6位|六位)?(?:钱包)?支付密码[：:]?$/.test(v));
+}
 export async function openRecovery(s:Session){
   const u=s.ui;
   await u.my(s.target);
@@ -103,7 +87,7 @@ const realReset:Scenario={
     await recoverCode(s);
     await s.ui.until(()=>s.ui.has('验证实名信息','输入本人身份证信息'),'短信验证后未进入实名核身页，未重复提交',5);
     realRecoveryPage(s.ui);
-    s.evidence='已进入本人身份核验，两个输入框均为空。未扫描、未填写证件或设置新密码。';
+    await identityForm(s,'验证实名信息');
   }
 };
 export function recoveryWallet(s:Session){
@@ -152,8 +136,10 @@ const anonymousReset:Scenario={
       await u.tap('支付密码','选择验证方式',1500);await u.wait('找回登录密码','输入钱包支付密码');
       recoveryPin(s,name);
       s.captureCheckpoint('输入钱包支付密码');
-      await u.tap('#title_left_ly','输入钱包支付密码',1200);
-      s.evidence='已核实找回登录密码使用本行专用钱包的支付密码，支付密码框为空，未输入或修改密码。';
+      guard(s.id==='CASE-002'&&s.target.fields.payPwd===loadConventions().payPwd&&/^\d{6}$/.test(s.target.fields.payPwd),
+        '找回专用号的支付密码未核实');
+      await u.keys('pwd',s.target.fields.payPwd);await u.refresh(1850);
+      return;
     }
     await u.wait('选择可验证的钱包');
     check(recoveryWallet(s)===name,'退出找回验证方式后钱包选择改变');
@@ -162,5 +148,4 @@ const anonymousReset:Scenario={
 export const passwordScenarios:Record<string,Scenario>={
   'CASE-001':anonymousReset,'CASE-002':anonymousReset,
   'CASE-003':realReset,
-  'CASE-072-PAY':modify,'CASE-073':forgotten,'CASE-074':forgotten
 };

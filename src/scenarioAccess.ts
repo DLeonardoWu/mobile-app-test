@@ -1,4 +1,4 @@
-import {guard,check,SitDevice} from './sitDevice.ts';
+import {guard,check,SitDevice,walletMatches} from './sitDevice.ts';
 import type {Scenario} from './independentRun.ts';
 import type {Session} from './sitRun.ts';
 import {payEntry,payRow,picker} from './paySettings.ts';
@@ -23,7 +23,9 @@ const identity:Scenario={
   async inspect(s){
     const u=s.ui;
     await myWallet(s);
-    guard(u.has(digital),'当前不是未创建数字身份的账号');
+    // 钱包数量先于数字身份卡片渲染，不能把尚未出现的卡片当成已开通。
+    await u.until(()=>u.has(digital)||u.has('数字身份管理'),'未加载数字身份入口',5);
+    guard(u.has(digital)&&!u.has('数字身份管理'),'当前不是未创建数字身份的账号');
     await u.tap(digital,'软钱包',1400);
     await u.until(()=>u.has(title,terms,create),'未加载数字身份创建页',5);
     digitalLink(u);
@@ -43,14 +45,24 @@ const identity:Scenario={
     s.evidence='数字身份协议'+proof.detail+'。返回后仍显示创建入口，未开通数字身份。';
   }
 };
-export function checkQuery(u:SitDevice){
-  guard(u.focus.endsWith('H5Activity')&&u.has('查询须知','~钱包信息查询涉及您的个人隐私','申请查询','返回'),
+export function checkQuery(u:SitDevice,agreed=false){
+  guard(u.focus.endsWith('H5Activity')&&u.has('查询须知','~钱包信息查询涉及您的个人隐私','申请查询','返回','我已阅读并同意'),
     '未确认本人实名钱包查询须知');
+  guard(u.one('~钱包信息查询涉及您的个人隐私').label.replace(/\s/g,'').includes('仅限本人使用居民身份证查询，每三十天内查询次数为5次'),
+    '查询主体或次数限制变化，未申请');
   const consent=u.nodes.filter(n=>n.attrs.class==='android.widget.CheckBox');
   const policy=u.all('个人钱包查询授权及服务协议').filter(n=>n.attrs.clickable==='true');
-  check(u.has('我已阅读并同意','请先阅读同意协议')&&consent.length===1&&consent[0].attrs.checked==='false'&&
-    policy.length===1&&u.one('申请查询').attrs.enabled==='false','未授权时个人钱包查询按钮或协议状态异常');
+  // 真机 H5 已打勾时仍上报 checked=false。核对同一页唯一协议框及按钮从禁用到启用的变化。
+  const button=u.one('申请查询');
+  guard(consent.length===1&&(agreed||consent[0].attrs.checked==='false')&&consent[0].attrs.clickable==='true'&&
+    consent[0].attrs.enabled==='true'&&policy.length===1&&button.attrs.class==='android.widget.Button'&&
+    button.attrs.enabled===String(agreed)&&(!agreed||button.attrs.clickable==='true'),'本人钱包查询授权状态未确认，未申请');
+  return consent[0];
 }
+export const nfcQueryGuide=(u:SitDevice)=>u.focus.endsWith('NfcDisplayGuideActivity')&&
+  u.has('#nfc_display_back','验证身份证','~请准备好证件原件用于验证','#nfc_display_btn_title')&&
+  u.one('#nfc_display_back').label==='返回'&&u.one('#nfc_display_btn_title').label==='下一步';
+export const queryIdentityMarker=(u:SitDevice)=>['~身份证','~人脸','~NFC','~身份验证','~核验','~验证身份','~数字身份','~实名认证'].find(k=>u.has(k));
 export function checkAppeal(s:Session){
   const u=s.ui,id=s.target.fields.walletId;
   guard(u.focus.endsWith('RiskLimitAppealMainActivity')&&u.has('申诉钱包选择',risk,'继续'),
@@ -77,9 +89,9 @@ const protection:Scenario={
     guard(rows.length===1,'保护中心入口缺失或有歧义');
     u.touch(rows[0]);await u.refresh(1550);
     if(wallet){
-      await u.until(()=>u.has('查询须知','申请查询'),'查询须知未加载',5);
+      await u.until(()=>u.has('查询须知','申请查询'),'查询须知未加载',10);
       checkQuery(u);
-      s.evidence='本人钱包查询协议默认未选，申请查询不可用。未同意查询或停用钱包。';
+      s.evidence='仅限本人持居民身份证查询，每三十天最多五次。申请前协议未勾选。';
     }else{
       await u.wait('申诉钱包选择',risk);
       checkAppeal(s);
@@ -137,6 +149,7 @@ const grade:Scenario={
     gradeChoice(u,false);
     await u.tap('点击了解钱包类型',levels,1200);
     await u.wait(current,'完成','~二类:','~三类:','~四类:');
+    s.captureCheckpoint('升级前的四类匿名钱包及各等级说明');
     await u.tap('完成',current,1200);await u.wait(levels,'浙商银行');
     gradeChoice(u,false);
   },
@@ -152,7 +165,27 @@ const grade:Scenario={
     }
   }
 };
+const walletQuery:Scenario={
+  ...protection,
+  async submit(s){
+    const u=s.ui;
+    guard(s.options.confirmBusiness==='CASE-195'&&!s.options.focusRetries&&s.target===s.origin&&s.target.fields.walletId.endsWith('6848'),
+      '未确认当前专用账号的单次查询，未提交');
+    const start=u.focus;
+    u.touch(checkQuery(u));await u.refresh(1100);
+    guard(u.focus===start,'授权后页面已变化，未申请');
+    checkQuery(u,true);
+    await u.tap('申请查询','查询须知',1700);
+    await u.until(()=>!u.has('查询须知')&&(!!queryIdentityMarker(u)||u.has('~停用钱包')),
+      '已点一次申请查询，结果未明确，未重试或停用',7);
+    guard(!nfcQueryGuide(u),'已申请一次，需本人持身份证原件做 NFC 核验。未点下一步，未停用钱包');
+    guard(!queryIdentityMarker(u),'已申请查询一次，需本人核身。未继续验证，未查询到钱包清单，未提交停用');
+    guard(u.has('~浙商银行','停用钱包')&&u.all('~钱包编号').filter(n=>walletMatches(s.target.fields.walletId,n.label)).length===1,
+      '已申请查询一次，未核实本人钱包清单与停用入口，未提交停用');
+    guard(false,'已核实本人钱包及停用入口，恢复条件尚未确认，本次未授权停用');
+  }
+};
 export const accessScenarios:Record<string,Scenario>={
   'CASE-042':grade,'CASE-044':grade,'CASE-037':bio,'CASE-075':bio,
-  'CASE-190':identity,'CASE-195':protection,'CASE-334':protection
+  'CASE-190':identity,'CASE-195':walletQuery,'CASE-334':protection
 };

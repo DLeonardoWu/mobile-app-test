@@ -110,9 +110,11 @@ export interface KnownIssue {
   category: 'precondition' | 'input' | 'navigation' | 'security' | 'ui' | 'environment' | 'state' | 'permission' | 'other';
   symptom: string;
   workaround: string;
+  actionsOnly?: boolean;
+  signals?: string[];
   confidence?: 'confirmed' | 'observed';
   date?: string;
-  // 作用域：global / page:<名> / flow:<id> / kb:<名>。测试某流程时只加载 global + flow:<id>（+相关 page）的坑。
+  // 按 global、rule、page、flow 或 kb 作用域匹配。
   scopes?: string[];
 }
 
@@ -136,10 +138,15 @@ function flowPath(app: string, id: string): string {
 
 /** 原子写：先写临时文件再 rename，进程崩了也不会留下半个 YAML。 */
 function writeYaml(path: string, data: unknown): void {
+  writeAsset(path,stringify(data));
+}
+export function writeAsset(path:string,content:string){
   mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(tmp, stringify(data), 'utf8');
-  renameSync(tmp, path);
+  try {
+    writeFileSync(tmp,content, {encoding:'utf8',flag:'wx'});
+    renameSync(tmp, path);
+  } finally { if(existsSync(tmp)) unlinkSync(tmp); }
 }
 
 /**

@@ -21,3 +21,6 @@ data/
 *.tmp
 *.bak
 __pycache__/
+
+# 专用环境商户码仅在本机配置
+assets/apps/cn.gov.pbc.dcep/merchants/SIT-Weifutong-Merchant-QR.jpg

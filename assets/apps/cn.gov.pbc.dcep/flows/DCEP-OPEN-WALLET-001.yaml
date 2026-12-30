@@ -1,61 +1,84 @@
 id: DCEP-OPEN-WALLET-001
 app: cn.gov.pbc.dcep
-title: 开立浙商银行数字钱包
+title: 独立新号开立浙商银行四类钱包
 intent_steps:
-  - intent: 点击开通或添加数字钱包
-    assertions: []
-    page: home
-    anchors:
-      - kind: text
-        value: 开通或添加数字钱包
-        hits: 1
-        misses: 0
-  - intent: 选择全部运营机构并选择浙商银行
-    assertions: []
-  - intent: 同意并开通
-    assertions: []
-    page: open_wallet
-    anchors:
-      - kind: text
-        value: 同意并开通
-        hits: 1
-        misses: 0
-  - intent: 输入验证码
-    assertions: []
-    input:
-      type: text
-      ref: captcha
-  - intent: 盲点输入支付密码
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
     assertions:
-      - fact: text_visible
-        value: 开通成功
-    input:
-      type: secure
-      ref: payPwd
-      keyboard: pwd
-      before: none
-  - intent: 点击完成并跳过引导
-    assertions: []
-assertions:
-  - fact: text_visible
-    value: 开通成功
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: exit
+    intent: 分配本次独占新号，退出原账号
+    assertions:
+      - fact: sit_check
+        value: 已核实原登录可恢复，回到手机号登录入口
+  - stepId: phone
+    intent: 输入新手机号并勾选协议
+    assertions:
+      - fact: sit_check
+        value: 号码完整回读且仅用于本次注册，协议已勾选
+  - stepId: sms
+    intent: 请求本次注册短信
+    assertions:
+      - fact: sit_check
+        value: 验证码接收对象与新号匹配，输入框为空，倒计时有效
+  - stepId: fresh
+    intent: 验证注册短信并核对注册须知
+    assertions:
+      - fact: sit_check
+        value: 已到同一号码的首次注册页面，未进入存量账号
+  - stepId: consent
+    intent: 同意注册并核对登录密码设置页
+    assertions:
+      - fact: sit_check
+        value: 首次设置登录密码，显示两次密码输入框
+  - stepId: register
+    intent: 两次设置登录密码，提交并核对本人资料
+    assertions:
+      - fact: sit_check
+        value: 手机号匹配，注册后软钱包为零，尚无钱包卡片
+  - stepId: empty-home
+    intent: 回到首页核实无钱包，再核对我的
+    assertions:
+      - fact: sit_check
+        value: 无钱包卡片，手机号和零个软钱包再次核对一致
+  - stepId: bank
+    intent: 展开全部运营机构，选择浙商银行
+    assertions:
+      - fact: sit_check
+        value: 钱包手机号掩码正确，浙商银行用户服务协议和个人信息保护政策均可见
+  - stepId: otp
+    intent: 同意开通并核实同号短信
+    assertions:
+      - fact: sit_check
+        value: 短信对象与新号一致，进入首次设置支付密码页面
+  - stepId: open
+    intent: 设置两次支付密码，核实开通结果
+    assertions:
+      - fact: sit_check
+        value: 出现开通成功，文案明确为浙商银行匿名钱包
+  - stepId: wallet
+    intent: 核对首页和钱包管理信息
+    assertions:
+      - fact: sit_check
+        value: 浙商银行匿名钱包、零余额、完整钱包编号与首页掩码一致
+  - stepId: list
+    intent: 重进软钱包列表核对唯一钱包
+    assertions:
+      - fact: sit_check
+        value: 仅一个钱包，机构与编号一致，已在首页展示
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+assertions: []
 preconditions:
   app:
-    state: fresh
-  data:
-    captcha: "@dcep-sms-code.code"
-    payPwd: "@dcep-primary-account.payPwd"
-    bank: "@dcep-primary-account.bank"
-    captchaKeyboard: captcha
-    payKeyboard: "@dcep-keyboard-pay.table"
-  notes: captchaKeyboard 指向的 captcha 键盘表尚未校准（assets/kb 下只有 login/pwd
-    两张），standardize 会拦下；该用例本身也因「已开通钱包」处于 blocked。
-observations:
-  - ts: 2026-12-04T09:20:00.000Z
-    result: pass
-    note: 2026-12-04 新号开通浙商匿名钱包。
-      通过（run-1796375454490）；支付密码两屏各输一次，不能是重复/连续数字
-pages:
-  - home
-  - open_wallet
-schemaVersion: 2
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 隔离 SIT 单次新号。将注册新账号，按项目配置验证短信、设置口令并开立浙商银行四类钱包。新账号和钱包将保留。完成后切回原账号。此操作有永久影响，不会删除原有钱包。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+observations: []

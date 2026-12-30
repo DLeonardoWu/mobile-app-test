@@ -1,8 +1,9 @@
+import {reviewGroups} from './caseDisposition.ts';
 import {existsSync,mkdirSync,readFileSync,renameSync,rmSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {reviewPlan} from './reviewPlan.ts';
-import {reportsDir} from './record.ts';
+import {loadRun,reportsDir} from './record.ts';
 
 type Mark='checked'|'followup';
 const validIds=new Set(reviewPlan.batches.flatMap(b=>b.ids));
@@ -19,8 +20,12 @@ function readMarks():Record<string,Mark>{
 
 export function reviewProgress(){
   const manual=readMarks();
-  const reviewed=reviewPlan.batches.filter(b=>b.ids.every(id=>manual[id]==='checked')).map(b=>b.id);
-  return {...reviewPlan,manual,reviewed};
+  const reviewed=reviewGroups.filter(b=>/^B\d{2}$/.test(b.id)&&b.ids.every(id=>manual[id]==='checked')).map(b=>b.id);
+  // 单独的 POS 试付仅说明渠道可用，不计入任一用例的回放、补核或人工进度。
+  const probeId='run-1798444833303-18312-1';
+  const probe=loadRun(probeId)?.meta;
+  const posProbe=probe?.runId===probeId&&probe.source==='manual'&&probe.result==='pass'?probeId:undefined;
+  return {...reviewPlan,groups:reviewGroups,manual,reviewed,posProbe};
 }
 
 // 手动登记仅更新本机清单。旧页面不能覆盖同一条已变更的状态。

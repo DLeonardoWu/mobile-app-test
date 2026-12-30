@@ -1,37 +1,62 @@
 id: CASE-144
 app: cn.gov.pbc.dcep
-title: 余额不足发红包 · 双卡及超余额草稿
+title: 余额不足发红包 · 本人绑卡补足差额 · 1 元
 intent_steps:
   - stepId: home
-    intent: 确认 SIT 设备与浙商银行钱包
+    intent: 核对当前登录及钱包
     assertions:
       - fact: sit_check
-        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        value: 浙商银行登记测试钱包，编号、等级和余额可见
   - stepId: owner
-    intent: 核实本次回归账号与钱包
+    intent: 核实 6848 本人绑卡及不足一元的余额
     assertions:
       - fact: sit_check
-        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
-  - stepId: inspect
-    intent: 核对浙商银行的两张储蓄卡、钱包和发红包入口
+        value: 浙商二类钱包余额高于零、低于一元，本行本人储蓄卡已绑定并开启随用随充
+  - stepId: entry
+    intent: 进入发红包，核实专属红包页签
     assertions:
       - fact: sit_check
-        value: 双卡与本行钱包相符，发红包草稿为空
+        value: 指定手机号入口，未填金额和联系人
+  - stepId: amount
+    intent: 填写登记手机号和 1.00 元
+    assertions:
+      - fact: sit_check
+        value: 完整手机号、单个金额、合计金额均匹配
+  - stepId: verify
+    intent: 核对发专属红包的余额不足和银行卡补足方式
+    assertions:
+      - fact: sit_check
+        value: 仅同一 1.00 元订单，来源为本人已绑浙商卡，补足金额等于一元减去付款前可用余额
   - stepId: exercise
-    intent: 填写一个超余额草稿，核实总额与余额差
+    intent: 验密一次，核实发放结果
     assertions:
       - fact: sit_check
-        value: 只读核对差额为一分，未进入实际补款或收银台
-  - stepId: leave
-    intent: 退出业务页面并核对原钱包
+        value: 专属红包发送成功，钱包补足后支付，余额回到 0.00 元
+  - stepId: proof
+    intent: 核实本次红包发放支出
     assertions:
       - fact: sit_check
-        value: 已回到同一钱包，余额与操作前一致
+        value: 本次时间、金额、余额及凭证匹配
+  - stepId: funding
+    intent: 单独核实本次银行卡补足的充值凭证
+    assertions:
+      - fact: sit_check
+        value: 本人已绑卡实际充值本单差额，卡尾、时间、金额及凭证号匹配
+  - stepId: receive
+    intent: 切到登记收款测试号，核实并领取本次红包
+    assertions:
+      - fact: sit_check
+        value: 本笔领取成功，到账钱包与登记一致
+  - stepId: income
+    intent: 核实领取收入和余额
+    assertions:
+      - fact: sit_check
+        value: 收入一元，收发双方金额匹配
   - stepId: return
-    intent: 恢复测试前登录状态
+    intent: 复核原登录及余额
     assertions:
       - fact: sit_check
-        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        value: 原登录钱包和最终余额与交易状态一致
 assertions: []
 preconditions:
   app:
@@ -39,7 +64,7 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。核对已绑本行双卡，以余额加一分作为草稿。不点塞进红包，不充值、不付款。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 6848 本行已绑卡二类钱包，余额应在 0.01 至 0.99 元。发给 6962 一元专属红包，以本人储蓄卡补足差额。分别核对充值、发放及领取凭证，恢复登录。脚本不自动转走余额。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 observations: []
 schemaVersion: 2

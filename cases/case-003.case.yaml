@@ -1,6 +1,6 @@
 schemaVersion: "1.0"
 id: CASE-003
-title: 找回登录密码 · 短信与实名验证入口
+title: 通过实名信息重置登录密码、重新登录并恢复
 app: cn.gov.pbc.dcep
 tags:
   - target
@@ -12,7 +12,7 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。在本行实名钱包请求并提交一次同号 SIT 短信验证码，只核对姓名及身份证空表单，未填证件、未修改口令。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 限定范围。仅限已登记浙商实名钱包 6848，可能需要本人核身。同号短信和实名信息确认后实际重置登录密码，用新密码重新登录，改回并验证原密码。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
     - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 steps:
   - id: home
@@ -26,15 +26,35 @@ steps:
       - type: sitCheck
         text: 设备、钱包等级、机构、编号及余额符合本条数据要求
   - id: inspect
-    ai: 核实当前登录号码并从忘记密码进入找回登录密码
+    ai: 通过账号与安全进入忘记登录密码，核对同号短信
     expect:
       - type: sitCheck
-        text: 登录手机号与短信掩码一致，旧密码和验证码输入框均为空
+        text: 登录号码、验证码接收号码及业务一致
   - id: exercise
-    ai: 验证找回短信并核对实名核身要求
+    ai: 验证同号短信和实名信息
     expect:
       - type: sitCheck
-        text: 显示本人姓名及证件号码空表单，未继续或改密
+        text: 核身通过，已到两次输入新登录密码的页面
+  - id: set
+    ai: 设置两次相同且不同于原密码的新登录密码并提交
+    expect:
+      - type: sitCheck
+        text: 确认回到同号登录页
+  - id: login
+    ai: 使用本次新登录密码重新登录
+    expect:
+      - type: sitCheck
+        text: 新密码验证通过，原钱包编号、等级和余额一致
+  - id: restore-login
+    ai: 重新核实身份，设置两次原登录密码
+    expect:
+      - type: sitCheck
+        text: 密码恢复后回到同号登录页
+  - id: verify-login
+    ai: 用已恢复的原密码重新登录
+    expect:
+      - type: sitCheck
+        text: 原登录密码可用，原钱包可见且余额未变
   - id: leave
     ai: 退出业务页面并核对原钱包
     expect:

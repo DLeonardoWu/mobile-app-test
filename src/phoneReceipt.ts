@@ -21,7 +21,7 @@ export function receiptSwitch(u:SitDevice,phone:string){
   // 本版本开启后 Android checked 仍为 false，必须读同一行的中文状态。
   return {button,on:label==='开启'};
 }
-async function receiptPage(u:SitDevice,a:DataItem){
+export async function receiptPage(u:SitDevice,a:DataItem){
   await u.my(a);
   guard(u.one('#tv_me_wallet_num').label.replace(/\D/g,'')==='1','需唯一实名钱包核对手机号收款');
   await u.tap('支付设置','软钱包',1350);await u.wait('支付设置',menu);
@@ -34,7 +34,7 @@ export function confirmReceiptOff(u:SitDevice){
     &&u.one('#commonview_notice_ensure_btn').label==='仍要关闭','无法确认手机号收款关闭提示，保留恢复标记');
   return '#commonview_notice_ensure_btn';
 }
-async function apply(s:Session,a:DataItem,enabled:boolean){
+export async function changeReceipt(s:Session,a:DataItem,enabled:boolean){
   const u=s.ui;
   const current=receiptSwitch(u,a.fields.phone);
   guard(s.changed&&s.journal.started&&current.on!==enabled,'开关状态已变化，未重复操作');
@@ -77,7 +77,7 @@ export async function mobileQuery(s:Session,anonymous:DataItem,run:()=>Promise<v
       if(!wasEnabled){
         s.journal.phone(s.runId,receiver.id);
         s.changed=true;
-        await apply(s,receiver,true);
+        await changeReceipt(s,receiver,true);
       }
       await leave();
       s.evidence=wasEnabled?'已核实登记的实名钱包允许手机号收款，无需变更。':'实名钱包原来关闭手机号收款，已临时开启并重新进入复核。';
@@ -91,7 +91,7 @@ export async function mobileQuery(s:Session,anonymous:DataItem,run:()=>Promise<v
         await leave();
         await wallet(s,receiver,balance);
         const now=await receiptPage(u,receiver);
-        if(now.on)await apply(s,receiver,false);
+        if(now.on)await changeReceipt(s,receiver,false);
         check(!receiptSwitch(u,receiver.fields.phone).on,'未恢复收款方原手机号收款设置');
         await leave();
         u.expectHome(receiver,balance);s.changed=false;

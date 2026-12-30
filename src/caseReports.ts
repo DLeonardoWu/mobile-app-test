@@ -44,6 +44,8 @@ export function blockerGroup(reason:unknown){
 export function failureGroup(reason:unknown){
   const text=typeof reason==='string'?reason:'';
   if(text.includes('text_visible=钱包快付服务协议'))return '快付协议入口未找到';
+  if(text.includes('正文却为《浙商银行浙银普惠用户隐私政策》'))return '快付协议正文错配';
+  if(text.includes('快付协议正文检查失败'))return '快付协议正文未通过';
   if(text.includes('未读到指定标题，正文候选 0 字')||text.includes('协议正文检查未通过'))return '协议正文未读到';
   return '其他待核实';
 }

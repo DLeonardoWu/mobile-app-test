@@ -1,9 +1,9 @@
 import type {Scenario} from './independentRun.ts';
 import type {Session} from './sitRun.ts';
 import {check,guard} from './sitDevice.ts';
-import {amountOne,enterMoney,verifiedCard} from './fundsRun.ts';
+import {enterMoney,verifiedCard} from './fundsRun.ts';
 import {fundScenarios} from './scenarioDraft.ts';
-import {amountLayout,anonymous,draftCheck,recent} from './transferDraft.ts';
+import {amountLayout} from './transferDraft.ts';
 import {openCards,readOrder} from './cardOrder.ts';
 import {toTopup} from './scenarioCards.ts';
 import {openPassword} from './scenarioPassword.ts';
@@ -44,6 +44,7 @@ const insufficient:Scenario={
       await openCards(s);
       const {order}=await readOrder(s);
       guard(new Set(order.split(',')).size===2,'两张本行卡顺位不明确');
+      s.captureCheckpoint('余额不足草稿前，两张已授权浙商卡的扣款顺位');
       await leaveCards(s);
     }else{
       const apps=s.ui.shell('pm','list','packages','com.czbank.mbank').trim().split(/\r?\n/);
@@ -67,18 +68,10 @@ const deposit:Scenario={
     s.evidence='存银行收款卡和一分钱草稿在取消选卡后保持不变。未提交转出或触发短信、人脸加验。';
   }
 };
-const bioDraft:Scenario={
-  sensitive:['exercise'],
-  inspect:biometric,
-  async exercise(s){
-    const u=s.ui;
-    guard(s.targetBalance>=1,'转账余额不足一分');amountLayout(s.ui);
-    await u.tap(u.has('#title_left_ly')?'#title_left_ly':'返回','生物支付',1200);
-    await front(s);
-    const peer=anonymous(u);
-    await recent(u,peer);draftCheck(u,s.target,peer,false,s.targetBalance,'');
-    await amountOne(u);draftCheck(u,s.target,peer,false,s.targetBalance,'0.01');
-    s.evidence='已核实本行收款人和一分钱转钱草稿，未提交或进行生物验证。';
+const fingerprint:Scenario={
+  async inspect(s){await biometric(s);},
+  async exercise(){
+    guard(false,'本笔转钱需本人指纹支付，禁止用钱包密码替代');
   }
 };
 const original=new WeakMap<Session,number[]>();
@@ -99,6 +92,7 @@ const upgrade:Scenario={
       '升级类型的流程项未载入',5);
     await u.refresh(900);
     gradeChoice(u,false);
+    s.captureCheckpoint('四类升二类的实名和绑卡要求，未提交升级');
     await u.tap('返回','选择升级实名钱包类型',1350);await u.wait('更多功能','浙商银行');
     await openQuotaTab(s,'消费',false);
     check(quotas(u,'消费','info').every((v,i)=>v===baseline[i]),'取消升级后原额度改变');
@@ -106,5 +100,5 @@ const upgrade:Scenario={
   }
 };
 export const prepayScenarios:Record<string,Scenario>={
-  'CASE-029':password,'CASE-033':insufficient,'CASE-045':upgrade,'CASE-113':deposit,'CASE-118':insufficient,'CASE-139':bioDraft
+  'CASE-029':password,'CASE-033':insufficient,'CASE-045':upgrade,'CASE-113':deposit,'CASE-118':insufficient,'CASE-139':fingerprint
 };

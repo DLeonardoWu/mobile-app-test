@@ -1,109 +1,67 @@
 schemaVersion: "1.0"
 id: CASE-082
-title: 钱包快付服务协议正文与返回
+title: 钱包快付 · 已开通商户的服务协议与返回
 app: cn.gov.pbc.dcep
 tags:
-  - single-web
   - target
+  - single-web
+  - sit-restore
 preconditions:
   app:
     state: keep
+    version: 1.6.0.4239
   requirements:
-    - 已登录浙商银行二类钱包并停在首页
-    - 仅查看文档，不确认签约或修改设置
+    - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 限定范围。核对已签约的浙商银行钱包、平台账号和本行授权协议。未签约时阻塞，不开通、不调额、不支付。 仅核对当前已登录的浙商银行测试钱包，不切换账号。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 steps:
-  - id: wallet
-    ai: 从首页翻至卡背，打开更多功能并滚动到协议区
-    actions:
-      - type: tap
-        guard:
-          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
-        target:
-          id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
-      - type: tap
-        guard:
-          text: 交易记录
-        target:
-          text: 更多功能
-      - type: wait
-        target:
-          text: 硬钱包管理
-        timeoutMs: 22000
-      - type: scrollUntil
-        guard:
-          text: 钱包管理
-          index: 0
-        target:
-          text: 协议与隐私政策
-          className: android.widget.Button
-        direction: up
-        maxSwipes: 3
-        timeoutMs: 16000
-    expect:
-      - type: textVisible
-        text: 协议与隐私政策
-      - type: textVisible
-        text: 小额免密
-  - id: list
-    ai: 打开协议列表，核对待查看的协议入口
-    actions:
-      - type: tap
-        guard:
-          text: 小额免密
-        target:
-          text: 协议与隐私政策
-          className: android.widget.Button
-      - type: wait
-        target:
-          text: 取消
-        timeoutMs: 22000
-    expect:
-      - type: textVisible
-        text: 取消
-      - type: textVisible
-        text: 钱包快付服务协议
-  - id: agreement
-    ai: 打开指定文档，校验标题和可阅读的正文
-    actions:
-      - type: tap
-        guard:
-          text: 取消
-        target:
-          text: 钱包快付服务协议
-          className: android.widget.Button
-    expect:
-      - type: activityEquals
-        activity: DcepWebActivity
-      - type: documentBody
-        text: 钱包快付服务协议
-  - id: close
-    ai: 关闭文档并返回钱包管理
-    actions:
-      - type: back
-        guard:
-          id: cn.gov.pbc.dcep:id/title_left_ly
-      - type: wait
-        target:
-          text: 协议与隐私政策
-        timeoutMs: 22000
-    expect:
-      - type: textVisible
-        text: 协议与隐私政策
   - id: home
-    ai: 退出钱包管理，翻回首页
-    actions:
-      - type: back
-        guard:
-          text: 协议与隐私政策
-      - type: tap
-        guard:
-          text: 更多功能
-        target:
-          id: cn.gov.pbc.dcep:id/main_back_bottom_tv_return_front
-      - type: wait
-        target:
-          id: cn.gov.pbc.dcep:id/ll_pay_and_collect
-        timeoutMs: 22000
+    ai: 确认 SIT 设备与浙商银行钱包
     expect:
-      - type: elementPresent
-        id: cn.gov.pbc.dcep:id/main_front_iv_top_org_bg
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - id: owner
+    ai: 核对当前钱包及所需历史凭证
+    expect:
+      - type: sitCheck
+        text: 已核实本行钱包归属和本条所需的唯一业务凭证
+  - id: inspect
+    ai: 从浙商银行钱包进入快付管理，核对已开通商户
+    expect:
+      - type: sitCheck
+        text: 已在已开通栏核实指定商户，未使用可开通列表
+  - id: choose-signed
+    ai: 进入已签约商户，核对该商户下的浙商银行钱包
+    expect:
+      - type: sitCheck
+        text: 商户、钱包手机号及平台账号均与登记相符
+  - id: manage-signed
+    ai: 进入该钱包的快付管理详情
+    expect:
+      - type: sitCheck
+        text: 商户、钱包、可用账号及钱包快付服务协议入口一致
+  - id: documents
+    ai: 打开钱包快付服务协议列表
+    expect:
+      - type: sitCheck
+        text: 能区分浙商银行数字钱包授权钱包快付服务协议和商户用户协议
+  - id: exercise
+    ai: 打开浙商银行快付授权协议，核对网页标题和实际正文
+    expect:
+      - type: sitCheck
+        text: 标题匹配，正文可读且内容为钱包快付授权协议
+  - id: detail-return
+    ai: 从协议返回原签约商户及本行钱包
+    expect:
+      - type: sitCheck
+        text: 返回后商户名称、浙商银行钱包和可用账号不变
+  - id: leave
+    ai: 退出业务页面并核对原钱包
+    expect:
+      - type: sitCheck
+        text: 已回到同一钱包，余额与操作前一致
+  - id: return
+    ai: 恢复测试前登录状态
+    expect:
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

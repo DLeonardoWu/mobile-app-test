@@ -35,7 +35,7 @@ intent_steps:
       - fact: text_visible
         value: 小额免密
   - stepId: identity
-    intent: 进入实名信息，检查脱敏字段和政策入口
+    intent: 进入实名信息，核对本人姓名及证件号可见部分和政策入口
     actions:
       - type: tap
         guard:

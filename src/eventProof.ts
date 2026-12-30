@@ -88,8 +88,8 @@ export function eventProof(id:string,data:DataItem[],owner?:string):Result{
     if(!(minor(p.amount)>0)||w.amount!==p.amount||
       minor(p.debited)!==0||minor(w.before)!==minor(w.after)||w.receipt!=='未产生'||
       (id==='CASE-395'?(!['指纹','人脸'].includes(p.challenge)||!/(指纹|人脸|生物).*(不匹配|错误|失败)/.test(w.prompt)):
-      (!/密码.*(错误|不正确)/.test(w.prompt)||w.screen!=='原验证页')))
+      (!/^(?:支付)?密码(?:输入)?(?:错误|不正确|有误)/.test(w.prompt)||w.screen!=='原验证页')))
       return {message:'钱包事件凭证缺少拒绝提示、未扣款或余额未变证据'};
   }
-  return {message:'机构和钱包事件匹配，仍需核对当前设备',proof:w};
+  return {message:'机构和钱包事件匹配，仍需核对当前设备',proof:r.page==='交易记录'?{...w,occurredAt:p.occurredAt}:w};
 }

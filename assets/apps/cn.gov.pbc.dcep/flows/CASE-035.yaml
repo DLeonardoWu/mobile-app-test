@@ -1,37 +1,62 @@
 id: CASE-035
 app: cn.gov.pbc.dcep
-title: 转钱收款检查 · 开启状态核查
+title: 开启允许手机号收款并从另一账号实付核对双方流水 · 一分
 intent_steps:
   - stepId: home
-    intent: 确认 SIT 设备与浙商银行钱包
+    intent: 核实当前登录、钱包等级及余额
     assertions:
       - fact: sit_check
-        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        value: 当前是已登记的浙商银行测试钱包，余额可读
+  - stepId: receiver
+    intent: 支付设置 → 手机号收款设置 → 允许手机号收款，切换到开启并重进
+    assertions:
+      - fact: sit_check
+        value: 核实 6962 原开关，从关闭切换至开启并重进核对
   - stepId: owner
-    intent: 核实本次回归账号与钱包
+    intent: 核对付款余额和本次收付方 5486 → 6962
     assertions:
       - fact: sit_check
-        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
-  - stepId: inspect
-    intent: 从我的进入支付设置，检查当前版本收款功能
+        value: 两端都是指定的浙商钱包，余额足额，每条只允许一次
+  - stepId: entry
+    intent: 查找实名手机号并核实浙商银行
     assertions:
       - fact: sit_check
-        value: 本机账号一致，能核实收款设置入口
+        value: 匹配收款机构、登记对象和付款方，确认金额为空
+  - stepId: amount
+    intent: 填入 0.01 元并回读
+    assertions:
+      - fact: sit_check
+        value: 金额一分，原付款余额与收款方无变化
+  - stepId: verify
+    intent: 核实同一订单，点击立即转钱并识别验密方式
+    assertions:
+      - fact: sit_check
+        value: 检查实名提示、收款对象和金额，要求本人核身时停止
   - stepId: exercise
-    intent: 核对转钱收款检查是否开启
+    intent: 完成本次 0.01 元转账
     assertions:
       - fact: sit_check
-        value: 仅直接核对同名开关的开启状态，缺少开关或样本时阻塞
-  - stepId: leave
-    intent: 退出业务页面并核对原钱包
+        value: 结果页成功，余额减少一分，没有重复提交
+  - stepId: proof
+    intent: 核对本次转出流水和凭证
     assertions:
       - fact: sit_check
-        value: 已回到同一钱包，余额与操作前一致
+        value: 交易时间、支出金额、余额与凭证号匹配
+  - stepId: received
+    intent: 切到本人登记的收款测试号复核本次收入
+    assertions:
+      - fact: sit_check
+        value: 同一笔流水号、方向、金额和余额匹配
+  - stepId: restore-phone
+    intent: 核对并恢复手机号收款状态
+    assertions:
+      - fact: sit_check
+        value: 原实名钱包开关与测试前一致，不保留临时授权
   - stepId: return
-    intent: 恢复测试前登录状态
+    intent: 复核原登录和最终余额
     assertions:
       - fact: sit_check
-        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        value: 原登录钱包、同一机构及交易后余额相符
 assertions: []
 preconditions:
   app:
@@ -39,7 +64,8 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。查找原表的转钱收款检查开关，不改动手机号收款或默认钱包，未做转入。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 登记 SIT 浙商钱包 5486 → 6962，实付 0.01 元一次，不回转。从 6962 开始，若原已开先关闭，再开启并重进，切到 5486
+      按手机号转入，复核双方同笔流水并恢复原设置和登录。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 observations: []
 schemaVersion: 2

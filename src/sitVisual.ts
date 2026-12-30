@@ -3,10 +3,12 @@ import {deviceScreenshot} from './device.ts';
 import {guard,type SitDevice} from './sitDevice.ts';
 
 // 登记机型上有些自绘区域不进控件树。只比较固定区域，不缓存屏幕或输出像素。
-export function visualMatch(u:SitDevice,kind:'amount'|'quick'|'empty'|'quota'){
-  const {marks}=u.calibration;
+export function visualMatch(u:SitDevice,kind:'amount'|'quick'|'empty'|'quota'|'signedVirtual'){
+  const {marks,signedVirtual}=u.calibration;
   const page=kind==='quota'?'H5Activity':kind==='amount'?'SendRedPacketActivity':'SubWalletManagerHomeActivity';
-  const regions=kind==='quota'?[marks.quotaNumbers,marks.quotaDelete]:kind==='amount'?[marks.keypad]:kind==='empty'?[marks.empty]:[marks.heading,marks.available,marks.browse,marks.enable];
+  if(kind==='signedVirtual'&&!signedVirtual)return false;
+  const regions=kind==='signedVirtual'&&signedVirtual?[marks.heading,signedVirtual.summary,signedVirtual.row]:
+    kind==='quota'?[marks.quotaNumbers,marks.quotaDelete]:kind==='amount'?[marks.keypad]:kind==='empty'?[marks.empty]:[marks.heading,marks.available,marks.browse,marks.enable];
   guard(u.focus.endsWith(page)&&u.ctx.activity(true)===u.focus,'画面校验前页面不一致');
   const shot=deviceScreenshot(u.serial);
   guard(shot.ok&&shot.png,'无法读取固定区域');

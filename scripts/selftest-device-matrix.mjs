@@ -64,6 +64,7 @@ function fixture(model,screen,x,y){
   p.keyboards=Object.fromEntries(Object.keys(p.keyboards).map(k=>[k,model+'-'+k]));
   p.calendar={column:[x-30,y-30,x+90,y+190],maxJump:150};
   delete p.funds;
+  delete p.signedVirtual;
   if(screen==='720x1600'){
     p.cards={offset:14,minGap:50,rowTolerance:75,dragMs:850};
     p.amount={left:16,draftLeft:1,right:480,top:1060,bottom:1540};

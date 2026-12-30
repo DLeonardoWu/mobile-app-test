@@ -35,6 +35,7 @@ const promote:Scenario={
     const u=s.ui;
     await u.tap(raise,heading,1500);await u.wait('当前等级：二类钱包','服务提示');
     validateUpgrade(u);
+    s.captureCheckpoint('二类钱包提升限额的办理机构及升级要求');
     await u.tap('返回','服务提示',1300);await u.wait(heading,'调整'+type(s)+'限额');
     unchanged(s);
     s.evidence='提升限额进入钱包升级。当前二类，升一类需到浙商银行营业网点。返回后三项额度未变，未升级。';
@@ -93,7 +94,10 @@ const limitsDraft:Scenario={
   async exercise(s){
     const next=values[s.id];
     await editSingle(s.ui,s.id==='CASE-027'?5000:baseline[0],next);
-    s.evidence='输入 '+next+' 元，收起键盘后单笔为 '+Math.min(next,baseline[0])+' 元，日、年限额不变。未保存或付款。';
+    s.captureCheckpoint('消费限额草稿回读，单笔、日与年限额及确定按钮状态');
+    await s.ui.tap('关闭',adjust,1300);await s.ui.wait(heading,'调整消费限额');
+    unchanged(s);
+    s.evidence='输入 '+next+' 元，收起键盘后单笔为 '+Math.min(next,baseline[0])+' 元。关闭草稿后重新核实三项限额均未变化，未保存或付款。';
   }
 };
 export async function leaveLimit(s:Session){

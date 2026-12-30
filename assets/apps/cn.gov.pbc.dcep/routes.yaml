@@ -18,6 +18,9 @@ pages:
     - { text: 实名信息 }
     - { text: 更新证件信息 }
     - { textContains: 证件类型, className: android.view.View }
+  identity_policy:
+    - { id: "cn.gov.pbc.dcep:id/title_left_ly" }
+    - { id: "cn.gov.pbc.dcep:id/web_view" }
   transactions:
     - { text: 流水打印 }
     - { text: 筛选 }
@@ -127,6 +130,18 @@ links:
     timeoutMs: 25000
     actions:
       - { type: tap, target: { textContains: "实名信息,", className: android.widget.Button } }
+  - from: identity
+    to: identity_policy
+    timeoutMs: 18000
+    actions:
+      - type: tap
+        guard: { text: 更新证件信息 }
+        target: { text: 浙商银行数字人民币钱包个人信息保护政策, className: android.widget.Button }
+  - from: identity_policy
+    to: identity
+    timeoutMs: 22000
+    actions:
+      - { type: back, guard: { id: "cn.gov.pbc.dcep:id/title_left_ly" } }
   - from: identity
     to: wallet_info
     actions:

@@ -1,68 +1,44 @@
 id: DCEP-LOGOUT-001
 app: cn.gov.pbc.dcep
-title: 数字人民币退出登录（我的-更多设置-退出登录）
+title: 退出登录 · 核对确认框与退出结果
 intent_steps:
-  - intent: 切换到底部我的
+  - stepId: home
+    intent: 确认 SIT 设备与浙商银行钱包
     assertions:
-      - fact: text_visible
-        value: 钱包总资产
-    page: home
-    anchors:
-      - kind: resource-id
-        value: cn.gov.pbc.dcep:id/nav_my_item
-        hits: 1
-        misses: 0
-      - kind: text
-        value: 我的
-        hits: 1
-        misses: 0
-  - intent: 进入更多设置
+      - fact: sit_check
+        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - stepId: my
+    intent: 进入我的核对登录号码
     assertions:
-      - fact: text_visible
-        value: 更多设置
-    page: my
-    actions:
-      - type: scrollUntil
-        direction: up
-        maxSwipes: 3
-        timeoutMs: 18000
-        guard: { id: "cn.gov.pbc.dcep:id/nav_my_item", selected: true }
-        target: { text: 更多设置 }
-      - type: tap
-        guard: { id: "cn.gov.pbc.dcep:id/nav_my_item", selected: true }
-        target: { text: 更多设置 }
-  - intent: 点击退出登录
+      - fact: sit_check
+        value: 手机号掩码与原账号一致
+  - stepId: settings
+    intent: 进入更多设置
     assertions:
-      - fact: text_visible
-        value: 退出登录
-    page: settings
-    anchors:
-      - kind: text
-        value: 退出登录
-        hits: 1
-        misses: 0
-  - intent: 确认退出登录
+      - fact: sit_check
+        value: 显示账号与安全及退出登录
+  - stepId: prompt
+    intent: 点击退出登录并核对确认框
     assertions:
-      - fact: activity_equals
-        value: PreLoginActivity
-    page: settings
-    anchors:
-      - kind: text
-        value: 退出登录
-        hits: 1
-        misses: 0
+      - fact: sit_check
+        value: 同时出现取消和退出登录
+  - stepId: exit
+    intent: 确认退出，核对手机号登录页
+    assertions:
+      - fact: sit_check
+        value: 已离开原账号并回到手机号登录入口
+  - stepId: return
+    intent: 恢复测试前登录状态
+    assertions:
+      - fact: sit_check
+        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
 assertions: []
 preconditions:
   app:
     state: keep
-  data: {}
-observations:
-  - ts: 2026-12-04T09:20:00.000Z
-    result: pass
-    note: 2026-12-04 多次执行；更多设置在「我的」页最底部，需先上滑
-pages:
-  - home
-  - my
-  - settings
-  - login
-schemaVersion: 2
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 在原浙商银行测试账号上退出登录，核实手机号登录页后再登录同一账号。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+observations: []

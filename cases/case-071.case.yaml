@@ -63,7 +63,7 @@ steps:
       - type: textVisible
         text: 小额免密服务协议
   - id: agreement
-    ai: 打开指定文档，校验标题和可阅读的正文
+    ai: 核对小额免密服务协议标题、正文及风险提示，不修改开关和额度
     actions:
       - type: tap
         guard:
@@ -75,7 +75,7 @@ steps:
       - type: activityEquals
         activity: DcepWebActivity
       - type: documentBody
-        text: 小额免密
+        text: 小额免密支付服务协议及风险提示
   - id: close
     ai: 关闭文档并返回钱包管理
     actions:

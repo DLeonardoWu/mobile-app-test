@@ -1,6 +1,6 @@
 schemaVersion: "1.0"
 id: CASE-017
-title: 支付设置 · 调低小额免密限额并复原
+title: 支付设置 · 将免密限额设为 1 元后付钱码消费 0.01 元（小额验证）
 app: cn.gov.pbc.dcep
 tags:
   - target
@@ -12,36 +12,62 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 从支付设置选择浙商银行二类钱包，保持原开关开启，下调免密限额后恢复至原值 500 元。不发起支付或转账。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 仅限浙商二类钱包 6848，原免密开启且限额 500 元。将免密限额设为 1 元，向已确认的 SIT 商户发起 POS 线下消费 0.01
+      元一次，不回转。按页面要求验密、核账并恢复原设置。付钱码支付应无需输入支付密码。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 steps:
   - id: home
-    ai: 确认 SIT 设备与浙商银行钱包
+    ai: 核对已登录的浙商银行二类钱包
     expect:
       - type: sitCheck
-        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        text: 确认本次测试设备、钱包身份和起始余额
+  - id: owner
+    ai: 登录 POS 测试平台并核对商户
+    expect:
+      - type: sitCheck
+        text: 精确匹配当前 SIT 商户，限浙商钱包 6848 消费 0.01 元一次
   - id: open
-    ai: 通过支付设置进入小额免密
+    ai: 从支付设置进入小额免密
     expect:
       - type: sitCheck
-        text: 确认唯一浙商银行钱包，小额免密已开启且限额为 500 元
+        text: 原开关已打开，免密限额为 500 元
   - id: limit
-    ai: 调整限额并核对滑杆
+    ai: 将免密限额编辑为 1 元
     expect:
       - type: sitCheck
-        text: 所选值在已校准范围，免密开关不变
+        text: 编辑后回读准确，免密开关仍开启
   - id: readback
-    ai: 保存、退出并重新选择钱包
+    ai: 提交后退出并重进同一钱包
     expect:
       - type: sitCheck
-        text: 保存的额度回读正确，开关保持开启
+        text: 交易前确认免密已开且限额准确为 1 元
+  - id: amount
+    ai: 核实 POS 商户、消费金额 0.01 元和付款钱包
+    expect:
+      - type: sitCheck
+        text: 商户、支付环境和本条金额 1 分一致，余额充足
+  - id: verify
+    ai: 首页上滑打开付钱码，即时提交一笔 POS 消费并观察验密方式
+    expect:
+      - type: sitCheck
+        text: 同帧条形码和二维码一致，保持付款页打开。无需输入支付密码
+  - id: exercise
+    ai: 完成 0.01 元商户付款并核对成交结果
+    expect:
+      - type: sitCheck
+        text: 商户名、支付金额及钱包余额差一致，需验密时仅验一次
+  - id: proof
+    ai: 展开消费详情并核对原单
+    expect:
+      - type: sitCheck
+        text: 本次消费商户、支出金额、时间、余额、成功状态和凭证号匹配
   - id: reset
-    ai: 恢复免密额度并重新选择同一钱包
+    ai: 恢复免密限额并重进检查
     expect:
       - type: sitCheck
-        text: 再次打开后限额恢复 500 元，免密保持开启
+        text: 本行钱包免密开关已打开，原限额 500 元已恢复
   - id: return
-    ai: 恢复测试前登录状态
+    ai: 核对原钱包、设置恢复和最终余额
     expect:
       - type: sitCheck
-        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        text: 仍为原登录，免密状态已恢复，余额符合本笔消费结果

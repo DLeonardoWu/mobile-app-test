@@ -1,6 +1,6 @@
 schemaVersion: "1.0"
 id: CASE-005
-title: 实名账号挂失 · 账号及挂失范围
+title: 新号联合挂失、拦截登录及依次解挂（实名另验）
 app: cn.gov.pbc.dcep
 tags:
   - target
@@ -12,7 +12,7 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。仅选择挂失范围，不确认挂失或提交验密。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 创建并保留独占新号及零余额浙商四类钱包。通过登录密码挂失账号和钱包，检查登录拦截，依次解挂并恢复原登录。此分支不覆盖实名信息或自然人核身。
     - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 steps:
   - id: home
@@ -20,26 +20,101 @@ steps:
     expect:
       - type: sitCheck
         text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
-  - id: owner
-    ai: 核实本次回归账号与钱包
+  - id: fresh
+    ai: 生成专用新号并核实名下注册页
     expect:
       - type: sitCheck
-        text: 设备、钱包等级、机构、编号及余额符合本条数据要求
-  - id: inspect
-    ai: 从用户保护中心打开账号和钱包挂失
+        text: 号码未见于本地登记，短信和注册须知对应同一号码，未进入存量账号
+  - id: register
+    ai: 按项目约定注册新号并核实空首页
     expect:
       - type: sitCheck
-        text: 实名钱包、当前登录号码及初始未选状态相符
-  - id: exercise
-    ai: 选择账号挂失，检查仅挂失账号和联合挂失选项
+        text: 账号手机号匹配，注册后软钱包为零，尚无钱包卡片
+  - id: bank
+    ai: 展开全部运营机构，选择浙商银行
     expect:
       - type: sitCheck
-        text: 当前号码匹配，挂失范围可区分，退出后仍可登录
-  - id: leave
-    ai: 退出业务页面并核对原钱包
+        text: 钱包手机号掩码正确，浙商银行用户服务协议和个人信息保护政策均可见
+  - id: otp
+    ai: 同意开通并核实同号短信
     expect:
       - type: sitCheck
-        text: 已回到同一钱包，余额与操作前一致
+        text: 短信对象与新号一致，进入首次设置支付密码页面
+  - id: open
+    ai: 设置两次支付密码，核实开通结果
+    expect:
+      - type: sitCheck
+        text: 出现开通成功，文案明确为浙商银行匿名钱包
+  - id: wallet
+    ai: 核对首页和钱包管理信息
+    expect:
+      - type: sitCheck
+        text: 浙商银行匿名钱包、零余额、完整钱包编号与首页掩码一致
+  - id: list
+    ai: 重进软钱包列表核对唯一钱包
+    expect:
+      - type: sitCheck
+        text: 仅一个钱包，机构与编号一致，已在首页展示
+  - id: account
+    ai: 核实专用账号与手机号掩码
+    expect:
+      - type: sitCheck
+        text: 使用可恢复的专用四类钱包，确认初始余额为零，并记录原名称
+  - id: scope
+    ai: 核对本人账号及挂失范围
+    expect:
+      - type: sitCheck
+        text: 用户保护中心显示专用号码，所选范围为挂失账号和钱包
+  - id: proof
+    ai: 选择登录密码核验身份
+    expect:
+      - type: sitCheck
+        text: 明确使用登录密码分支，非钱包支付密码，核实待挂失账号
+  - id: loss
+    ai: 确认挂失并核实自动退出
+    expect:
+      - type: sitCheck
+        text: 回到登录页，出现账号已挂失提示
+  - id: intercept
+    ai: 同号登录并核实拦截
+    expect:
+      - type: sitCheck
+        text: 提示当前账号已挂失，无法到达首页，提供解除挂失入口
+  - id: unlock
+    ai: 核对同一号码并完成短信验证
+    expect:
+      - type: sitCheck
+        text: 验证对象与专用号一致，进入账号解挂身份验证
+  - id: resume
+    ai: 用登录密码确认账号解挂
+    expect:
+      - type: sitCheck
+        text: 解除挂失成功，回到登录入口
+  - id: cooldown
+    ai: 等待解挂短信倒计时后核对登录页
+    expect:
+      - type: sitCheck
+        text: 间隔已满足，仍在同一专用号的登录入口，等待期间未重复发码
+  - id: hidden
+    ai: 同号重新登录，核对钱包仍挂失
+    expect:
+      - type: sitCheck
+        text: 同号已能登录，首页无可用钱包。原钱包仍在未在首页展示分组且标记已挂失
+  - id: release
+    ai: 核实解挂钱包及同号验证对象
+    expect:
+      - type: sitCheck
+        text: 解挂页的机构、编号和手机号掩码与原钱包一致
+  - id: sms
+    ai: 按页面完成同号短信和钱包身份校验
+    expect:
+      - type: sitCheck
+        text: 原手机号验证成功，钱包回到已在首页展示分组，已挂失标志消失
+  - id: reset
+    ai: 重进软钱包列表及首页复查
+    expect:
+      - type: sitCheck
+        text: 已核对登录账号、原钱包编号、名称、余额及展示状态
   - id: return
     ai: 恢复测试前登录状态
     expect:

@@ -1,37 +1,52 @@
 id: CASE-143
 app: cn.gov.pbc.dcep
-title: 退款 11 · 退回时限与原路退回规则
+title: 专属红包到期退款 · 留单 24 小时 · 1 元
 intent_steps:
   - stepId: home
-    intent: 确认 SIT 设备与浙商银行钱包
+    intent: 核对当前登录及钱包
     assertions:
       - fact: sit_check
-        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        value: 浙商银行登记测试钱包，编号、等级和余额可见
   - stepId: owner
-    intent: 核实本次回归账号与钱包
+    intent: 检查本次发放方及收款测试号
     assertions:
       - fact: sit_check
-        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
-  - stepId: inspect
-    intent: 对照专属红包和群红包的未领取提示
+        value: 本行 6848 → 5486，余额足额，本条尚未使用本次授权
+  - stepId: entry
+    intent: 进入发红包，核实专属红包页签
     assertions:
       - fact: sit_check
-        value: 两种现金红包均提示未领取将在 24 小时后退回
+        value: 指定手机号入口，未填金额和联系人
+  - stepId: amount
+    intent: 填写登记手机号和 1.00 元
+    assertions:
+      - fact: sit_check
+        value: 完整手机号、单个金额、合计金额均匹配
+  - stepId: verify
+    intent: 核实本次专属红包待支付订单
+    assertions:
+      - fact: sit_check
+        value: 本人浙商银行钱包，余额支付 1.00 元，未选择银行卡
   - stepId: exercise
-    intent: 查看使用规则，核实发放渠道、领取期限和退款去向
+    intent: 支付一次，核实发放结果
     assertions:
       - fact: sit_check
-        value: 现金红包 24 小时内可领取，超期未领金额原路退至付款钱包
-  - stepId: leave
-    intent: 退出业务页面并核对原钱包
+        value: 发放结果成功且付款余额减少一元
+  - stepId: proof
+    intent: 核实本次红包发放支出
     assertions:
       - fact: sit_check
-        value: 已回到同一钱包，余额与操作前一致
+        value: 本次时间、金额、余额及凭证匹配
+  - stepId: refund
+    intent: 保留本笔不领取，发放满 24 小时后核对原路退回
+    assertions:
+      - fact: sit_check
+        value: 原红包状态为超时未领取，原付款钱包有对应退款记录、金额和余额回升证据
   - stepId: return
-    intent: 恢复测试前登录状态
+    intent: 复核原登录及余额
     assertions:
       - fact: sit_check
-        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        value: 原登录钱包和最终余额与交易状态一致
 assertions: []
 preconditions:
   app:
@@ -39,8 +54,7 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。比对专属红包、群红包的退回时限与应用规则。未发放红包，未触发退款 11 或核验入账。
-      仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 仅发 1.00 元给 5486，禁止领取或再次发放。核实支出后暂停，满 24 小时后只查原单退回与付款钱包入账。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 observations: []
 schemaVersion: 2

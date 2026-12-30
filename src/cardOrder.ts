@@ -25,11 +25,21 @@ export function emptyCardPage(u:SitDevice) {
   return u.focus.endsWith('H5Activity')&&u.has('银行卡管理','返回')&&u.all('返回').length===1&&
     u.nodes.every(n=>!n.label||n.label==='银行卡管理'||n.label==='返回');
 }
+// 未绑卡页有同名标题和按钮。只允许 052 从已核实的空卡页查看协议。
+export function unboundCardPage(u:SitDevice){
+  const title='绑定银行卡',hint='支持多家常用银行，随用随充更方便';
+  if(!u.focus.endsWith('H5Activity')||!u.has('银行卡管理','返回',hint)||u.all('返回').length!==1||
+    u.nodes.some(n=>n.label&&!['银行卡管理','返回',title,hint].includes(n.label)))return false;
+  const hits=u.all(title);
+  return hits.length===2&&hits.some(n=>n.attrs.class==='android.widget.TextView'&&n.attrs.clickable==='false')&&
+    hits.some(n=>n.attrs.class==='android.widget.Button'&&n.attrs.clickable==='true'&&n.attrs.enabled!=='false');
+}
 export async function openCards(s:Session) {
   const u=s.ui;
+  const ready=()=>cardListPage(u)||s.id==='CASE-052'&&unboundCardPage(u);
   await u.openBack(s.target);
   await u.tap('银行卡管理','更多功能',2100);
-  for(let i=0;i<4&&!cardListPage(u);i++)await u.refresh(800);
+  for(let i=0;i<(s.id==='CASE-144'?9:4)&&!ready();i++)await u.refresh(800);
   if(emptyCardPage(u)){
     // 只有从未操作过的空白列表才重新进一次，任何排序或开关动作都不重放。
     guard(!s.changed,'卡序变化后不自动重开列表');
@@ -37,9 +47,9 @@ export async function openCards(s:Session) {
     guard(u.one('#main_back_iv_top_logo').label==='浙商银行'&&
       walletMatches(s.target.fields.walletId,u.one('~钱包编号').label),'空白列表返回后钱包身份不符');
     await u.tap('银行卡管理','更多功能',2450);
-    await u.until(()=>cardListPage(u),'重进银行卡管理后仍未显示卡片',4);
+    await u.until(ready,'重进银行卡管理后仍未显示卡片',4);
   }
-  guard(cardListPage(u),'未确认本行银行卡管理页及唯一绑定入口');
+  guard(ready(),'未确认本行银行卡管理页及唯一绑定入口');
 }
 function cards(s:Session) {
   const u=s.ui;
@@ -78,7 +88,7 @@ async function enter(s:Session,pair:string) {
   await u.until(()=>u.has(tips)&&u.all('#tv_card_tail').length===2,'未见可拖动的双卡扣款顺序',5);
   return orderState(u,pair).order;
 }
-async function backToCards(u:SitDevice) {
+export async function backToCards(u:SitDevice) {
   if(u.has(title,tips))await u.back(title);
   await u.wait(menu);
   if(u.has(title,'取消')&&cardListPage(u))await u.tap('取消',menu);
@@ -115,10 +125,19 @@ async function drag(u:SitDevice,pair:string,from:string,to:string) {
   for(let poll=0;poll<2&&orderState(u,pair).order===from;poll++)await u.refresh(680);
   check(orderState(u,pair).order===to,'拖动后次序没有按预期调换');
 }
-export async function cardOrder(s:Session) {
+// 原单失败后的现场恢复也走相同的顺位校验。只在两张原卡的位置恰好颠倒时拖动一次。
+export async function restoreOrder(s:Session,pair:string,before:string){
+  const u=s.ui,after=before.split(',').reverse().join();
+  const state=orderState(u,pair).order;
+  guard(state===after||state===before,'现场卡序不可确认，未继续拖动');
+  if(state===after)await drag(u,pair,after,before);
+  check(await persisted(s,pair,before),'未确认两张卡原顺序已恢复');
+  s.changed=false;
+}
+export async function cardOrder(s:Session,pay?:(order:string)=>Promise<void>) {
   const u=s.ui;
   let pair='',before='',after='';
-  await s.stage('owner',async()=>{
+  if(!pay)await s.stage('owner',async()=>{
     if(s.origin!==s.target){
       s.journal.begin(s.runId,s.id,'SWITCH');
       await u.logout(s.origin);await u.login(s.target);
@@ -141,16 +160,22 @@ export async function cardOrder(s:Session) {
       await drag(u,pair,before,after);
     });
     await s.stage('check',async()=>check(await persisted(s,pair,after),'退出并重进后未保留新顺序'));
+    if(pay){
+      await backToCards(u);
+      guard(cards(s)===pair,'付款前卡集合不符');
+      await u.tap('返回',menu,1250);await u.front();u.expectHome(s.target,s.targetBalance);
+      await pay(after);
+    }
   }finally{
     if(s.changed)await s.stage('reset',async()=>{
       u.read();
+      if(pay&&u.has('#ll_pay_and_collect')){
+        u.expectHome(s.target,s.targetBalance);await openCards(s);
+        guard(cards(s)===pair,'付款后双卡集合不符');
+      }
       if(!u.has(tips)&&u.has(menu))await enter(s,pair);
-      const state=orderState(u,pair).order;
-      guard(state===after||state===before,'现场卡序不可确认，未继续拖动');
-      if(state===after)await drag(u,pair,after,before);
-      check(await persisted(s,pair,before),'未确认两张卡原顺序已恢复');
-      s.changed=false;
-      s.evidence+='两张卡均在原位置，未发起扣款。';
+      await restoreOrder(s,pair,before);
+      s.evidence+=pay?'已核对原顺位和两张卡的授权状态。':'两张卡均在原位置，未发起扣款。';
     });
     if(!s.changed&&!pair&&emptyCardPage(u)){
       await u.tap('返回','银行卡管理',1300);await u.front();u.expectHome(s.target,s.targetBalance);

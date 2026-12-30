@@ -33,10 +33,25 @@ export function movementDetail(labels:string[],f:Fields){
   check((text.includes('交易成功')||f.kind.startsWith('转钱包')&&text.includes('转钱包成功'))&&
     text.some(v=>v.startsWith(f.kind))&&text.includes(direction(f)+f.amount+'元')&&
     text.includes('余额'+f.after+'元')&&labels.includes(f.occurredAt),'同单流水状态、收支方向、金额、余额或时间不一致');
+  if(f.caseId==='CASE-124-CROSS'){
+    const local=text.some((t,i)=>t==='收款钱包'?text[i+1]?.startsWith('浙商银行'):/^收款钱包[：:]?浙商银行/.test(t));
+    check(!local&&!text.some(t=>/未实名|匿名钱包/.test(t)),
+      '收款方显示为非实名或浙商银行钱包，与他行实名收款条件冲突');
+  }
   if(f.cardTail)guard(text.some(t=>/银行|卡|Visa|Mastercard/i.test(t)&&t.replace(/\D/g,'').endsWith(f.cardTail)),
     '收支凭证未匹配当前银行卡尾号');
   if(f.peerWallet){
     const peer=f.peerWallet,mask=peer.slice(0,4)+'********'+peer.slice(-4);
+    if(f.caseId==='CASE-124-CROSS'){
+      const payee=text.flatMap((t,i)=>{
+        const m=t.match(/^收款(?:方)?钱包编号[：:]?(.*)$/);
+        return m?[(m[1]||text[i+1]||'').replace('8个星号','********')]:[];
+      });
+      guard(payee.length===1&&/^\d{4}(?:\d{8}|\*{8})\d{4}$/.test(payee[0]),
+        '未能唯一识别收款钱包编号，不能用付款方、附言或其他位置的编号代替');
+      check(payee[0]===peer||payee[0]===mask,'收款钱包编号与转出原单不符');
+      return;
+    }
     guard(text.some(t=>t===peer||t.replace(/8个星号/g,'*'.repeat(8))===mask||
       t==='收款钱包编号'+mask||t==='付款钱包编号'+mask),'收支凭证未匹配对端钱包');
   }
@@ -71,7 +86,8 @@ const movement:Scenario={
       await leavePurchase(u);await u.front();await u.waitFront(s.target);u.expectHome(s.target,s.targetBalance);
       await locate(s,row);
     }
-    s.evidence='本行设备信息与登记的'+bill.length+'笔收支一致。验密、渠道和对端仅核对历史凭证，未重新发起。';
+    const scope=s.id==='CASE-124-CROSS'?'已核对'+bill.map(row=>row.lookup).join('、')+'转钱。':'';
+    s.evidence=scope+'本行设备信息与登记的'+bill.length+'笔收支一致。验密、渠道和对端仅核对历史凭证，未重新发起。';
   }
 };
 export const movementScenarios:Record<string,Scenario>=Object.fromEntries(Object.keys(movementRules).map(id=>[id,movement]));

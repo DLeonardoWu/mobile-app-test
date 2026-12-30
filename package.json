@@ -8,9 +8,12 @@
     "node": ">=22.15.0"
   },
   "scripts": {
+    "references:bench": "node --experimental-strip-types scripts/bench-references.mjs",
     "targets:check": "node --experimental-strip-types scripts/check-targets.mjs",
     "sit:evidence": "node --experimental-strip-types scripts/check-sit-evidence.mjs",
     "receipts": "node --experimental-strip-types scripts/receipt-intake.mjs",
+    "audit:evidence": "node --experimental-strip-types scripts/audit-replay-evidence.mjs",
+    "audit:business": "node --experimental-strip-types scripts/audit-business.mjs",
     "coverage:report": "node --experimental-strip-types scripts/report-coverage.mjs",
     "doctor": "node --experimental-strip-types src/cli.ts doctor",
     "test": "node --experimental-strip-types scripts/test.mjs",

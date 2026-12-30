@@ -22,7 +22,7 @@ export function issueCmd(args: string[], json: boolean): number {
     const confidence = (getOpt(args, '--confidence') ?? 'confirmed') as 'confirmed' | 'observed';
     const scopes = (getOpt(args, '--scope') ?? 'global').split(',').map((s) => s.trim()).filter(Boolean);
     if (!app || !id || !symptom || !workaround) {
-      console.error('用法: mtest issue add --app <pkg> --id <slug> --category <...> --symptom "<现象>" --workaround "<解法>" [--scope global,page:home,flow:X] [--confidence confirmed|observed]');
+      console.error('用法: mtest issue add --app <pkg> --id <slug> --category <...> --symptom "<现象>" --workaround "<解法>" [--scope rule:phone,page:home,flow:X,kb:pwd] [--confidence confirmed|observed]');
       return EXIT.USAGE;
     }
     const issue: KnownIssue = { id, category, symptom, workaround, confidence, date: new Date().toISOString().slice(0, 10), scopes };
@@ -33,7 +33,7 @@ export function issueCmd(args: string[], json: boolean): number {
   }
   if (sub === 'list') {
     if (!app) {
-      console.error('用法: mtest issue list --app <pkg> [--scope page:X|flow:Y|global]');
+      console.error('用法: mtest issue list --app <pkg> [--scope rule:X|page:X|flow:Y|kb:Z|global]');
       return EXIT.USAGE;
     }
     const scope = getOpt(args, '--scope');

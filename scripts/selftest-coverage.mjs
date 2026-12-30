@@ -1,15 +1,35 @@
 import assert from 'node:assert/strict';
 import {blockerGroup,failureGroup} from '../src/caseReports.ts';
 assert.equal(failureGroup('步骤断言未通过：text_visible=钱包快付服务协议'),'快付协议入口未找到');
+assert.equal(failureGroup('快付协议正文检查失败，标题为浙商银行快付授权协议，正文却为《浙商银行浙银普惠用户隐私政策》'),'快付协议正文错配');
 assert.equal(failureGroup('协议正文检查未通过，已取消并复核卡列表'),'协议正文未读到');
 assert.equal(failureGroup('测试数据（未读到指定标题，正文候选 0 字）'),'协议正文未读到');
 assert.equal(failureGroup('test-sensitive-value'),'其他待核实');
 assert.equal(failureGroup(null),'其他待核实');
 import { buildCoverage } from '../src/coverage.ts';
-import { checkField, checkPeriod, validPeriod } from '../src/fields.ts';
+import {businessAudit} from '../src/businessAudit.ts';
+import {reviewPlan} from '../src/reviewPlan.ts';
+import {readFileSync as readAuditFile} from 'node:fs';
+{
+  const catalog=JSON.parse(readAuditFile(new URL('../assets/apps/cn.gov.pbc.dcep/catalog.json',import.meta.url),'utf8'));
+  const audited=reviewPlan.batches.filter((b,i)=>i<3||i>=6).flatMap(b=>b.ids);
+  assert.equal(new Set(audited).size,254);
+  for(const id of audited){
+    const n=Number(id.split('-')[1]),target=catalog.items.find(i=>i.number===n);
+    const review=businessAudit(id,target.steps.length);
+    assert.ok(review&&review.scope!=='映射待更新'&&review.gap,id);
+    assert.equal(review.steps.length,target.steps.length,id);
+  }
+  for(const id of reviewPlan.batches.slice(3,6).flatMap(b=>b.ids))assert.equal(businessAudit(id,4),undefined,id);
+  assert.equal(businessAudit('CASE-121-C2C',8).scope,'映射待更新');
+  assert.equal(businessAudit('CASE-121-C2C',9).steps[5],'未覆盖');
+  assert.equal(businessAudit('CASE-135',4).steps[3],'对应脚本第 9 步');
+  assert.equal(businessAudit('CASE-124-CROSS',9).scope,'主动支付');
+}
+import { checkField, checkPeriod, validPeriod, identityMatches } from '../src/fields.ts';
 import { validateCase } from '../src/validate.ts';
 import { dailyActivity } from '../src/panel.ts';
-import { missingQuickAgreement, documentStatus, readableDocument, runReplay } from '../src/replayRun.ts';
+import { documentStatus, readableDocument, runReplay } from '../src/replayRun.ts';
 import { toFlowAsset } from '../src/commands/asset.ts';
 import { saveFlow } from '../src/assetlib.ts';
 import { toAssertion } from '../src/preflight.ts';
@@ -67,7 +87,11 @@ const review = {sha256:'abc',date:'2026-12-15',conflicts:{2:'脚本不符'},
   findings:[{ids:'1-2,3',category:'示例',status:'部分验证',note:'缺少对账'}]};
 const catalog = {sha256:'abc',items};
 const result = buildCoverage(catalog,review,['CASE-001','CASE-002','SMOKE-NAV'].map(id=>({id,replayErrors:[],lastResult:'pass'})));
-assert.equal(result.ready,1);
+assert.equal(result.ready,0);
+assert.equal(result.rows[0].queue,'skipped');
+assert.match(result.rows[0].preflight,/升级.*人脸核验/);
+assert.equal(result.rows[2].queue,'temp');
+assert.equal(result.rows[0].canRun,false);
 assert.equal(result.latest,undefined);
 const batch = checked => buildCoverage(catalog,{...review,latest:{round:7,checked}},[]);
 assert.equal(batch([1,3]).latest.total,2);
@@ -123,6 +147,16 @@ assert.deepEqual(dailyActivity([
   {caseId:'b',time:'2026-12-15T01:00:00Z'},{caseId:'b',time:'2026-12-15T02:10:00Z'}
 ],new Date('2026-12-15T05:00:00Z')),{date:'2026-12-15',runs:3,cases:2,first:1});
 assert.ok(checkField(['姓名,星号,丁'],'姓名','maskedName'));
+{
+  const texts=['姓名,2个星号,甲','证件类型,居民身份证','证件号码,123,12个星号,456,'];
+  const doc='123'+'0'.repeat(12)+'456';
+  assert.ok(identityMatches(texts,'测试甲',doc));
+  for(const [name,card] of [['测试乙',doc],['测甲',doc],['测试甲',doc.replace('123','124')],['测试甲',doc.replace('456','457')]]){
+    assert.equal(identityMatches(texts,name,card),false);
+  }
+  assert.equal(identityMatches([...texts,texts[0]],'测试甲',doc),false);
+  assert.equal(identityMatches(texts.with(1,'证件类型,其他'),'测试甲',doc),false);
+}
 assert.ok(!checkField(['姓名,星号,甲丁'],'姓名','maskedName'));
 assert.ok(!checkField(['姓名,甲丁'],'姓名','maskedName'));
 {
@@ -291,11 +325,6 @@ for(const [n,event] of ['消费','退货','充值','二次退卡','注销','退�
   list[1].verified=false;
   assert.match(merchantEvidence(id,list),/缺少已核实/);
 }
-const quickList=['浙商银行数字人民币钱包用户服务协议','浙商银行数字人民币钱包个人信息保护政策','取消'];
-assert.ok(missingQuickAgreement(quickList));
-assert.ok(!missingQuickAgreement([...quickList,'钱包快付服务协议']));
-assert.ok(!missingQuickAgreement([...quickList,'同意并开通']));
-assert.ok(!missingQuickAgreement(quickList.slice(1)));
 const heading = '钱包用户服务协议';
 assert.deepEqual(documentStatus(['返回',''],heading),{ok:false,detail:'未读到指定标题，正文候选 0 字'});
 assert.equal(documentStatus([heading,'无法显示网页'],heading).ok,false);
@@ -303,6 +332,16 @@ assert.ok(!documentStatus(['可以识别的长句子。'.repeat(16)],heading).ok
 assert.ok(!readableDocument([heading,heading,'返回'],heading));
 assert.ok(readableDocument([heading,'测试正文。'.repeat(20)],heading));
 assert.ok(!readableDocument(['无关页面','测试正文。'.repeat(20)],heading));
+{
+  const title='小额免密支付服务协议及风险提示',body='测试正文。'.repeat(20);
+  assert.ok(readableDocument(['小额免密服务协议','风险提示',body],title));
+  assert.ok(readableDocument([title,body,'风险提示','请妥善保管手机。'],title));
+  assert.ok(!readableDocument([title,body],title));
+  assert.ok(!readableDocument(['小额免密服务协议',body,'风险提示'],title));
+  assert.ok(!readableDocument(['小额免密服务协议',body],title));
+  assert.ok(!readableDocument(['小额免密','风险提示',body],title));
+  assert.ok(!readableDocument([title],title));
+}
 const asOf = new Date('2026-01-14T16:00:00Z');
 for (const [key,title,first,last] of [
   ['上月','2025年12月','2025年12月1日','2025年12月31日'],

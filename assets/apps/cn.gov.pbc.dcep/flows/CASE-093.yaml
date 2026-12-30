@@ -1,6 +1,6 @@
 id: CASE-093
 app: cn.gov.pbc.dcep
-title: 交易疑问 · 核对反馈类别与订单归属
+title: 交易疑问 · 实际提交测试反馈并核实回执
 intent_steps:
   - stepId: home
     intent: 确认 SIT 设备与浙商银行钱包
@@ -8,20 +8,25 @@ intent_steps:
       - fact: sit_check
         value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
   - stepId: owner
-    intent: 核实本次回归账号与钱包
+    intent: 核对当前钱包及所需历史凭证
     assertions:
       - fact: sit_check
-        value: 设备、钱包等级、机构、编号及余额符合本条数据要求
+        value: 已核实本行钱包归属和本条所需的唯一业务凭证
   - stepId: inspect
-    intent: 打开一笔成功的充钱包收入并核实凭证
+    intent: 核实已核账的一分商户订单并找到对此订单有疑问
     assertions:
       - fact: sit_check
-        value: 成功状态、方向、凭证及疑问入口均可读
+        value: 付款钱包、商户、金额及原凭证相符，疑问入口可用
   - stepId: exercise
-    intent: 打开反馈核对运营机构和问题类别，返回同一订单
+    intent: 从订单进入反馈，核对关联钱包并填写测试说明
     assertions:
       - fact: sit_check
-        value: 本行反馈表单可达，类别可用，退出后仍为原凭证
+        value: 类别为其他、正文已回读，无附件和联系方式
+  - stepId: submit
+    intent: 提交一次反馈，检查受理回执
+    assertions:
+      - fact: sit_check
+        value: 同一笔测试订单的反馈明确提交成功
   - stepId: leave
     intent: 退出业务页面并核对原钱包
     assertions:
@@ -39,7 +44,7 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。仅查看问题反馈，不填写联系方式、不提交工单。 仅在已核实的浙商银行测试钱包执行，必要时切换测试账号并恢复。
+    - 限定范围。从 6848 最新一笔 016 已核账 POS 测试订单提交一次“其他”反馈，注明 SIT 测试无需处理，不附图和联系方式。提交后不可撤回，不重复发送。 仅核对当前已登录的浙商银行测试钱包，不切换账号。
     - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 observations: []
 schemaVersion: 2

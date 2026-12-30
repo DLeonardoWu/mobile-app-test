@@ -1,36 +1,62 @@
 schemaVersion: "1.0"
 id: DCEP-LOGIN-002
-title: 数字人民币登录（含安全键盘盲点密码）
+title: 手机号登录 · 短信和登录密码验证
 app: cn.gov.pbc.dcep
+tags:
+  - target
+  - single-web
+  - sit-restore
 preconditions:
-  app: { state: fresh }
-  data:
-    phone: "@dcep-primary-account.phone"
-    smsCode: "@dcep-sms-code.code"
-    loginPwd: "@dcep-primary-account.loginPwd"
-    keyboard: "@dcep-keyboard-login.table"
+  app:
+    state: keep
+    version: 1.6.0.4239
+  requirements:
+    - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
+    - 本次独立退出当前已核实的浙商银行测试账号，再用同一号码登录。核对短信和登录密码验证结果。不操作支付密码。
+    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 steps:
+  - id: home
+    ai: 确认 SIT 设备与浙商银行钱包
+    expect:
+      - type: sitCheck
+        text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+  - id: exit
+    ai: 退出原账号，核对手机号登录页
+    expect:
+      - type: sitCheck
+        text: 回到手机号登录入口，须重新验证
   - id: phone
-    ai: 输入手机号
+    ai: 输入本次账号的手机号
     expect:
-      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/common_view_decp_account_et" }
+      - type: sitCheck
+        text: 完整回读与原账号一致
   - id: agree
-    ai: 勾选用户协议
+    ai: 核对并勾选登录协议
     expect:
-      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/cb_pre_chk_agree" }
-  - id: login
-    ai: 点击验证并登录
+      - type: sitCheck
+        text: 手机号仍一致且协议已勾选
+  - id: sms
+    ai: 点击验证并登录，核对短信接收对象
     expect:
-      - { type: textVisible, text: "请输入验证码" }
-  - id: captcha
-    ai: 输入验证码
+      - type: sitCheck
+        text: 同号短信验证页、空输入框及有效倒计时均已核实
+  - id: code
+    ai: 提交本次短信验证码并核对登录验密对象
     expect:
-      - { type: textVisible, text: "验证登录密码" }
-  - id: pwd
-    ai: 盲点输入登录密码
+      - type: sitCheck
+        text: 进入同一手机号的登录密码页，输入栏为空
+  - id: password
+    ai: 输入并提交登录密码
     expect:
-      - { type: elementPresent, id: "cn.gov.pbc.dcep:id/verifyLoginPwd" }
-  - id: submit
-    ai: 点击提交
+      - type: sitCheck
+        text: 校验登录密码输入长度，登录后原钱包编号、等级与余额匹配
+  - id: me
+    ai: 进入我的核对手机号
     expect:
-      - { type: activityEquals, activity: "MainActivity" }
+      - type: sitCheck
+        text: 登录手机号与本次原账号一致
+  - id: return
+    ai: 恢复测试前登录状态
+    expect:
+      - type: sitCheck
+        text: 登录账号、钱包编号、首页名称和余额与本次开始时一致

@@ -16,8 +16,8 @@ process.once('message',async (id:string)=>{
     const serial=devices[0].serial;
     const result=await withDevice(serial,async()=>{
       requireDesk(!existsSync(pendingRestore()),'存在未恢复的 SIT 任务，请先处理。');
-      const {plan,hash}=compile(job.recipe);
-      requireDesk(hash===job.hash,'计划已变化，请重新质检。');
+      const {plan,hash,preview}=compile(job.recipe);
+      requireDesk(hash===job.hash&&preview.knowledge.version===job.version,'计划已变化，请重新质检。');
       const u=new SitDevice(serial);
       u.verify();
       const actor=u.uniqueWallet(),balance=u.balance();
@@ -25,7 +25,7 @@ process.once('message',async (id:string)=>{
       requireDesk(job.recipe.level==='不限'||actor.fields.walletLevel===job.recipe.level,'登录钱包等级不符，请核对用例条件。');
       if(actor.fields.balance)requireDesk(cents(actor.fields.balance)===balance,'当前余额与登记不一致，请先核实数据。');
       return await runPlannedReplay(sitApp,job.caseId,serial,plan,{
-        noInput:true,sediment:false,screenshotsOnly:true,
+        knowledge:preview.knowledge,noInput:true,sediment:false,screenshotsOnly:true,
         onStep(runId,index,intent){job.runId=runId;job.step=index+1;job.feedback=intent;saveJob(job);},
         verifyEnd:async()=>{await u.refresh(200);u.expectHome(actor,balance);}
       });

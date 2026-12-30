@@ -20,6 +20,20 @@ const {saveKb}=await import('../src/kb.ts');
 const {planReplay}=await import('../src/replay.ts');
 const {checkReplay}=await import('../src/preflight.ts');
 const serial='fixture';
+{
+  // 窗口切换时只重读空焦点，禁止在其他应用读取或重放操作。
+  const u=Object.create(SitDevice.prototype);
+  let snaps=0,calls=0;
+  u.focus=sitApp+'/MainActivity';
+  u.ctx={invalidate(){},activity:()=>calls++?sitApp+'/PreLoginActivity':''};
+  u.fastSnapshot=async()=>{snaps++;return '<hierarchy/>';};
+  await u.refresh(0);
+  assert.equal(u.focus,sitApp+'/PreLoginActivity');
+  assert.equal(snaps,1);
+  u.ctx.activity=()=>'other.app/OtherActivity';
+  await assert.rejects(u.refresh(0),/目标应用不在前台/);
+  assert.equal(snaps,1);
+}
 const data={version:'2.0',conventions:{smsCode:'813579',loginPwd:'fixture1',payPwd:'654321'},items:[
   {app:'*',id:'device',kind:'device',env:'sit',verified:true,fields:{model:'V2133A',screen:sitScreen,serial}},
   {id:'double',kind:'account',env:'sit',verified:true,app:sitApp,fields:{walletId:'2000000000000002',walletLevel:'二类',
@@ -29,9 +43,13 @@ const data={version:'2.0',conventions:{smsCode:'813579',loginPwd:'fixture1',payP
   {id:'sit-round6-01',kind:'account',env:'sit',verified:true,app:sitApp,fields:{walletId:'1000000000000001',walletLevel:'四类',
     bank:'浙商银行',walletState:'正常',phone:'10000000000',loginPwd:'fixture1',payPwd:'654321'}}
 ]};
+for(const [id,tail] of [['sit-yujianping','6848'],['sit-huangpeng','6962']]){
+  data.items.push({id,kind:'account',env:'sit',app:sitApp,verified:true,fields:{walletId:'020100000000'+tail,
+    walletLevel:'二类',bank:'浙商银行',phone:'1000000'+tail,boundCardCount:'1',autoTopupCount:'1',cardNo:'1234567890123456',balance:'1.00',loginPwd:'fixture1',payPwd:'654321'}});
+}
 writeFileSync(file,stringify(data));
 {
-  const {loadRun,finishRun}=await import('../src/record.ts');
+  const {loadRun,finishRun,runDir}=await import('../src/record.ts');
   for(const [capture,truncated] of [[true,0],[true,1],[true,2],[false,0]]){
     const job=new Session('CASE-002',serial,{batchId:'batch-test-shots',capture});
     const u=job.ui;
@@ -49,6 +67,30 @@ writeFileSync(file,stringify(data));
     await job.stage('leave',async()=>{});
     const [sms,pin,exit]=loadRun(job.runId).steps;
     assert.equal(!!sms.shot,capture);
+    if(capture && !truncated){
+      const eventJob=new Session('CASE-388',serial,{batchId:'batch-test-shots',capture});
+      const raw=readFileSync(join(runDir(job.runId),sms.shot));
+      const copy=Buffer.from(raw);
+      await eventJob.stage('negative',async()=>{
+        eventJob.captureVerifiedFrame('错误验证码提示',raw);
+        raw.fill(0);
+      },true);
+      const [saved]=loadRun(eventJob.runId).steps;
+      assert.match(saved.note,/截图为「错误验证码提示」/);
+      assert.deepEqual(readFileSync(join(runDir(eventJob.runId),saved.shot)),copy);
+      finishRun(eventJob.runId,'pass');
+      const qr=new Session('CASE-128',serial,{batchId:'batch-test-shots',capture});
+      qr.ui.focus=sitApp+'/MainActivity';
+      qr.ui.nodes=[{id:'main_iv_collect_qr_code',label:'收款二维码',attrs:{}}];
+      await qr.stage('amount',async()=>qr.captureVerifiedFrame('已遮挡',copy));
+      await assert.rejects(qr.stage('switch',async()=>{throw new SitStop('未确认相册原图');}));
+      qr.ui.focus='com.android.providers.media.module/PhotoPickerGetContentActivity';
+      await assert.rejects(qr.stage('scan',async()=>{throw new SitStop('相册发生变化');}));
+      const [amount,aborted,album]=loadRun(qr.runId).steps;
+      assert.deepEqual(readFileSync(join(runDir(qr.runId),amount.shot)),copy);
+      assert.ok(!aborted.shot&&!album.shot);
+      finishRun(qr.runId,'blocked');
+    }
     assert.equal(!!pin.shot,capture);
     assert.equal(!!pin.shotFallback,capture&&truncated===2);
     if(capture)assert.match(pin.note,truncated===2?/截图为「选择验证方式」。输入钱包支付密码未取到画面/:/截图为「输入钱包支付密码」/);
@@ -56,27 +98,51 @@ writeFileSync(file,stringify(data));
     assert.ok(!exit.shot);
     assert.match(exit.shotReason,capture?/未确认目标应用/:/已关闭截图/);
     finishRun(job.runId,'pass');
+    const change=new Session('CASE-072-PAY',serial,{batchId:'batch-test-shots',capture});
+    change.ui.ctx.activity=()=>change.ui.focus;
+    await change.stage('exercise',async()=>{
+      change.ui.focus=sitApp+'/.VerifyPwdActivity';
+      writeFileSync(process.env.MTEST_MOCK_STATE,JSON.stringify({truncatedShots:truncated}));
+      change.captureCheckpoint('设置新支付密码页');
+      change.ui.focus=sitApp+'/.MainActivity';
+      change.captureExitIfMissing('取消后首页');
+    },true);
+    const [frame]=loadRun(change.runId).steps;
+    assert.equal(!!frame.shot,capture);
+    assert.equal(!!frame.shotFallback,capture&&truncated===2);
+    if(capture)assert.match(frame.note,truncated===2?/截图为「取消后首页」。设置新支付密码页未取到画面/:/截图为「设置新支付密码页」/);
+    finishRun(change.runId,'pass');
   }
 }
 for(const name of ['pwd','login','login-num','amount'])saveKb({app:sitApp,name,screen:sitScreen,keys:{}});
 const {independent,independentCase}=await import('../src/independentPlan.ts');
 const {scenarios}=await import('../src/independentRun.ts');
+const {livePlan}=await import('../src/b04Plan.ts');
 const {replayScope,sitSpec}=await import('../src/sitPlan.ts');
-assert.equal(Object.keys(independent).length,193);
+assert.equal(Object.keys(independent).length,179);
 assert.deepEqual(Object.keys(independent).sort(),Object.keys(scenarios).sort());
 assert.equal(independentCase('toString'),undefined);
 for(const [id,task] of Object.entries(independent)){
-  assert.equal(replayScope(id),task.limit);
+  assert.equal(replayScope(id),livePlan(id)?.effect??task.limit);
   assert.equal(typeof scenarios[id].inspect,'function');
   assert.equal(typeof scenarios[id].exercise,'function');
   const c=sitSource(id);
-  assert.deepEqual(c.steps.map(s=>s.id),id==='CASE-123'?['home','receiver','owner','inspect','exercise','leave','restore-phone','return']:['home','owner','inspect','exercise','leave','return']);
+  assert.deepEqual(c.steps.map(s=>s.id),livePlan(id)?livePlan(id).steps.map(s=>s[0]):id==='CASE-123'?['home','receiver','owner','inspect','exercise','leave','restore-phone','return']:
+    ['CASE-002','CASE-003'].includes(id)?['home','owner','inspect','exercise','set','login','restore-login','verify-login','leave','return']:
+    ['CASE-093','CASE-195'].includes(id)?['home','owner','inspect','exercise','submit','leave','return']:
+    id==='CASE-082'?['home','owner','inspect','choose-signed','manage-signed','documents','exercise','detail-return','leave','return']:
+    ['home','owner','inspect','exercise','leave','return']);
   assert.equal(c.tags.includes('single-web'),true);
   assert.ok(!c.tags.includes('batch-web'));
   assert.ok(c.preconditions.requirements.includes(sitSpec(sitApp,id).effect));
 }
-const ids=['CASE-063','CASE-065','CASE-070','CASE-052','CASE-067','CASE-069','CASE-137','CASE-138','CASE-012','CASE-084','CASE-085','CASE-388','CASE-060','CASE-061','CASE-015','CASE-016','CASE-017','CASE-021','CASE-022','CASE-031','CASE-132','CASE-133','CASE-134','CASE-135','CASE-136',...Object.keys(independent),'CASE-004','CASE-006','CASE-008'];
-assert.equal(new Set(ids).size,221,'SIT 专用脚本预检应覆盖 221 个不同编号');
+const ids=['DCEP-LOGIN-001','DCEP-LOGIN-002','DCEP-LOGOUT-001','DCEP-REGISTER-001','DCEP-OPEN-WALLET-001','CASE-063','CASE-065','CASE-070','CASE-052','CASE-067','CASE-069','CASE-137','CASE-138','CASE-012','CASE-084','CASE-085','CASE-388','CASE-035','CASE-036','CASE-060','CASE-061','CASE-015','CASE-016','CASE-017','CASE-018','CASE-019','CASE-020','CASE-021','CASE-022','CASE-031','CASE-128','CASE-129','CASE-130','CASE-131','CASE-132','CASE-133','CASE-134','CASE-135','CASE-136',...Object.keys(independent),'CASE-005','CASE-066','CASE-068','CASE-072-PAY','CASE-073','CASE-074','CASE-004','CASE-006','CASE-008'];
+const {businessToken:confirmToken}=await import('../src/limitRetest.ts');
+const posDir=join(process.env.MTEST_ASSETS_DIR,'apps',sitApp);
+mkdirSync(posDir,{recursive:true});
+const fixturePos=parse(readFileSync(new URL('../assets/apps/cn.gov.pbc.dcep/business.yaml',import.meta.url),'utf8')).find(r=>r.id==='merchant-pos');
+writeFileSync(join(posDir,'business.yaml'),stringify([{...fixturePos,appliesTo:undefined,pos:{environment:'sit',merchant:'sit-测试-商户'}}]));
+assert.equal(new Set(ids).size,227,'SIT 专用脚本预检应覆盖 227 个不同编号');
 for(const id of ids){
   const source=sitSource(id);
   // 同时核实工程实际交付的用例及流程，防止生成器自测通过而落盘资产过期。
@@ -89,6 +155,13 @@ for(const id of ids){
   assert.ok(checkReplay(planReplay(sitApp,id)).errors.length);
   const flow=loadFlow(sitApp,id);
   assert.deepEqual(sitErrors(source,flow,serial),[]);
+  if(['CASE-128','CASE-129','CASE-130','CASE-131'].includes(id)){
+    const bad=structuredClone(data);
+    bad.items.find(i=>i.id==='sit-huangpeng').fields.payPwd='';
+    writeFileSync(file,stringify(bad));
+    try{assert.match(sitErrors(source,flow,serial)[0],/相册扫码/);}
+    finally{writeFileSync(file,stringify(data));}
+  }
   assert.ok(sitErrors(source,flow,'different').length);
   const tampered=structuredClone(flow);
   tampered.intent_steps[0].actions=[{type:'tap',target:{text:'提交'}}];
@@ -101,8 +174,10 @@ const plan=(ids,confirmSit=true)=>planBatch({app:sitApp,ids,web:true,retries:0,c
 assert.ok(plan(ids).every(i=>i.status==='blocked'));
 for(const id of ids){
   assert.equal(plan([id],false)[0].status,'blocked');
-  const planned=plan([id])[0];
-  assert.equal(planned.status,'queued',id+' '+(planned.reason??''));
+  if(livePlan(id)||id==='CASE-195')assert.equal(plan([id])[0].status,'blocked');
+  const planned=livePlan(id)||id==='CASE-195'?planBatch({app:sitApp,ids:[id],web:true,retries:0,confirmSit:true,confirmBusiness:confirmToken(id)},serial)[0]:plan([id])[0];
+  if(livePlan(id)?.mode==='smallPay')assert.equal(planBatch({app:sitApp,ids:[id],web:true,retries:0,confirmSit:true,confirmBusiness:id},serial)[0].status,'blocked');
+  assert.equal(planned.status,['CASE-001','CASE-003','CASE-009','CASE-039','CASE-040','CASE-041','CASE-042','CASE-043','CASE-044','CASE-045','CASE-051','CASE-054','CASE-055','CASE-096','CASE-102','CASE-107','CASE-112','CASE-113','CASE-117','CASE-118','CASE-146','CASE-147','CASE-148','CASE-149','CASE-183','CASE-184','CASE-185','CASE-186','CASE-187','CASE-188','CASE-189','CASE-190','CASE-191','CASE-192','CASE-193','CASE-194','CASE-203','CASE-139','CASE-073','CASE-074','CASE-121-C2C','CASE-068',"CASE-023","CASE-037","CASE-038","CASE-062","CASE-075","CASE-076"].includes(id)?'blocked':'queued',id+' '+(planned.reason??''));
 }
 {
   const billSource=sitSource('CASE-183'),billFlow=loadFlow(sitApp,'CASE-183');
@@ -209,7 +284,9 @@ const idLabel=(id,label)=>({id,label,attrs:{},bounds:[0,1,10,10]});
 const target=transientSms.accounts.find(a=>a.id==='sit-round6-01');
 const masks=()=>[idLabel('tv_send_vcode','验证码已发送至100******00'),idLabel('verify_input',''),idLabel('','请输入验证码'),idLabel('tv_notice','54秒后重发验证码')];
 let typed=0;
-transientSms.startLogin=async()=>{transientSms.focus='VerifyCodeActivity';transientSms.nodes=[];};
+transientSms.loginReady=a=>assert.equal(a,target);
+transientSms.fillLoginPhone=transientSms.agreeLogin=async a=>assert.equal(a,target);
+transientSms.requestLogin=async()=>{transientSms.focus='VerifyCodeActivity';transientSms.nodes=[];};
 transientSms.refresh=async()=>{
   if(!typed){transientSms.nodes=masks();return;}
   transientSms.focus='PreLoginActivity';
@@ -219,7 +296,7 @@ transientSms.touch=()=>{};
 transientSms.input=(action,digit)=>{assert.equal(action,'text');assert.equal(digit,data.conventions.smsCode[typed]);typed++;};
 await transientSms.login(target,'blocked');
 assert.equal(typed,6);
-transientSms.startLogin=async()=>{transientSms.focus='VerifyCodeActivity';transientSms.nodes=masks();transientSms.nodes[1].label='0';};
+transientSms.requestLogin=async()=>{transientSms.focus='VerifyCodeActivity';transientSms.nodes=masks();transientSms.nodes[1].label='0';};
 await assert.rejects(transientSms.login(target,'blocked'),/输入状态不一致/);
 assert.equal(typed,6);
 transientSms.nodes=masks();
@@ -229,7 +306,7 @@ transientSms.refresh=async()=>{};
 await assert.rejects(transientSms.waitSmsReady(target.fields.phone),/倒计时/);
 assert.equal(typed,6);
 await assert.rejects(transientSms.login(transientSms.accounts.find(x=>x.id==='payer'),'blocked'),/仅限专用/);
-const {jointSelection,checkIdentity,nextLoginAt,placeholderRow}=await import('../src/accountProtection.ts');
+const {accountLossOption,jointSelection,checkIdentity,nextLoginAt,placeholderRow,lostGroup}=await import('../src/accountProtection.ts');
 const {masked}=await import('../src/sitDevice.ts');
 assert.equal(nextLoginAt(['58 秒后重发验证码'],1000),61000);
 assert.equal(nextLoginAt(['重新发送'],1000),123000);
@@ -237,29 +314,35 @@ const protect=new SitDevice(serial);
 protect.focus='H5Activity';
 const fake=target.fields.phone;
 const uiLabel=label=>({id:'',label,attrs:{enabled:'true'},bounds:[0,1,99,99]});
-// 第二十二批检查临界金额与凭证绑定关系。成功样本不写入测试库或管理台。
 {
-  const {boundaryOrder,checkBoundaryReceipt}=await import('../src/scenarioAccount.ts');
-  const sample={kind:'assertion',app:sitApp,env:'sit',verified:true,
-    fields:{business:'小额免密',source:'checkout',bank:'浙商银行',caseId:'CASE-018',ownerRef:'test',
-      limit:'500.00',amount:'500.01',status:'成功',merchant:'测试商户',voucher:'0000000000000001',auth:'验密'}};
-  const proof=boundaryOrder('CASE-018','test',50000,[sample]);
-  const receipt=['交易成功','支出500.01元','消费-测试商户','凭证号',proof.voucher];
-  checkBoundaryReceipt(receipt,proof);
-  assert.throws(()=>checkBoundaryReceipt(receipt,{...proof,auth:'免密'}));
-  assert.throws(()=>checkBoundaryReceipt(receipt.slice(0,4),proof));
-  assert.throws(()=>checkBoundaryReceipt(receipt.concat(['凭证号'+proof.voucher]),proof));
-  assert.throws(()=>boundaryOrder('CASE-018','test',49999,[sample]));
-  assert.throws(()=>boundaryOrder('CASE-019','test',50000,[sample]),/澄清/);
-  assert.equal(boundaryOrder('CASE-020','test',50000,[sample]),undefined);
-  const less={...sample,fields:{...proof,caseId:'CASE-020',amount:'499.99',auth:'免密',voucher:'0000000000000002'}};
-  checkBoundaryReceipt(['交易成功','支出499.99元','消费-测试商户','凭证号0000000000000002'],
-    boundaryOrder('CASE-020','test',50000,[sample,less]));
-  for(const patch of [{verified:false},{skip:true},{env:'stable'},{app:'other'}]){
-    assert.equal(boundaryOrder('CASE-018','test',50000,[{...sample,...patch}]),undefined);
+  const {signedAgreementRow,quickAgreementStatus}=await import('../src/scenarioServices.ts');
+  const title='浙商银行数字钱包授权钱包快付服务协议',body='请阅读本协议中的钱包快付服务条款。'.repeat(8);
+  assert.ok(quickAgreementStatus(title,[title,body]).ok);
+  assert.ok(!quickAgreementStatus(title,['浙商银行浙银普惠用户隐私政策','本隐私政策。'.repeat(40)]).ok);
+  assert.ok(!quickAgreementStatus(title,['网页无法打开',body]).ok);
+  assert.ok(!quickAgreementStatus(title,[title,'一般法律条款。'.repeat(40)]).ok);
+  assert.ok(!quickAgreementStatus('其他协议',[title,body]).ok);
+  const u=new SitDevice(serial);
+  u.focus=sitApp+'/.SubWalletManagerHomeActivity';
+  const row=(label,y)=>({...uiLabel(label),bounds:[30,y,920,y+65],attrs:{enabled:'true',clickable:'true'}});
+  const signed=row('已开通',640),item=row('虚拟推送',760),available=row('可开通',1020);
+  u.nodes=[signed,item,available];
+  assert.equal(signedAgreementRow(u,item.label),item);
+  for(const invalid of ['','~虚拟推送','确认开通','取消','其他商户'])assert.throws(()=>signedAgreementRow(u,invalid));
+  for(const nodes of [[available,item],[signed,available,row(item.label,1210)],[signed,item,item],
+    [signed,item,uiLabel('暂无')],[signed,uiLabel('立即开通'),item],[signed,row('其他商户',760)]]){
+    u.nodes=nodes;
+    assert.throws(()=>signedAgreementRow(u,item.label));
   }
-  assert.throws(()=>boundaryOrder('CASE-018','test',50000,[sample,sample]));
-  assert.throws(()=>boundaryOrder('CASE-018','test',50000,[sample,{...less,fields:{...less.fields,voucher:proof.voucher}}]));
+  const taps=[];
+  u.openBack=async()=>{};
+  u.tap=async key=>{taps.push(key);};
+  u.nodes=[available,row(item.label,1200),signed,uiLabel('暂无')];
+  const session={ui:u,target:{fields:{quickPayCount:'1',quickPayMerchant:item.label}}};
+  await assert.rejects(scenarios['CASE-082'].inspect(session),e=>e.blocked&&/已开通暂无/.test(e.message));
+  assert.deepEqual(taps,['钱包快付管理'],'未签约时不得点击可开通商户或走普通协议入口');
+}
+{
   const {bankScenarios}=await import('../src/scenarioBank.ts');
   const u=new SitDevice(serial);
   await assert.rejects(bankScenarios['CASE-107'].inspect({id:'CASE-107',ui:u,targetBalance:0}),/余额不足/);
@@ -359,10 +442,10 @@ const uiLabel=label=>({id:'',label,attrs:{enabled:'true'},bounds:[0,1,99,99]});
 }
 // 第二十批只读保护、收钱金额和语音还原。全部使用隔离夹具。
 {
-  const {checkQuery,digitalLink,checkAppeal,bioGuide,gradeChoice}=await import('../src/scenarioAccess.ts');
-  const {receiptCode,voiceCheck,voiceMenu}=await import('../src/scenarioCollect.ts');
+  const {accessScenarios,checkQuery,digitalLink,checkAppeal,bioGuide,gradeChoice}=await import('../src/scenarioAccess.ts');
+  const {receiptCode,enableVoice,restoreVoice,voiceMenu}=await import('../src/scenarioCollect.ts');
   const u=new SitDevice(serial),a=u.accounts.find(x=>x.id==='payer');
-  const sess={target:a,origin:a,ui:u,runId:'fixture-collect',id:'CASE-131',changed:false,
+  const sess={target:a,origin:a,ui:u,runId:'fixture-collect',id:'CASE-131',options:{capture:false},changed:false,
     journal:new RestoreJournal(pendingRestore())};
   u.focus=sitApp+'/.H5Activity';
   const choice=['浙商银行','选择升级实名钱包类型','返回','当前钱包未实名','二类钱包','三类钱包','仅需实名认证，无需绑卡'];
@@ -377,12 +460,30 @@ const uiLabel=label=>({id:'',label,attrs:{enabled:'true'},bounds:[0,1,99,99]});
   assert.equal(digitalLink(u),link);
   link.bounds=create.bounds;
   assert.throws(()=>digitalLink(u));
-  u.nodes=['查询须知','钱包信息查询涉及您的个人隐私','申请查询','返回','我已阅读并同意','请先阅读同意协议'].map(uiLabel);
-  const consent={...uiLabel(''),attrs:{class:'android.widget.CheckBox',checked:'false'}};
-  u.nodes.push(consent,{...uiLabel('个人钱包查询授权及服务协议'),attrs:{clickable:'true'}});
-  assert.throws(()=>checkQuery(u));
-  u.one('申请查询').attrs.enabled='false';checkQuery(u);consent.attrs.checked='true';
-  assert.throws(()=>checkQuery(u));
+  const notice='钱包信息查询涉及您的个人隐私，仅限本人使用居民身份证查询，每三十天内查询次数为5次。';
+  for(const mode of ['本人核身','本人核身','已同意','未确认','空白页','次数变更','未启用','重复按钮','自动重试']){
+    const q=new SitDevice(serial),id='CASE-195',actor={fields:{walletId:'0201000000006848'}};
+    q.focus=u.focus;
+    const consent={...uiLabel(''),attrs:{class:'android.widget.CheckBox',checked:'false',clickable:'true',enabled:'true'}};
+    const button={...uiLabel('申请查询'),attrs:{class:'android.widget.Button',enabled:'false',clickable:'true'}};
+    q.nodes=['查询须知',mode==='次数变更'?notice.replace('5次','1次'):notice,'返回','我已阅读并同意'].map(uiLabel);
+    q.nodes.push(consent,button,{...uiLabel('个人钱包查询授权及服务协议'),attrs:{clickable:'true'}});
+    if(mode==='已同意')button.attrs.enabled='true';
+    if(mode==='重复按钮')q.nodes.push(button);
+    let sent=0,agreed=0;
+    q.touch=n=>{
+      if(n===consent){agreed++;if(mode!=='未启用')button.attrs.enabled='true';return;}
+      assert.equal(n,button);assert.equal(agreed,1);sent++;
+      q.nodes=mode==='空白页'?[]:['身份验证','请使用身份证 NFC','返回'].map(uiLabel);
+    };
+    q.refresh=async()=>{};
+    if(mode==='本人核身')assert.equal(checkQuery(q),consent);
+    const options={confirmBusiness:mode==='未确认'?'':id,focusRetries:mode==='自动重试'?1:0};
+    await assert.rejects(accessScenarios[id].submit({ui:q,id,origin:actor,target:actor,options}),
+      mode==='本人核身'?/需本人核身/:mode==='空白页'?/未重试/:/未确认|未提交|未申请|不唯一/);
+    assert.equal(sent,['本人核身','空白页'].includes(mode)?1:0);
+    assert.equal(agreed,sent||Number(mode==='未启用'));
+  }
   u.focus=sitApp+'/.RiskLimitAppealMainActivity';
   u.nodes=['风险管控申诉','申诉钱包选择','继续','每次仅支持对1个钱包进行申诉'].map(uiLabel);
   u.nodes.push(idLabel('ll_select_wallet','浙商银行2000********0001'),idLabel('tv_select_appeal_wallet','2000********0001'),
@@ -421,17 +522,38 @@ const uiLabel=label=>({id:'',label,attrs:{enabled:'true'},bounds:[0,1,99,99]});
     }
     reset();
   };
-  await voiceCheck(sess);
-  assert.equal(changes,2);assert.equal(on,false);assert.equal(sess.changed,false);sess.journal.clear();
-  on=true;await voiceCheck(sess);assert.equal(changes,2);assert.equal(on,true);
+  await enableVoice(sess);
+  assert.equal(changes,1);assert.equal(on,true);assert.equal(sess.voiceWasOn,false);
+  await restoreVoice(sess);
+  assert.equal(changes,2);assert.equal(on,false);assert.equal(sess.voiceWasOn,undefined);sess.journal.clear();
+  on=true;await enableVoice(sess);assert.equal(sess.voiceWasOn,true);
+  await restoreVoice(sess);assert.equal(changes,2);assert.equal(on,true);sess.journal.clear();
   assert.throws(()=>voiceMenu(u));
 }
 // 独立回归的前置、边界条件和退出保护。绝不对真实设备执行。
 {
   const {runIndependent,returnFromScenario}=await import('../src/independentRun.ts');
-  const {registeredCard,feedbackMatches}=await import('../src/scenarioCards.ts');
+  const {registeredCard,feedbackMatches,feedbackDraft,feedbackAccepted}=await import('../src/scenarioCards.ts');
   const {originalPinScreen}=await import('../src/scenarioPassword.ts');
   const {realRecoveryPage,recoverCode,recoveryWallet,recoveryPin}=await import('../src/scenarioPassword.ts');
+  // 195 只退出已确认的读证引导，按钮用途不明确时保持原地。
+  for(const next of ['下一步','未知']){
+    const ui=new SitDevice(serial),target={id:'payer'};
+    ui.focus=sitApp+'/.NfcDisplayGuideActivity';
+    ui.nodes=[idLabel('nfc_display_back','返回'),idLabel('nfc_display_btn_title',next),
+      uiLabel('验证身份证'),uiLabel('本次操作需要验证您本人的身份证\n请准备好证件原件用于验证')];
+    let taps=0,home=0;
+    ui.tap=async key=>{
+      assert.equal(key,'#nfc_display_back');taps++;
+      ui.focus=sitApp+'/.MainActivity';
+      ui.nodes=[idLabel('ll_pay_and_collect',''),idLabel('main_front_ll_org_info','浙商银行')];
+    };
+    ui.waitFront=async a=>assert.equal(a,target);
+    ui.expectHome=(a,n)=>{assert.equal(a,target);assert.equal(n,18500);home++;};
+    const leave=returnFromScenario({ui,id:'CASE-195',target,targetBalance:18500});
+    if(next==='下一步')await leave;else await assert.rejects(leave,/退出路径/);
+    assert.equal(taps,Number(next==='下一步'));assert.equal(home,taps);
+  }
   const resetPage=new SitDevice(serial);
   resetPage.focus=sitApp+'/.H5Activity';
   const blankField={...uiLabel(''),attrs:{class:'android.widget.EditText'}};
@@ -538,7 +660,15 @@ const uiLabel=label=>({id:'',label,attrs:{enabled:'true'},bounds:[0,1,99,99]});
   form.refresh=async()=>{form.nodes=[uiLabel('收款钱包'),uiLabel('立即转钱'),idLabel('transfer_item_money_editable_amount_et','')];};
   await queryRecipient(form,recipient);
   assert.equal(calls,2);
-  const {selectRegisteredBank}=await import('../src/fundsRun.ts');
+  const {selectRegisteredBank,recipientUnavailable}=await import('../src/fundsRun.ts');
+  const messageUi=new SitDevice(serial);
+  messageUi.focus=formPage;
+  const close=idLabel('commonview_notice_cancel_no_title','确定');
+  close.attrs.clickable='true';
+  messageUi.nodes=[idLabel('commonview_notice_content_no_title','对方手机号在您选择的运营机构无钱包或关闭手机号转钱功能。'),close];
+  assert.ok(recipientUnavailable(messageUi));
+  close.label='确认支付';
+  assert.ok(!recipientUnavailable(messageUi));
   const bankUi=new SitDevice(serial);
   bankUi.focus=formPage;
   const marker='浙商银行,浙商银行未选中';
@@ -553,6 +683,15 @@ const uiLabel=label=>({id:'',label,attrs:{enabled:'true'},bounds:[0,1,99,99]});
   };
   await assert.rejects(selectRegisteredBank(bankUi,recipient),/未改选/);
   bankUi.nodes.pop();
+  bankUi.nodes.pop();
+  bankUi.nodes.push(uiLabel('钱包编号转钱'),idLabel('tv_transfer_money_all_inst_name','其他银行一'),
+    idLabel('tv_transfer_money_all_inst_name','其他银行二'));
+  bankUi.swipe=async()=>{};
+  await assert.rejects(selectRegisteredBank(bankUi,recipient),/列表末尾/);
+  bankUi.swipe=async()=>{bankUi.one('#common_view_decp_account_et').label='';};
+  await assert.rejects(selectRegisteredBank(bankUi,recipient),/滚动后收款手机号/);
+  bankUi.one('#common_view_decp_account_et').label=recipient;
+  bankUi.swipe=async up=>{assert.equal(up,true);bankUi.nodes.push(uiLabel(marker));};
   await selectRegisteredBank(bankUi,recipient);
   assert.ok(bankUi.has('浙商银行,浙商银行已选中'));
   const ui=new SitDevice(serial);
@@ -572,6 +711,16 @@ const uiLabel=label=>({id:'',label,attrs:{enabled:'true'},bounds:[0,1,99,99]});
   assert.equal(feedbackMatches(ui,'10000001234'),false);
   ui.nodes.push(uiLabel('选择相关钱包 浙商银行钱包4321'));
   assert.equal(feedbackMatches(ui,'2000000000001234'),false);
+  ui.focus=sitApp+'/H5Activity';
+  ui.nodes=['问题反馈','问题类别 其他','上传截图0/3（选填）','选择相关钱包浙商银行钱包1234','提交'].map(uiLabel);
+  const input={...uiLabel('SIT CASE093 order feedback test only. No action needed.'),attrs:{class:'android.widget.EditText'}};
+  ui.nodes.push(input);
+  feedbackDraft(ui,'2000000000001234');
+  assert.throws(()=>feedbackDraft(ui,'2000000000001235'));
+  input.label='其他内容';assert.throws(()=>feedbackDraft(ui,'2000000000001234'));
+  ui.nodes=[uiLabel('问题反馈'),uiLabel('提交')];assert.equal(feedbackAccepted(ui),false);
+  ui.nodes=[uiLabel('您的反馈已提交成功，您可前往头像活动中心查看。')];assert.equal(feedbackAccepted(ui),true);
+  ui.nodes.push(uiLabel('网络异常'));assert.equal(feedbackAccepted(ui),false);
   ui.nodes=['银行卡管理','银行卡扣款管理','+ 绑定银行卡','浙商银行,储蓄卡,尾号3456'].map(uiLabel);
   assert.equal(registeredCard(sample),ui.nodes[3]);
   const original=ui.nodes[2];
@@ -618,6 +767,7 @@ const uiLabel=label=>({id:'',label,attrs:{enabled:'true'},bounds:[0,1,99,99]});
   let presses=0;
   pin.focus=sitApp+'/.VerifyPwdActivity';
   const clearPin=()=>{
+    pin.focus=sitApp+'/.VerifyPwdActivity';
     pin.nodes=['修改支付密码','请输入原支付密码','SITTEST(0000)支付密码'].map(uiLabel);
     pin.nodes.push({...idLabel('payPwdView','密码输入栏'),attrs:{enabled:'true',text:''}});
   };
@@ -625,11 +775,12 @@ const uiLabel=label=>({id:'',label,attrs:{enabled:'true'},bounds:[0,1,99,99]});
   pin.keys=async(key,digit)=>{
     assert.equal(key,'pwd');assert.equal(digit.length,1);
     assert.equal(digit,target.fields.payPwd[presses++]);
-    if(presses===6)pin.nodes=[uiLabel('设置新支付密码')];
+    if(presses===6){pin.focus=sitApp+'/.setting.activity.SetPwdActivity';pin.nodes=[uiLabel('设置新支付密码')];}
     else pin.one('#payPwdView').label='密码输入栏，共6位，当前输入'+presses+'位';
   };
   pin.refresh=async()=>{};
-  const pinStep=()=>scenarios['CASE-072-PAY'].exercise({ui:pin,target,targetBalance:0});
+  const {validateOriginal}=await import('../src/b04Live.ts');
+  const pinStep=()=>validateOriginal({ui:pin,target,targetBalance:0,captureCheckpoint:()=>{}},target.fields.payPwd);
   clearPin();
   pin.one('#payPwdView').label='密码输入栏，共6位，当前输入1位';
   await assert.rejects(pinStep(),/位数不一致/);
@@ -640,35 +791,65 @@ const uiLabel=label=>({id:'',label,attrs:{enabled:'true'},bounds:[0,1,99,99]});
   await assert.rejects(pinStep(),/位数不一致/);
   assert.equal(presses,1);
   ui.nodes=['软钱包','已在首页展示','浙商银行'].map(uiLabel);
-  await assert.rejects(scenarios['CASE-068'].exercise(sample),/已挂失/);
-  const enterMobile=async key=>{
-    assert.equal(key,'手机号收款设置');
-    ui.nodes=['手机号收款设置','返回','允许手机号收款','默认收款钱包设置'].map(uiLabel);
-  };
-  ui.tap=enterMobile;
-  for(const id of ['CASE-035','CASE-036']){
-    ui.nodes=['支付设置','手机号收款设置'].map(uiLabel);
-    await assert.rejects(scenarios[id].exercise({...sample,id}),/没有转钱收款检查/);
+  const released=new Session('CASE-068',serial,{batchId:'batch-gate',capture:false});
+  released.ui.verify=()=>{};
+  await assert.rejects(released.initial(),/挂失样本/);
+  (await import('../src/record.ts')).finishRun(released.runId,'blocked','缺少挂失样本');
+  assert.match(sitSpec(sitApp,'CASE-035').effect,/5486.*双方/);
+  assert.match(sitSpec(sitApp,'CASE-036').effect,/不提交付款/);
+  assert.equal(sitSpec(sitApp,'CASE-036').steps.some(([key])=>key==='amount'),false);
+  const {posCashier,cardPaymentDeclined}=await import('../src/b08Live.ts');
+  const cashier=new SitDevice(serial);
+  cashier.focus=sitApp+'/.cashier.activity.CashierMainActivity';
+  const node=(id,label)=>({...uiLabel(label),id});
+  cashier.nodes=[node('cashier_payee_name','向 商户_测零九 付款'),node('cashier_tv_payer_wallet_name','浙商银行钱包'),
+    node('cashier_tv_payer_wallet_id','(3870)'),node('cashier_main_amount','1.01'),
+    node('cashier_tv_payer_wallet_extra','可用\u00a040.82元'),node('cashier_main_bt_next','立即付钱')];
+  const state=()=>posCashier(cashier,'商户_测零九','10000003870','1.01',4082);
+  assert.equal(state(),'confirm');
+  cashier.nodes.push(uiLabel('请输入钱包支付密码'),node('cashier_main_cl_pwd_root_view',''),
+    node('cashier_pwd_password_input','密码输入栏'),node('cashier_pwd_amount','1.01'));
+  assert.equal(state(),'pin');
+  for(const [key,wrong] of [['cashier_payee_name','向 其他商户 付款'],['cashier_main_amount','1.00'],['cashier_pwd_amount','1.00'],
+    ['cashier_tv_payer_wallet_id','(9999)'],['cashier_tv_payer_wallet_extra','可用40.81元'],['cashier_pwd_password_input','当前输入1位']]){
+    const field=cashier.one('#'+key),label=field.label;
+    field.label=wrong;assert.equal(state(),undefined);field.label=label;
   }
-  for(const [id,value] of [['CASE-018','500.01'],['CASE-019','500.00'],['CASE-020','499.99']]){
-    const base=['小额免密服务协议','付钱码、碰一碰小额免密 已打开','免密限额 500元'].map(uiLabel);
-    ui.nodes=base;
-    const buttons=[];
-    ui.tap=async key=>{
-      buttons.push(key);
-      if(key==='~免密限额 ')ui.nodes=['调整免密限额','编辑金额','关闭','500元','可调上限 500元','可调下限 0元','已打开'].map(uiLabel);
-      else {assert.equal(key,'关闭');ui.nodes=base;}
-    };
-    await assert.rejects(scenarios[id].exercise({...sample,id}),e=>e.blocked&&e.message.includes(value)&&
-      (id!=='CASE-019'||e.message.includes('冲突')));
-    assert.deepEqual(buttons,['~免密限额 ','关闭']);
+  cashier.nodes.push(uiLabel('银行卡支付'));assert.equal(state(),undefined);
+  cashier.nodes.pop();
+  const extra='可用 0.00 元，支持随用随充，从银行卡补足';
+  const combined='付款钱包 浙商银行 浙商银行钱包(3870)'+extra;
+  cashier.one('#cashier_tv_payer_wallet_extra').label=extra;
+  cashier.one('#cashier_main_amount').label=cashier.one('#cashier_pwd_amount').label='0.01';
+  cashier.nodes.push(node('cashier_cv_payer_info',combined));
+  const topup=(ordered=true)=>posCashier(cashier,'商户_测零九','10000003870','0.01',0,ordered);
+  assert.equal(topup(),'pin');
+  assert.equal(topup(false),undefined);
+  cashier.nodes.at(-1).label=combined.replace('3870','9999');assert.equal(topup(),undefined);
+  cashier.nodes.at(-1).label=combined;
+  cashier.nodes.splice(6,4);assert.equal(topup(),'confirm');
+  cashier.nodes.push(uiLabel('银行卡支付'));assert.equal(topup(),undefined);
+  cashier.focus=sitApp+'/.cashier.activity.CashierResultActivity';
+  cashier.nodes=[node('cashier_result_title','支付失败'),node('cashier_result_detail','交易失败'),node('cashier_result_amount','0.01'),
+    node('cashier_result_counterparty','付钱给 商户_测零九'),node('cashier_result_finish','完成')];
+  assert.equal(cardPaymentDeclined(cashier,'商户_测零九','0.01'),true);
+  assert.equal(cardPaymentDeclined(cashier,'其他商户','0.01'),false);
+  for(const field of cashier.nodes){
+    const saved=field.label;field.label='处理中';
+    assert.equal(cardPaymentDeclined(cashier,'商户_测零九','0.01'),false);
+    field.label=saved;
+  }
+  for(const id of ['CASE-018','CASE-019','CASE-020']){
+    assert.equal(scenarios[id],undefined);
+    assert.equal(livePlan(id).mode,'smallPay');
+    assert.match(sitSpec(sitApp,id).effect,/POS/);
   }
 }
 // 查询异常也必须还原实名收款方的原开关，并核实账号和余额。
 for (const initial of [true,false]){
   const {mobileQuery}=await import('../src/phoneReceipt.ts');
   const u=new SitDevice(serial);
-  const real=u.accounts.find(a=>a.id==='payer'), anon=u.accounts.find(a=>a.id==='sit-round6-01');
+  const real=u.accounts.find(a=>a.id==='sit-huangpeng'), anon=u.accounts.find(a=>a.id==='sit-round6-01');
   real.fields.balance='1.23';
   const journal=new RestoreJournal(pendingRestore());
   journal.accountRef=real.id;
@@ -679,7 +860,7 @@ for (const initial of [true,false]){
   const state=()=>{
     u.focus=sitApp+'/.H5Activity';
     u.nodes=['允许手机号收款','返回','开启后，允许他人通过手机号向您转账。',
-      '浙商银行,浙商银行钱包,尾号0001,允许手机号收款已'+(on?'开启':'关闭')].map(uiLabel);
+      '浙商银行,浙商银行钱包,尾号'+real.fields.phone.slice(-4)+',允许手机号收款已'+(on?'开启':'关闭')].map(uiLabel);
     u.nodes.push({...uiLabel(''),attrs:{class:'android.widget.ToggleButton',enabled:'true',clickable:'true'}});
   };
   u.expectHome=(a,b)=>{assert.equal(a,active);assert.equal(b,a===real?123:0);};
@@ -755,6 +936,19 @@ for(const blocked of [false,true]){
   assert.equal(active,start);
   assert.ok(!existsSync(pendingRestore()));
 }
+{
+  const option={...uiLabel('挂失账号'),attrs:{class:'android.widget.RadioButton',enabled:'true',clickable:'true'}};
+  const label={...uiLabel('挂失账号'),attrs:{class:'android.widget.TextView',clickable:'false'}};
+  protect.nodes=[uiLabel('账号/钱包挂失'),uiLabel('当前账号：'+masked(fake)),uiLabel('挂失钱包'),
+    {...uiLabel('挂失'),attrs:{enabled:'false'}},label,option];
+  assert.equal(accountLossOption(protect,fake),option);
+  assert.throws(()=>accountLossOption(protect,'10000000001'));
+  protect.nodes.push({...option});
+  assert.throws(()=>accountLossOption(protect,fake));
+  protect.nodes.pop();
+  option.attrs.enabled='false';
+  assert.throws(()=>accountLossOption(protect,fake));
+}
 protect.nodes=['选择挂失方式','仅挂失账号','正在挂失 '+masked(fake),'\ue051 挂失账号和钱包','挂失账号和钱包'].map(uiLabel);
 jointSelection(protect,fake);
 assert.throws(()=>jointSelection(protect,'10000000001'));
@@ -809,6 +1003,17 @@ assert.ok(!new SitDevice(serial).accounts.some(a=>a.id===unique.id));
   ready[2].label='请输入登录密码';
   await cancelEmptyRegistration(reg,pending,pending.fields.freshRun);
   assert.deepEqual(clicks,['#user_activity_set_pwd_iv_back','#title_left_ly']);
+  const {leavePendingRegistration}=await import('../src/walletLifecycle.ts');
+  reg.nodes=[uiLabel('注册账号'),uiLabel('注册须知'),uiLabel('同意并注册'),uiLabel('不同意'),
+    idLabel('ivPhoneNumText','10000000000'),idLabel('title_left_ly','返回')];
+  clicks=[];
+  await assert.rejects(leavePendingRegistration(reg,pending,pending.fields.freshRun));
+  reg.one('#ivPhoneNumText').label=pending.fields.phone;
+  await assert.rejects(leavePendingRegistration(reg,pending,'other-run'));
+  await assert.rejects(leavePendingRegistration(reg,{...pending,verified:true},pending.fields.freshRun));
+  assert.deepEqual(clicks,[]);
+  await leavePendingRegistration(reg,pending,pending.fields.freshRun);
+  assert.deepEqual(clicks,['#title_left_ly']);
 }
 const exitProfile=new SitDevice(serial);
 const exitSample={...unique,fields:{...unique.fields,walletState:'无钱包'}};
@@ -867,8 +1072,105 @@ profile.tap=async k=>{
 };
 await enterEmptyProfile(profile,unique);
 assert.equal(picked,1);
+// 个人页先有控件，手机号和数量异步回填。整个过程只允许点击一次“我的”。
+{
+const slow=new SitDevice(serial);
+slow.focus=sitApp+'/.MainActivity';slow.nodes=blank;
+let myClicks=0,reads=0;
+slow.tap=async key=>{
+  assert.equal(key,'#nav_my_item');myClicks++;
+  slow.nodes=[uiLabel('软钱包'),idLabel('tv_me_phone',''),idLabel('tv_me_wallet_num','--')];
+};
+slow.refresh=async()=>{
+  if(slow.has('软钱包')&&++reads===2)slow.nodes=profileRows;
+};
+await enterEmptyProfile(slow,unique);
+assert.equal(myClicks,1);
+slow.nodes=blank;
+slow.refresh=async()=>{};
+await assert.rejects(enterEmptyProfile(slow,unique),/软钱包总数不符/);
+assert.equal(myClicks,2);
+const {openRegisteredWallet}=await import('../src/walletLifecycle.ts');
+const opening={ui:slow,target:exitSample,origin:target,runId:unique.fields.freshRun,journal:{started:true}};
+slow.nodes=[...profileRows,uiLabel('开通/添加钱包')];
+await assert.rejects(openRegisteredWallet({...opening,runId:'other-run'}),/空钱包状态/);
+await assert.rejects(openRegisteredWallet({...opening,journal:{started:false}}),/空钱包状态/);
+await assert.rejects(openRegisteredWallet({...opening,target:{...exitSample,verified:true}}),/空钱包状态/);
+}
+{
+  const {selectOpeningBank}=await import('../src/walletLifecycle.ts');
+  const bankRow=(label,y)=>({...uiLabel(label),bounds:[69,y,1011,y+186],attrs:{clickable:'true'}});
+  const base=[uiLabel('返回'),bankRow('软钱包',90),uiLabel('硬钱包'),uiLabel('选择运营机构')];
+  const u=new SitDevice(serial),touches=[];
+  u.focus='app/H5Activity';
+  u.touch=n=>touches.push(n);
+  u.refresh=async()=>{};
+  const direct=bankRow('浙商银行,',640),popup=bankRow('浙商银行',500);
+  u.nodes=[...base,bankRow('浙商银行,',0)];
+  u.swipe=async up=>{assert.equal(up,false);u.nodes=[...base,direct];};
+  await selectOpeningBank(u);
+  assert.deepEqual(touches,[direct]);
+  u.nodes=[...base,uiLabel('全部运营机构 30家')];
+  u.tap=async key=>{
+    assert.equal(key,'~全部运营机构');
+    u.nodes.push(uiLabel('返回'),uiLabel('选择运营机构'),direct,popup);
+  };
+  await selectOpeningBank(u);
+  assert.deepEqual(touches,[direct,popup]);
+  await assert.rejects(selectOpeningBank(u),/层次不明/);
+  u.nodes=[...base,direct,bankRow('浙商银行，',900)];
+  await assert.rejects(selectOpeningBank(u),/不唯一/);
+  u.swipe=async()=>{};
+  u.nodes=[...base,bankRow('浙商银行,已开通',500),bankRow('其他银行,',800)];
+  await assert.rejects(selectOpeningBank(u),/未找到/);
+  assert.equal(touches.length,2);
+}
+{
+  const {enterFocusedPin}=await import('../src/walletLifecycle.ts');
+  const title='请设置6位支付密码',writes=[];
+  let count=0,focused=false,accept=false;
+  const key='~当前输入0位';
+  const input={
+    focus:'app/H5Activity',one:k=>{assert.equal(k,key);return k;},
+    has:(page,label)=>page===title&&label==='~当前输入'+count+'位',
+    touch:k=>{assert.equal(k,key);focused=true;},refresh:async()=>{},
+    keys:async(layout,part)=>{assert.equal(layout,'pwd');assert.ok(focused);writes.push(part.length);if(accept)count+=part.length;}
+  };
+  await assert.rejects(enterFocusedPin(input,unique,title),/首位未确认/);
+  assert.deepEqual(writes,[1]);
+  focused=false;accept=true;
+  await enterFocusedPin(input,unique,title);
+  assert.deepEqual(writes,[1,1,5]);
+  await assert.rejects(enterFocusedPin(input,unique,title),/不为空/);
+  assert.equal(count,6);
+  count=0;
+  await assert.rejects(enterFocusedPin(input,unique,title,()=>count===0),/首位未确认/);
+  assert.equal(count,1,'首位后验密对象变化，不输入余下数字');
+  assert.deepEqual(writes,[1,1,5,1]);
+}
 const tail=unique.fields.phone.slice(-2);
 const prefix=unique.fields.phone.slice(0,3);
+{
+  const {reachLoginAfterReset}=await import('../src/loginReset.ts');
+  const {masked}=await import('../src/sitDevice.ts');
+  const phone=unique.fields.phone,activity='app/H5Activity';
+  let loggedOut=0,proof=0,match=false;
+  const ui={
+    focus:activity,has:()=>true,wait:async()=>{},until:async fn=>assert.ok(fn()),
+    one:key=>({label:key==='#common_view_decp_account_et'?phone:match?masked(phone):'无关号码'}),
+    tap:async()=>{},back:async()=>{},
+    logoutFromMy:async a=>{assert.equal(a,unique);loggedOut++;ui.focus='app/PreLoginActivity';}
+  };
+  const ctx={id:'CASE-002',changed:true,ui,target:unique,captureCheckpoint(){proof++;}};
+  await assert.rejects(reachLoginAfterReset(ctx),/登录对象不符/);
+  assert.equal(loggedOut,0);
+  match=true;
+  await reachLoginAfterReset(ctx);
+  assert.match(ctx.evidence,/未自动跳转/);
+  assert.equal(proof,1);
+  await reachLoginAfterReset(ctx);
+  assert.equal(loggedOut,1);
+}
 testFreshUI.nodes=['浙商银行数字人民币钱包用户服务协议','浙商银行数字人民币钱包个人信息保护政策',
   '使用 '+prefix+',6个星号,'+tail+' 开通钱包','同意并开通','取消'].map(uiLabel);
 assert.throws(()=>agreementReady(testFreshUI,unique));
@@ -915,6 +1217,8 @@ assert.throws(()=>quotas(quotaUI,'消费','info'));
 quotaUI.nodes=[uiLabel('调整消费限额'),...rows.map((word,i)=>
   line(word+' '+max[i]+'元,'+(i?' 剩余可用 100元':''),417+200*i)
 ),line('¥20,000',617,'android.widget.EditText')];
+assert.deepEqual(quotas(quotaUI,'消费','info'),max);
+quotaUI.nodes[2].label=rows[1]+' 20,000元, 剩余可用 19,996点9 8 元';
 assert.deepEqual(quotas(quotaUI,'消费','info'),max);
 quotaUI.nodes.at(-1).label='¥100';
 assert.throws(()=>quotas(quotaUI,'消费','info'));
@@ -976,12 +1280,19 @@ enablePrompt(payUI,phone);
 assert.throws(()=>enablePrompt(payUI,'10000000000'));
 payUI.nodes[2].label='其他协议';
 assert.throws(()=>enablePrompt(payUI,phone));
-const {orderState,orderOwner,cardListPage,emptyCardPage}=await import('../src/cardOrder.ts');
+const {orderState,orderOwner,cardListPage,emptyCardPage,unboundCardPage}=await import('../src/cardOrder.ts');
 assert.equal(orderOwner(payUI).id,'double');
 payUI.nodes=['银行卡管理','返回'].map(uiLabel);
 assert.equal(emptyCardPage(payUI),true);
 payUI.nodes.push(uiLabel('服务繁忙'));
 assert.equal(emptyCardPage(payUI),false);
+payUI.nodes=['银行卡管理','返回','支持多家常用银行，随用随充更方便','绑定银行卡','绑定银行卡'].map(uiLabel);
+payUI.nodes[3].attrs={class:'android.widget.TextView',clickable:'false'};
+payUI.nodes[4].attrs={class:'android.widget.Button',clickable:'true'};
+assert.ok(unboundCardPage(payUI));
+assert.equal(cardListPage(payUI),false);
+payUI.nodes.push(payUI.nodes[4]);assert.equal(unboundCardPage(payUI),false);
+payUI.nodes.pop();payUI.nodes.push(uiLabel('浙商银行,储蓄卡,尾号3456'));assert.equal(unboundCardPage(payUI),false);
 payUI.nodes=['银行卡管理','银行卡扣款管理','+ 绑定银行卡'].map(uiLabel);
 assert.equal(emptyCardPage(payUI),false);
 assert.equal(cardListPage(payUI),true);
@@ -1093,6 +1404,30 @@ assert.ok(!placeholderRow(group,target.fields.walletId));
 group.nodes[4].label='--.--';
 group.nodes[3].label='其他银行 1000****0001';
 assert.ok(!placeholderRow(group,target.fields.walletId));
+// 008 的前三次列表读取可能都只显示同一张占位卡。只能退回并核实同一登录，不能点击占位卡。
+{
+  const fixture=()=>{
+    const u=new SitDevice(serial),waits=[];
+    const my=[node('','软钱包'),node('tv_me_phone',masked(target.fields.phone))];
+    const card=node('tv_overall_content','浙商银行 1000****0001');
+    u.nodes=my;
+    u.refresh=async ms=>{waits.push(ms)};
+    u.tap=async key=>{
+      if(key==='#iv_overall_back'){u.nodes=my;return;}
+      assert.equal(key,'#cl_me_wallet_manager');
+      u.focus=sitApp+'/.WalletOverallActivity';
+      u.nodes=waits.length<3?[node('','软钱包'),node('','已在首页展示'),node('iv_overall_back',''),card,node('tv_overall_money','--.--')]:
+        [node('','未在首页展示'),node('','已挂失'),card,node('tv_overall_nick','SITTEST')];
+    };
+    return {ui:u,target,originalName:'SITTEST',waits};
+  };
+  const delayed=fixture();
+  assert.equal(await lostGroup(delayed),3);
+  assert.deepEqual(delayed.waits,[1300,4000,9000]);
+  const switched=fixture();
+  switched.ui.refresh=async()=>{switched.ui.nodes=[node('tv_me_phone','其他账号')]};
+  await assert.rejects(()=>lostGroup(switched),/登录号码不符/);
+}
 // 031 的拖动、重入和失败恢复都在隔离的模拟界面演练。
 const {cardOrder}=await import('../src/cardOrder.ts');
 payUI.nodes.at(-1).bounds[2]=800;
@@ -1152,6 +1487,33 @@ draftUI.one('#transfer_item_payee_wallet_id_tv').label=masked(target.fields.phon
 draftUI.one('#transfer_item_phone_recommend_tv').label=target.fields.phone;
 draftUI.one('#transfer_next_bt').attrs.enabled='true';
 const form=structuredClone(draftUI.nodes);
+// 121 的钱包补足提示和通用银行卡文案都不能证明已换卡。只允许点查找收款人。
+{
+  const {fundScenarios}=await import('../src/scenarioDraft.ts');
+  for(const hint of ['余额 0.10 元，可从银行卡补足','银行卡']){
+    const u=new SitDevice(serial);
+    u.focus=sitApp+'/TransferMoneyActivity';
+    u.nodes=[idLabel('transfer_phone_next_btn','确定'),idLabel('common_view_decp_account_et',target.fields.phone),
+      uiLabel('浙商银行,浙商银行已选中')];
+    u.tap=async key=>{
+      assert.equal(key,'#transfer_phone_next_btn');
+      u.focus=sitApp+'/TransferEnterAmountActivity';
+      u.nodes=structuredClone(form);
+      u.one('#transfer_item_money_editable_amount_et').attrs.focused='true';
+    };
+    u.touch=()=>assert.fail('禁止提交付款');
+    u.refresh=async()=>{};
+    u.keys=async(k,v)=>{
+      assert.equal(k,'amount');assert.equal(v,'0.11');
+      u.one('#transfer_item_money_editable_amount_et').label=v;
+      u.one('#transfer_item_payer_wallet_extra_info_tv').label=hint;
+    };
+    const id='CASE-121-C2C';
+    await assert.rejects(fundScenarios[id].exercise({id,ui:u,target:from,targetBalance:10}),
+      e=>e instanceof SitStop&&e.blocked&&e.message.includes('尚未验证首卡余额不足')&&
+        e.message.includes(hint==='银行卡'?'未确认银行卡补足提示':'页面提示可从银行卡补足'));
+  }
+}
 let drafts=0,amountTyped=0;
 const draftPage=page=>{
   draftUI.focus=sitApp+'/'+page;
@@ -1185,6 +1547,37 @@ screen.refresh=async()=>{loaded++;screen.nodes.push(level);};
 await screen.waitFront();
 assert.equal(loaded,1);
 assert.equal(screen.uniqueWallet().id,'sit-round6-01');
+// 登录后仅在明确的钱包首页加载错误时允许一次只读刷新。
+{
+  const actor=screen.uniqueWallet(),initial=[node('','首页'),node('','数据加载失败'),node('','刷新重试')];
+  const ui=new SitDevice(serial);
+  ui.focus=sitApp+'/.MainActivity';
+  ui.nodes=initial;
+  ui.accounts=screen.accounts;
+  let attempts=0;
+  ui.tap=async(key,marker)=>{assert.equal(key,'刷新重试');assert.equal(marker,'数据加载失败');attempts++;ui.nodes=screen.nodes;};
+  ui.refresh=async()=>{};
+  await ui.finishLogin(actor);
+  assert.equal(attempts,1);
+  await assert.rejects(ui.finishLogin({...actor,id:'wrong'}),/身份不匹配/);
+  ui.nodes=[...initial,node('','打开红包'),node('iv_c2c_redpacket_cancel','关闭红包'),node('','领取说明')];
+  const order=[];
+  ui.tap=async key=>{
+    order.push(key);
+    if(key==='#iv_c2c_redpacket_cancel')ui.nodes=initial;
+    else if(key==='刷新重试')ui.nodes=screen.nodes;
+    else assert.fail('只能关闭红包和刷新首页');
+  };
+  await ui.finishLogin(actor);
+  assert.deepEqual(order,['#iv_c2c_redpacket_cancel','刷新重试']);
+  ui.tap=async()=>{attempts++;};
+  ui.nodes=initial;
+  await assert.rejects(ui.finishLogin(actor),/未加载完整/);
+  assert.equal(attempts,2);
+  ui.focus=sitApp+'/.PreLoginActivity';
+  await assert.rejects(ui.finishLogin(actor),/未加载完整/);
+  assert.equal(attempts,2);
+}
 screen.accounts.push({...screen.uniqueWallet(),id:'repeat'});
 assert.throws(()=>screen.uniqueWallet(),/唯一/);
 screen.accounts.pop();
@@ -1250,7 +1643,20 @@ assert.equal(transferProof(lines,true),transferProof(lines.slice(0,1),false));
 assert.throws(()=>transferProof(['凭证号 1234567890123456789',...memo],true));
 assert.throws(()=>transferProof([...lines,lines[0]],true));
 assert.throws(()=>transferProof(lines.slice(0,2),true));
-const {mediaRows}=await import('../src/notifications.ts');
+const {mediaRows,noticeRow}=await import('../src/notifications.ts');
+const noticeAt=Date.parse('2026-12-16T10:15:12+08:00');
+const noticePeriod={start:noticeAt,end:noticeAt+9000};
+const noticeLine='转钱包-转给测试 支出0点01元 2026年12月16日10:15 余额2点34元';
+assert.ok(noticeRow(noticeLine,noticePeriod));
+for(const [old,value] of [['10:15','10:16'],['支出','收入'],['0点01','1点01'],['转钱包-转给','转银行卡-']]){
+  assert.equal(noticeRow(noticeLine.replace(old,value),noticePeriod),false);
+}
+const templateSpec=sitSpec(sitApp,'CASE-138').steps;
+assert.deepEqual(templateSpec.filter(([key])=>key.startsWith('template')).map(([,label])=>label),
+  ['生日快乐','平安喜乐','步步高升','幸福美满'].map(label=>'切换至'+label+'模板'));
+assert.deepEqual(templateSpec.map(([key])=>key),['home','history','open','save-main','template0','save0','template1','save1','template2','save2','template3','save3','close','return']);
+assert.equal(sitSpec(sitApp,'CASE-137').steps.filter(([k])=>k.startsWith('save')).length,1);
+assert.match(sitSpec(sitApp,'CASE-138').effect,/五张/);
 assert.deepEqual(mediaRows('No result found.'),[]);
 assert.throws(()=>mediaRows('Permission denied'));
 assert.equal(mediaRows('Row: 0 _id=11, date_added=12345, width=1000, height=2000, _size=100')[0].bytes,100);

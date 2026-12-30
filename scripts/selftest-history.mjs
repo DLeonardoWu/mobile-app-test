@@ -21,7 +21,6 @@ function commonChecks(check,id,items){
   const state=receiptStatus(id,items);
   assert.ok(state.matched);
   const proofs=items.filter(i=>i.kind==='assertion');
-  if(id==='CASE-124-CROSS')proofs.reverse();
   const draft=receiptTemplate(id).map((t,i)=>({...t,verified:true,
     fields:Object.fromEntries(Object.keys(t.fields).map(k=>[k,proofs[i].fields[k]??'']))}));
   const preview=previewReceipts(draft,items.filter(i=>i.kind!=='assertion'))[0];
@@ -48,7 +47,19 @@ for(const [id,r] of Object.entries(movementRules)){
     Object.assign(row.fields,{lookup:'钱包编号',peerRef:'recipient-1'});
     rows.push(item('wallet',id,{...row.fields,peerOrder:'order-c',orderNo:'mobile-transfer',lookup:'手机号',
       voucher:'2222222222222229',peerPhone:'10000000002'}));
-    assert.ok(!movementProof(id,rows.slice(0,2)).proof);
+    const numbered=rows.slice(0,2);
+    assert.ok(movementProof(id,numbered).proof);
+    assert.ok(movementProof(id,[wallet({walletLevel:'一类'}),row]).proof);
+    assert.ok(!movementProof(id,[wallet({walletLevel:'四类'}),row]).proof);
+    assert.ok(!movementProof(id,[acct,rows[2]]).proof);
+    assert.ok(!movementProof(id,[...numbered,wallet({walletId:row.fields.peerWallet},'wallet-b')]).proof);
+    assert.equal(receiptTemplate(id).length,1);
+    assert.equal(receiptTemplate(id)[0].fields.lookup,'钱包编号');
+    rows[2].id='optional-mobile';
+    assert.ok(previewReceipts(rows.slice(1),[acct])[0].matched);
+    for(const change of [{peerOrder:row.fields.orderNo},{peerOrder:''},{recipientType:'匿名'},{recipient:'本行'},{peerAfter:'1.00'}]){
+      assert.ok(!movementProof(id,[acct,{...row,fields:{...row.fields,...change}}]).proof);
+    }
   }
   if(multi){
     for(let i=0;i<2;i++)rows.push(item('wallet',id,{...row.fields,kind:'充钱包',amount:'0.05',before:i?'1.05':'1.00',after:i?'1.10':'1.05',
@@ -65,7 +76,22 @@ for(const [id,r] of Object.entries(movementRules)){
   assert.ok(movementRow(label,f));
   assert.ok(!movementRow(label.replace('11:05','11:06'),f));
   const detail=[name,'交易成功',dir+'0.10元','余额'+f.after+'元',f.occurredAt,'凭证号',ref,'银行卡尾号1234',f.peerWallet];
+  if(id==='CASE-124-CROSS'){
+    const right=f.peerWallet.slice(0,4)+'********'+f.peerWallet.slice(-4);
+    const wrong='3000********4567';
+    assert.throws(()=>movementDetail(detail,f),/收款钱包编号/);
+    assert.throws(()=>movementDetail([...detail,'付款钱包编号'+right,'收款钱包编号'+wrong],f),/原单不符/);
+    assert.throws(()=>movementDetail([...detail,'附言',f.peerWallet,'收款钱包编号'+wrong],f),/原单不符/);
+    assert.throws(()=>movementDetail([...detail,'收款钱包编号'+right,'收款钱包编号'+wrong],f));
+    movementDetail([...detail,'收款钱包编号',f.peerWallet],f);
+    detail.push('收款钱包编号'+right);
+  }
   movementDetail(detail,f);
+  if(id==='CASE-124-CROSS'){
+    movementDetail([...detail,'收款钱包','测试他行实名钱包'],f);
+    for(const labels of [['未实名'],['收款钱包','浙商银行钱包'],['收款钱包浙商银行钱包'],['他行匿名钱包']])
+      assert.throws(()=>movementDetail([...detail,...labels],f));
+  }
   assert.throws(()=>movementDetail([...detail,'凭证号'+ref],f));
   assert.throws(()=>movementDetail(detail.map(x=>x===dir+'0.10元'?'支出1.00元':x),f));
   if(multi){
@@ -91,6 +117,13 @@ for(const [id,r] of Object.entries(eventRules)){
     prompt:id==='CASE-394'?'姓名与证件不符':id==='CASE-064'?'名称不符合规范':id==='CASE-395'?'指纹验证失败':'支付密码错误'});
   const rows=[account,p,w,device('device-a','sim-A'),device('device-b','sim-B')];
   commonChecks(eventProof,id,rows);
+  if(['CASE-389-TRANSFER','CASE-390-CHARGE','CASE-391-DEPOSIT'].includes(id)){
+    const prompt=msg=>eventProof(id,[account,p,{...w,fields:{...w.fields,prompt:msg}}]).proof;
+    assert.ok(prompt('支付密码输入有误，请重试'));
+    assert.ok(!prompt('账号或密码输入错误'));
+    assert.ok(!prompt('登录密码错误'));
+    assert.ok(!eventProof(id,[account,w]).proof);
+  }
   if(['CASE-046','CASE-047','CASE-048'].includes(id)){
     account.fields.name='乙';assert.ok(!eventProof(id,rows).proof);account.fields.name=name;
   }
@@ -104,9 +137,24 @@ for(const [action,title] of [['转钱包','转钱包-转给'],['转银行卡','�
   const direction=action==='充钱包'?'收入':'支出';
   const check=label=>rejectedCandidate(label,{action,amount:'1.00'});
   assert.ok(check(title+'-示例 '+direction+'1点00 元'));
+  const candidate=date=>rejectedCandidate(title+'-其他 '+direction+'1点00元 '+date+' 余额4点00元',{action,amount:'1.00',occurredAt:'2026-12-01 11:05:00'});
+  assert.ok(!candidate('2026年11月2日12:00'));
+  assert.ok(candidate('2026年12月1日10:01'));
+  assert.ok(candidate('2026年12月1日11:05'));
+  assert.ok(candidate('日期不可读'));
   assert.ok(!check(title+'-示例 '+direction+'11点00 元'));
   assert.ok(!check('转钱包-来自 示例 收入1点00元'));
 }
+const {newPaymentPinPage}=await import('../src/scenarioPassword.ts');
+const setPinPage='cn.gov.pbc.dcep/.setting.activity.SetPwdActivity';
+assert.ok(newPaymentPinPage(['修改支付密码','请设置新支付密码'],setPinPage));
+const setup=['修改支付密码','请设置6位支付密码','不能是重复或连续的数字'];
+assert.ok(newPaymentPinPage(setup,setPinPage));
+for(const page of ['H5Activity','VerifyPwdActivity','user.activity.SetPwdActivity'])
+  assert.ok(!newPaymentPinPage(setup,'cn.gov.pbc.dcep/.'+page));
+for(const label of ['确认6位支付密码','请再次输入支付密码','当前输入1位','设置登录密码','密码输入有误，请重试'])
+  assert.ok(!newPaymentPinPage([...setup,label],setPinPage));
+for(const labels of [['重新输入支付密码'],['支付密码输入有误，请重试','重新输入支付密码'],['请再次输入新支付密码'],['设置新支付密码','原支付密码错误']])assert.ok(!newPaymentPinPage(labels,setPinPage));
 sameUse(['测试单位,2026-12-01 10:00'],'测试单位','2026-12-01 10:00');
 assert.throws(()=>sameUse(['测试单位','2026-12-01 10:00'],'测试单位','2026-12-01 10:00'));
 const node=(id,label,y)=>({id,label,bounds:[30,y,300,y+40],attrs:{}});

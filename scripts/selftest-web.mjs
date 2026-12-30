@@ -9,8 +9,14 @@ const root = mkdtempSync(join(tmpdir(), 'mtest-web-'));
 const html = readFileSync('web/index.html', 'utf8');
 new Function(html.split('<script>')[1].split('</script>')[0]);
 const dashboard = readFileSync('web/dashboard.js', 'utf8');
+const targetsScript = readFileSync('web/targets.js', 'utf8');
+new Function(targetsScript);
+assert.doesNotMatch(html, /data-tab="cases"/);
+assert.match(html, /data-tab="review"/);
 const reportScript=readFileSync('web/report-text.js','utf8');
 const words=new Function(reportScript+';return reportText')();
+assert.equal(words.targetTitle({id:'CASE-072',module:'钱包管理-修改支付密码',title:'验证：通过原密码改密成功'}),
+  'CASE-072 · 钱包管理-修改支付密码 · 验证：通过原密码改密成功');
 assert.equal(words.heading('CASE-087','交易记录','CASE-087 replay'),'CASE-087 · 交易记录');
 assert.equal(words.heading('CASE-088','','CASE-088 手工查验'),'CASE-088 · 手工查验');
 assert.equal(words.heading(null,null,'未关联记录'),'未关联记录');
@@ -27,6 +33,7 @@ process.chdir(root);
 mkdirSync('web');
 writeFileSync('web/index.html',html);
 writeFileSync('web/dashboard.js',dashboard);
+writeFileSync('web/targets.js',targetsScript);
 writeFileSync('web/report-text.js',reportScript);
 writeFileSync('web/panel.css',style);
 Object.assign(process.env, {
@@ -49,8 +56,9 @@ saveFlow({ id, app, intent_steps: [{ intent: 'demo', assertions: [{ fact: 'text_
   preconditions: { app: { state: 'keep' } }, assertions: [], observations: [] });
 saveData([{ id: 'test.one', fields: { password: 'private-value', phone: 'private-phone', boundCardCount:'2', autoTopupCount:'1', quickPayCount:'private-invalid', walletCheckedAt:'2026-12-15' }, note: 'private-note', app, tags: [] }]);
 const run = startRun('demo', app, id);
-writeFileSync('example.png', 'sample');
-addStep(run, 'demo', 'blocked', 'example.png',undefined,{}, {png:Buffer.from('detail')});
+const sample=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+writeFileSync('example.png', sample);
+addStep(run, 'demo', 'blocked', 'example.png',undefined,{}, {png:sample});
 finishRun(run, 'blocked');
 const { server } = startWeb(0);
 try {
@@ -60,7 +68,7 @@ try {
   const home = await (await query('/')).text();
   assert.ok(home.includes('src="/report-text.js"'));
   assert.equal(await (await query('/report-text.js')).text(),reportScript);
-  for (const [file, type, source] of [['/dashboard.js','text/javascript',dashboard], ['/panel.css','text/css',style]]) {
+  for (const [file, type, source] of [['/dashboard.js','text/javascript',dashboard], ['/targets.js','text/javascript',targetsScript], ['/panel.css','text/css',style]]) {
     assert.ok(home.includes('"' + file + '"'));
     const res = await query(file);
     assert.equal(res.status,200);
@@ -92,12 +100,45 @@ try {
   assert.doesNotMatch(await (await query('/api/data')).text(),/private-/);
   assert.equal(await (await query('/api/coverage')).json(),null);
   const {parse:parseTemplate}=await import('yaml');
+  const detail = await (await query('/api/case-detail?caseId=CASE-001')).json();
+  assert.deepEqual(parseTemplate(detail.scriptYaml),detail.case.raw);
+  assert.ok(detail.typescript.shared);
+  assert.equal(detail.typescript.links[0].entry,'runPlannedReplay');
+  assert.equal(detail.typescript.files[0].file,'src/replayRun.ts');
+  const {scriptSource}=await import('../src/scriptSource.ts');
+  const {scenarios}=await import('../src/independentRun.ts');
+  const {livePlan}=await import('../src/b04Plan.ts');
+  const bankApp='cn.gov.pbc.dcep';
+  for(const key of [...Object.keys(scenarios),'CASE-015','CASE-016','CASE-072-PAY','CASE-100','CASE-122','CASE-128','CASE-129','CASE-130','CASE-131']){
+    const {files,links,shared}=scriptSource(bankApp,key);
+    assert.ok(!shared&&links.length&&links[0].entry!=='run',key);
+    if(scenarios[key]&&!livePlan(key)&&key!=='CASE-036')assert.deepEqual(links.slice(0,2).map(x=>x.entry),['inspect','exercise'],key);
+    if(key==='CASE-195')assert.deepEqual(links.slice(2,4).map(x=>x.entry),['submit','returnFromScenario']);
+    if(['CASE-128','CASE-129','CASE-130','CASE-131'].includes(key)){
+      assert.equal(links[0].file,'src/scanTransfer.ts');
+      if(key==='CASE-130')assert.ok(links.some(l=>l.entry==='checkOldCodes'));
+      if(key==='CASE-131')assert.ok(links.some(l=>l.entry==='restoreVoice'));
+      assert.deepEqual(links.slice(0,4).map(x=>x.entry),['runCollection','pickSaved','receiptCode','matchSerial']);
+    }
+    if(key==='CASE-015'||key==='CASE-016')assert.deepEqual(links.slice(0,2).map(x=>x.entry),['toggleCycle','runPosPayment']);
+    for(const ref of links){
+      const file=files.find(v=>v.file===ref.file);
+      assert.match(file.file,/^src\/\w+\.ts$/);
+      assert.ok(file.code.split('\n')[ref.line-1].trim(),ref.file);
+      assert.doesNotMatch(file.code,/\d{11,}/);
+    }
+  }
+  assert.equal((await query('/api/case-detail?caseId=..%2Fsrc%2Fweb.ts')).status,404);
+  assert.ok((await (await query('/api/case-detail?caseId=CASE-001&file=web.ts')).json()).typescript.files.every(x=>x.file==='src/replayRun.ts'));
+  assert.equal(parseTemplate(detail.scriptYaml).preconditions.data.literal,'••••');
+  assert.equal(detail.runs[0].runId,run);
+  assert.equal(detail.runs[0].source,'manual');
   for(const id of ['CASE-159','CASE-124-CROSS','all']){
     const response=await query('/api/receipts/template?id='+id);
     assert.equal(response.status,200);
     assert.equal(response.headers.get('content-disposition'),'attachment; filename="receipts-'+id+'.yaml"');
     const {items}=parseTemplate(await response.text());
-    assert.equal(items.length,id==='all'?143:2);
+    assert.equal(items.length,id==='all'?142:id==='CASE-124-CROSS'?1:2);
     assert.ok(items.every(t=>t.verified===false&&t.kind==='assertion'&&!t.fields.ownerRef&&!t.fields.orderNo));
   }
   for(const id of ['CASE-122','../../','all%0D%0A'])assert.equal((await query('/api/receipts/template?id='+id)).status,400);
@@ -150,10 +191,10 @@ try {
   assert.equal(entry.shots,1);
   assert.equal(entry.source,'manual');
   const shot = await query('/reports/' + run + '/' + encodeURIComponent(report.steps[0].shot));
-  assert.equal(await shot.text(), 'sample');
+  assert.deepEqual(Buffer.from(await shot.arrayBuffer()),sample);
   const extra=report.steps[0].detailShot;
   assert.equal(extra,'steps/01-time-detail.png');
-  assert.equal(await (await query('/reports/'+run+'/'+encodeURIComponent(extra))).text(),'detail');
+  assert.deepEqual(Buffer.from(await (await query('/reports/'+run+'/'+encodeURIComponent(extra))).arrayBuffer()),sample);
   assert.equal(report.images.shots,1);
   assert.match(readFileSync(join(process.env.MTEST_REPORTS_DIR,run,'report.md'),'utf8'),/01-time-detail\.png/);
   rmSync(join(process.env.MTEST_REPORTS_DIR,run,extra));
@@ -161,6 +202,11 @@ try {
   assert.equal(lost.steps[0].detailShot,undefined);
   assert.match(lost.steps[0].detailShotReason,/文件丢失/);
   assert.equal(lost.images.shots,1);
+  writeFileSync(join(process.env.MTEST_REPORTS_DIR,run,report.steps[0].shot),'<hierarchy/>');
+  const xml=await (await query('/api/report?runId='+run)).json();
+  assert.equal(xml.images.shots,0);
+  assert.match(xml.steps[0].shotReason,/XML/);
+  assert.equal((await query('/reports/'+run+'/'+encodeURIComponent(report.steps[0].shot))).status,404);
   assert.equal((await query('/reports/' + run + '/meta.json')).status, 404);
   assert.equal((await query('/api/report?runId=invalid!')).status, 400);
   console.log('selftest-web OK：本地监听、接口脱敏、用例预检和报告截图');

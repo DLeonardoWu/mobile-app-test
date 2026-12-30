@@ -1,0 +1,488 @@
+- id: login
+  inspect: [my, settings, account_security]
+  title: 登录与登录密码
+  targets: [1-3, 9, DCEP-LOGIN-001, DCEP-LOGIN-002, DCEP-LOGOUT-001]
+  terms: [登录密码, 忘记登录, 登录账号, 账号与安全, 找回登录密码, 通过实名信息重置, 修改登录账号]
+  pages: [login, login_pwd, my, settings, account_security]
+  goals: [security, settings]
+  keys: [login]
+  given: 核对登记手机号、钱包类别及实名状态。001 从四类钱包绑卡升至二类后重置登录密码。002 用钱包支付密码核验，003 用自然人实名信息核验。009 更换登录手机号需本人核身。
+  expect: 001 至 003 均须实际设新登录密码，用新密码重登并核对账号和原钱包。记录提交后是否直接回到登录页。009 另核对新手机号是否生效。
+  exclude: 核验支付密码只是 002 的身份校验步骤。只到找回页、验证通过或看到掩码均不足以证明已改密。遇本人刷脸停止，记录阻塞。
+  restore: 改密场景改回原密码并重登，核对钱包与余额。
+  checks:
+    "002": set login restore-login verify-login return
+  source: 用户复核与 SIT 记录
+- id: loss
+  inspect: [my, user_protect]
+  title: 账号和钱包挂失
+  targets: [4-8, 66-69]
+  terms: [挂失, 解挂, 解除挂失, 联合挂失, 软钱包列表]
+  pages: [home, my, account_security, login]
+  keys: [login]
+  given: 区分账号、钱包和联合挂失。005 用独立新测试号实际挂失账号并恢复。原表还要求钱包支付密码和自然人实名信息，只有匿名钱包时分开记录实名条件未覆盖。
+  expect: 账号挂失后同号登录应被拦截，解挂后可重登。066 挂失后首页隐藏，软钱包列表显示已挂失。068 从同一已挂失钱包开始，解挂后重查列表标记消失、首页恢复、余额相符。两条可衔接，各自独立核实起始状态和结果。
+  exclude: 解除账号挂失后钱包可能仍挂失，逐个查看。要求本人核身时停止，本人完成后单独补核，不能以自动脚本到达核身页判成功。
+  restore: 恢复原登录，逐个核对钱包。单独挂失交给解挂用例并保留记录。
+  checks:
+    "066": account scope loss hidden return
+    "068": release sms reset return
+    "005": loss intercept unlock hidden release reset return
+  source: 用户复核与 SIT 记录
+- id: open
+  inspect: [open_wallet]
+  title: 注册及开立钱包
+  targets: [10-14, 388, DCEP-REGISTER-001, DCEP-OPEN-WALLET-001]
+  terms: [注册账号, 开钱包, 开立钱包, 钱包开立, 开通钱包]
+  pages: [register, open_wallet, set_pwd, login]
+  keys: [login, pwd]
+  given: 先核实手机号是否已注册、已有钱包及运营机构。注册后可直接开通四类匿名钱包。
+  expect: 区分注册账号和开立钱包，分别复核登录、软钱包列表和首页。
+  exclude: 仅见协议或开户页不能证明已经注册或开户。
+  restore: 登记已创建的样本和剩余状态，不重复开户。
+  source: 细化表与现有脚本范围
+- id: merchant-pos
+  title: 商户 POS 线下支付
+  targets: []
+  appliesTo: [small, spend, merchant, CASE-031]
+  pos: {environment: sit, merchant: sit-兴业-商户_测零九}
+  terms: [POS, 商户被扫, 商户收款, 商户收款码, 资和信, 付款码, 付钱码, 商户消费, 线下支付, 被扫支付]
+  pages: []
+  given: 复用 src/pos.ts 的 preparePos 登录资和信测试平台。用 /merchat 按配置环境查商户，精确匹配唯一选项。金额用分，数量为一。先核实付款钱包与原余额，禁止跨环境使用付款码。
+  expect: 数币首页上滑进入向商家付钱。条形码与二维码同帧解出同一 19 位字符串，保持打开立即向 /offlinePayInfo 提交一次。核实验密方式，用 /queryPayMsgId 查询原单，核对收款商户、金额、余额差和交易凭证。
+  exclude: 仅商户扫用户付款码时按此调用。用户扫商户收款码需按主扫流程另验。首页下拉是个人收钱码。不能使用相册旧码，不能以平台受理代替交易成功。接口超时只查原单，不重复收款。
+  restore: 查看更多可展开凭证号。按商户、交易时间、支出和余额核实原单，返回原钱包，恢复本条修改的设置。付款码、会话和登录凭据不入报告。
+  source: 资和信测试平台与浙商 SIT 真机实测
+- id: small
+  avoid: [转账, 转钱, 转钱包]
+  inspect: [card_back]
+  title: 小额免密支付
+  targets: [15-20, 70]
+  terms: [免密, 付钱码免密, 碰一碰, 付钱码, 付款码, POS线下支付, POS 线下支付]
+  pages: [my, settings, card_back, pay_code]
+  goals: [small]
+  keys: [pwd]
+  given: 适用于付钱码、碰一碰消费。记录开关、原额度和钱包余额。POS 受理环境和商户跟随共用规则，数币首页上滑进入「向商家付钱」。
+  expect: 保存后重进，实际消费验证是否验密。付款码打开期间立即解析同帧条码、二维码，19 位编号一致后提交一次 POS 线下支付。核对商户订单、数币端结果、余额差和流水。限额 1 元时检查 0.99、1.00、1.01 元，019 的等额口径待确认。
+  exclude: 转账验密无法验证免密消费，请使用付钱码或碰一碰。仅保存设置也不能证明消费生效。
+  restore: 结果不明查原单，禁止重复扣款。恢复开关与原额度，重进核对。不保留可用付款码或编号。
+  checks:
+    "015": owner open disable closed enable enabled amount verify exercise proof return
+    "016": owner open disable closed amount verify exercise proof enable enabled return
+    "017 018 019 020 070": owner open limit readback amount verify exercise proof reset return
+  pending: 浙商 SIT 的付钱码实测为关闭时 0.01 元验密，开启且限额 1 元时 0.99 元和 1 元免密、1.01 元验密。019 等额免密符合标题，预期栏却要求验密，验收口径待确认。碰一碰另验。
+  source: 用户复核与 SIT 记录
+- id: spend
+  avoid: [转账, 转钱, 转钱包]
+  inspect: [card_back]
+  title: 消费限额
+  targets: [21, 60]
+  terms: [消费限额, 消费单笔, 商户消费]
+  pages: [card_back, settings, pay_code]
+  goals: [spend]
+  keys: [pwd]
+  given: 进入消费限额，记录单笔、日、年原值和剩余额度。
+  expect: 设置后重进，用实际商户消费订单验证。单笔 1 元时应放行 0.99、1.00 元，拦截 1.01 元。累计限额分开判断。
+  exclude: 转钱包测试和任意小额成功都无法证明消费限额生效。
+  restore: 恢复三项原值，重进核对。
+  pending: 脚本只验证设置和恢复，仍缺商户消费边界。
+  checks:
+    "021 060": baseline edit apply readback restore verify return
+  source: 用户复核与 SIT 记录
+- id: transfer-limit
+  inspect: [card_back]
+  title: 转钱包限额
+  targets: [22, 24-27, 61]
+  terms: [转钱限额, 转账限额, 转钱包限额, 超限调额, 支付限额]
+  pages: [card_back, settings, transfer, transfer_amount, result, transactions]
+  goals: [transferLimit]
+  keys: [amount, pwd]
+  given: 使用指定收付款钱包，记录三项原值与可用余额。
+  expect: 单笔 1 元。024 验 1.01 元拦截，025 验 0.99 元放行，026 验 1 元放行，027 从提示调至 2 元续付原单，061 验超额和等额。
+  exclude: 仅保存不足以验收。拦截须明确提示且无新增支出，成功须核对凭证和余额。单笔结果不代表日、年累计。
+  restore: 恢复原限额并重进核对，未核账前不得重复付款。
+  checks:
+    "022": baseline edit apply readback restore verify return
+    "024": baseline apply readback activity amount verify exercise proof restore restored return
+    "025 026": baseline apply readback amount verify exercise proof restore restored return
+    "027": baseline apply readback activity amount raise verify exercise proof restore restored return
+    "061": baseline apply readback over amount verify exercise proof restore restored return
+  source: 用户复核与 SIT 记录
+- id: upgrade-limit
+  avoid: [二类升一类, 二类升级到一类, 普通调额, 直接调高]
+  title: 升级钱包提额
+  targets: [23, 62]
+  terms: [升级提额, 升级到二类, 升级至二类, 升级钱包提额]
+  pages: [wallet_assets, wallet_upgrade, card_back, settings]
+  given: 从三类或四类钱包开始。023 从支付设置进入，062 从卡背进入。
+  expect: 实际升级到二类，对比同一钱包升级前后的类别、可用限额。
+  exclude: 普通调额、二类升一类、默认勾选二类都不能证明升级成功。
+  restore: 升级不可随意逆转，记录样本最新等级，未完成则记录阻塞。
+  pending: 023 和 062 暂跳。升级需要本人完成人脸核验，无法自动化。
+  source: 用户复核与 SIT 记录
+- id: autofund
+  inspect: [card_back, bank_cards]
+  title: 随用随充
+  targets: [28-34]
+  terms: [随用随充, 随用随重, 随用随冲, 余额不足从银行卡充值, 银行卡扣款顺序, 补足, 轮询扣款]
+  pages: [bank_cards, card_back, settings, transfer, result]
+  keys: [pwd]
+  given: 随用随充适用于已绑定支持该功能银行卡的三类及以上钱包，须核实实际绑卡和授权。已登记的 6848 二类钱包已实测绑定一张浙商储蓄卡并开启随用随充，可用于单卡补足。不能用于验证双卡扣款顺序。028 至 033 原表指定二类。涉及扣款顺序，至少要有两张不同且已开启的本人银行卡。
+  expect: 付款额高于钱包可用余额才触发银行卡补足。核对付款前余额、支付金额、银行扣款卡尾及金额、支付结果和流水。031 调序后验证实际扣款卡。032 需证明首卡余额不足、次卡扣款成功。033 需确认所有卡都不足、结果页明确提示且未扣款。
+  exclude: 钱包足额转账、授权开关、排序、草稿及普通充值不能证明实际补足。银行交易失败不能直接归因为卡余额不足。三类钱包是否已绑卡按实测判断。
+  restore: 恢复原卡序和授权后重进复核。核对钱包和银行流水，单独记录准备余额的转账，未核清前不重付。
+  checks:
+    "031": owner cards sort check amount verify exercise proof funding reset return
+  source: 用户复核、原表和浙商 SIT 实测
+- id: phone
+  avoid: [钱包编号转, 无需确认]
+  inspect: [my, settings]
+  title: 允许手机号收款
+  targets: [35, 36]
+  terms: [手机号收款, 手机号码收款, 转钱收款检查, 按手机号转入]
+  pages: [my, settings, login, transfer, transfer_amount, transactions]
+  goals: [receive]
+  keys: [login, pwd, amount]
+  given: 支付设置 → 手机号收款设置 → 允许手机号收款。准备两个不同的已登记本行账号。
+  expect: 开启“允许手机号收款”后从另一账号按手机号实际转入，核对双方余额及同一笔流水。关闭后必须收到明确拦截，核对两方余额及付款流水不变。
+  exclude: 开关控制能否转入。默认收款钱包、钱包编号转账和“收款无需确认”不能代替。
+  restore: 恢复原开关，退出重进复核，恢复原账号。
+  checks:
+    "035": receiver owner entry amount verify exercise proof received restore-phone return
+    "036": receiver owner entry verify exercise restore-phone return
+  source: 用户复核与 SIT 记录
+- id: bio
+  title: 生物支付
+  targets: [37-41, 75, 76, 139, 395]
+  terms: [生物支付, 指纹支付, 指纹验证]
+  pages: [my, settings, card_back, result]
+  given: 先区分设备是否录入指纹和当前钱包是否已开通指纹。037、038 与 075、076 分别核实开启及关闭并重进确认。没有指纹条件时不修改授权。
+  expect: 开通和关闭分别验明开关变化。支付场景另核验实际验证方式及失败分支。139 由本人选择指纹支付并以本次指纹验证成功完成转钱，核实同一订单的结果和流水。
+  exclude: 开通引导、回落密码、成功页推荐均不能证明指纹支付成功。040、108 的目标是从生物验证改用密码，必须先到生物验证页，直接输密码不算切换。
+  restore: 需本人操作时停止，核实并恢复原设置。
+  source: 用户复核与 SIT 记录
+- id: biometric-payment
+  title: 充钱包与存银行的生物验证
+  targets: []
+  appliesTo: [CASE-096, CASE-107, CASE-108]
+  terms: [充值生物验证, 充钱包生物支付, 存银行生物支付, 生物支付改用密码]
+  pages: []
+  given: 核实设备和钱包已开通生物支付，区分生物验证、改用密码和机构加验。
+  expect: 096 充钱包、107 存银行须本人完成生物验证，108 须从生物验证切换至密码。分别核对支付路径及最终入账。
+  exclude: 钱包密码直接成功不能证明生物验证通过，也不能证明从生物验证切换过来。
+  restore: 需本人验证时暂跳，已提交的交易仅查原单，不补付。
+  source: 原表及用户复核
+- id: wallet-tier
+  title: 钱包等级、实名与升级条件
+  targets: []
+  appliesTo: [open, upgrade, upgrade-limit, cards, spend, transfer-limit, recharge, combined, wallet, CASE-001, CASE-073]
+  terms: [钱包等级, 钱包类型, 钱包类别, 匿名钱包, 四类, 三类, 二类, 一类, 升级钱包, 实名核验, 线下面签, 计息, 晋升, 手机号注册, 境内银行账户, 钱包分级]
+  pages: []
+  given: 手机号注册后可直接开通四类匿名钱包。四类完成实名核验可升三类。完成实名核验并验证、绑定本人境内银行账户，可从四类直接升二类，也可从三类升二类。
+  expect: 一类须满足二类条件并到银行网点线下面签，项目测试需配合内网。不同等级的限额、计息规则和 App 操作入口有差异，按同一钱包的实际等级核对。
+  exclude: 注册不等于已开户。升级页默认选项不能证明当前等级。升级需要本人完成人脸核验，自动化应停止并记录原因。
+  restore: 记录原等级及实际结果。只读检查不发起升级，未完成核验不记升级成功。
+  source: 用户确认的数币项目业务规则
+- id: upgrade
+  title: 钱包升级
+  targets: [42-50, 394]
+  terms: [钱包升级, 升三类, 升二类]
+  pages: [wallet_assets, wallet_upgrade, bank_cards]
+  given: 记录起始钱包等级、目标等级及绑卡条件。
+  expect: 同一钱包升级后从管理页回读实际等级和对应权限。
+  exclude: 升级页默认选项不代表当前等级。目标与预期不符的分支先核实。
+  restore: 使用专用样本，登记升级后的实际状态。
+  source: 细化表与现有脚本范围
+- id: cards
+  inspect: [card_back, bank_cards]
+  title: 银行卡管理
+  targets: [51-59, DCEP-BIND-BANK-001, DCEP-BIND-BANK-NUM-001, DCEP-UNBIND-BANK-001]
+  terms: [绑定银行卡, 银行卡管理, 解绑银行卡, 移除银行卡]
+  pages: [bank_cards, bind_card_method, card_back]
+  goals: [cards]
+  keys: [pwd]
+  given: 核对钱包类别、卡种及已绑卡列表。
+  expect: 绑定和移除分开验证，重进列表核对目标卡和总数。
+  exclude: 只到确认弹窗不算成功，移除后可能直接回列表。
+  restore: 仅对可恢复的测试卡操作，复核原卡状态。
+  source: 细化表与现有脚本范围
+- id: name
+  inspect: [card_back, wallet_assets]
+  title: 钱包名称
+  targets: [63-65]
+  terms: [钱包名称, 钱包改名]
+  pages: [card_back, wallet_assets]
+  goals: [name]
+  given: 记录原名称与钱包编号。
+  expect: 按目标核对名称长度或敏感词提示，修改后重进核实首页和管理页。
+  exclude: 输入框显示新名字不能证明保存成功。
+  restore: 恢复原名，重进核对。
+  source: 细化表与现有脚本范围
+- id: payment-password
+  inspect: [wallet_assets]
+  title: 支付密码
+  targets: [072-PAY, 73, 74]
+  terms: [支付密码, 忘记支付密码, 钱包改密, 钱包管理忘记密码, 匿名钱包忘记密码, 实名钱包忘记密码, 最右侧钱包]
+  pages: [home, wallet_assets, set_pwd, transfer, transactions]
+  goals: [password]
+  keys: [pwd]
+  given: 从首页滑过最右侧钱包，进入软钱包列表，选择目标钱包进入钱包管理。072 使用原支付密码修改。073 选匿名钱包、074 选实名钱包，在钱包管理中点忘记密码并按原表核验。浙商 SIT 样本中，073 短信后要求补实名并升二类，074 短信和实名信息后要求本人刷脸。按实际页面记录，不能据此认定已重置。
+  expect: 新旧支付密码必须不同。设置成功后用新密码向已核实的收款人实际支付，核对同一笔成功凭证及余额，再改回原密码。
+  exclude: 登录密码、卡背入口或仅看到修改成功提示都无法代替。人脸核身须本人操作。
+  restore: 改回原密码并确认，失败时保留恢复记录。
+  checks:
+    "072-PAY": original change inspect verify exercise reset return
+    "073 074": original identity change inspect verify exercise reset return
+  source: 用户复核与 SIT 记录
+- id: documents
+  title: 协议与钱包信息
+  targets: [71, 77-82]
+  terms: [免密协议, 风险提示, 隐私政策, 开通日期, 实名信息]
+  pages: [card_back, wallet_assets, settings]
+  goals: [opened]
+  given: 明确所查协议名称或钱包信息字段。
+  expect: 协议须核对标题与正文，日期及实名信息按原始依据核对。
+  exclude: 仅有入口或空白 H5 不算正文已验证。
+  restore: 返回原页面，避免展示未脱敏的身份信息。
+  source: 细化表与现有脚本范围
+- id: close
+  title: 注销钱包
+  targets: [83-86]
+  terms: [注销钱包]
+  pages: [wallet_assets, card_back]
+  given: 核实钱包余额、权益和未结事项。
+  expect: 成功场景核实列表移除及账号可用性，失败场景核对具体限制和原钱包。
+  exclude: 查看注销条件和取消不算注销完成。
+  restore: 仅使用专用样本，记录最终账号和钱包状态。
+  source: 细化表与现有脚本范围
+- id: history
+  title: 交易记录查询
+  targets: [87-95, DCEP-TX-001]
+  terms: [交易记录, 交易详情, 流水打印, 凭证号, 筛选, 订单有疑问, 问题反馈]
+  pages: [card_back, transactions]
+  goals: [summary, filter, period, detail, list, issue]
+  given: 先核对钱包和查询时段，准备匹配的样本。
+  expect: 按目标核对明细方向、状态、时间及凭证，筛选要逐行检查可见数据。093 需从已核账的测试订单进入反馈，确认关联钱包和内容，实际提交一次并核对受理结果。095 只核对反馈表单。
+  exclude: 空列表或只有标题不足以证明筛选和交易状态正确。
+  restore: 退出筛选，返回原钱包。093 提交后不得对同一订单重复反馈。
+  checks:
+    "093": inspect exercise submit leave return
+  source: 细化表与现有脚本范围
+- id: funding-channel
+  title: 转账与充值时的银行卡验证渠道
+  targets: []
+  appliesTo: [recharge, combined, transfer, autofund]
+  terms: [银行卡充值, 银行卡直充, 直接充值, 充值渠道, 浙商银行App, 浙商银行 App, 浙商手机银行, 手机银行充值, 外网1, 拉起银行, 银行App, 银行 App, 绑卡充值, 充值路径]
+  pages: []
+  given: 转账或充钱包涉及银行卡充值时，先核实当前钱包等级、可用的本人银行卡、原余额和页面实际提供的渠道。
+  expect: 仅部分一类、二类钱包可用已绑银行卡在数币 App 内直接充值。其他账号充值需拉起浙商银行 App，进入时选择测试环境「外网1」，在银行 App 内完成验证后返回数币 App。
+  exclude: 不可仅凭等级或已绑卡认定支持直充。无可用卡或需先升级时记录前置条件。拉起成功、验证通过或处理中均不能证明已到账。
+  restore: 按原单核对扣款卡、钱包入账、余额差和流水。转账场景另核对转账结果，状态不明不重复提交。
+  source: 用户确认的浙商银行 SIT 业务规则
+- id: recharge
+  inspect: [recharge]
+  title: 充钱包
+  targets: [96-106, 390-CHARGE, DCEP-RECHARGE-001, DCEP-RECHARGE-MOBILE-001]
+  terms: [充钱包, 兑出, 充值]
+  pages: [recharge, bank_cards, result_recharge, transactions]
+  keys: [amount, pwd]
+  given: 核实银行卡、钱包类别及原余额。
+  expect: 按实际状态核实本次充值或失败原因，对照余额、流水及来源卡。
+  exclude: 只点击充值或看到处理中不能证明到账。
+  restore: 按原单核账，未确认不得重试。
+  checks:
+    "096 099": owner amount verify exercise proof return
+  source: 细化表与现有脚本范围
+- id: deposit
+  inspect: [deposit]
+  title: 存银行
+  targets: [107-115, 391-DEPOSIT, DCEP-TRANSFER-BANK-001]
+  terms: [存银行, 转银行卡, 兑回]
+  pages: [deposit, bank_cards, result_deposit, transactions]
+  keys: [amount, pwd]
+  given: 核对目标卡与余额，确认可转出。
+  expect: 核实最终状态、卡尾、支出和对应凭证。
+  exclude: 处理中的中间节点不能替代最终成功。
+  restore: 按原单查证并核账。
+  checks:
+    "107 113": owner amount verify exercise proof return
+  source: 细化表与现有脚本范围
+- id: combined
+  title: 兑出后转钱或支付
+  targets: [116-120]
+  terms: [兑出并支付, 兑出并转钱]
+  pages: [recharge, result, transactions]
+  given: 识别实际拉起渠道、来源卡及收款对象。
+  expect: 分别核实兑出和后续转钱或消费，核实各自状态及金额关系。
+  exclude: 单独兑出成功不能证明后续订单成功。
+  restore: 核对两段流水并返回原钱包。
+  source: 细化表与现有脚本范围
+- id: personal-collection
+  title: 个人收钱码与相册扫码转钱
+  targets: []
+  appliesTo: [CASE-128, CASE-129, CASE-130, CASE-131]
+  terms: [二维码收钱, 个人收款码, 二维码收款, 收钱码, 收款码, 扫码转账, 扫码转钱, 相册扫码, 扫一扫, 重复扫码, 过期提示, 收钱到账语音提醒, 收款播报]
+  pages: []
+  given: 用户指定的个人钱包扫码通用流程（128–131 及后续同类场景）。先核实收付款双方。从收款钱包首页下拉，按用例设置或不设置金额，系统截屏保存收钱码。迅速切换到另一个登记的付款账号，打开扫一扫，从相册选取刚保存的原图。核实本次新增媒体项、时间、码区和图片内容，不猜选。商户 POS 付款码另用商户规则。
+  expect: 128 不设金额，付款人输入金额。129 在收钱页先设置金额，扫码后自动带出固定值。130 另存未付款原图对照刷新与过期提示，重扫已付原图只观察，不重复支付。131 收款号先开启到账语音并重进确认，切号扫码实付后切回查账和复查开关。支付前核对收款钱包、金额及实际付款账户，验密后分别查付款方的扫码付钱和收款方的二维码收钱，核对余额差、金额、状态及同一流水号。
+  exclude: 码图按时效使用，刷新周期不能直接当作过期阈值。单机切号可以查账，无法证明收款账号在线时的到账播报。支付结果不明时只查原单。
+  restore: 恢复原登录，回到收钱页核实无预设金额，保留原语音开关状态。报告中不附收钱码原图。
+  source: 用户指导与浙商 SIT 真机收付双方核账
+- id: transfer
+  inspect: [transfer]
+  title: 钱包间转钱
+  targets: [121-C2C, 122-123, 124-CROSS, 125-138, 140, 389-TRANSFER, DCEP-TRANSFER-WALLET-001, DCEP-TRANSFER-WALLETID-001]
+  terms: [转钱, 转账, 转钱包, 汇款]
+  pages: [transfer, transfer_amount, result, transactions]
+  keys: [amount, pwd]
+  given: 先分清手机号或钱包编号、同他行和收付方向，核对收款人。
+  expect: 按目标检查收付双方、金额、成功状态、余额差和凭证。附言场景还要比对全文与同一笔流水号。
+  exclude: 草稿、历史记录和验密页不能代替本次实际到账。
+  restore: 按用例约定核账并恢复原登录，订单不明时禁止重付。
+  checks:
+    "122": identity phone amount verify result receipt reverse return
+    "123 133": receiver owner entry amount verify exercise proof received restore-phone return
+    "128 129": owner amount switch scan entry verify exercise proof received reset return
+    "130": owner original refresh amount switch scan entry verify exercise repeat expired proof received reset return
+    "131": owner voice amount switch scan entry verify exercise proof received restore-voice reset return
+    "132 134": owner entry amount verify exercise proof return
+    "135 136": owner entry amount memo verify exercise proof received return
+  source: 细化表与现有脚本范围
+- id: transfer-again
+  title: 交易详情给 TA 转钱
+  targets: []
+  appliesTo: [CASE-133, CASE-134]
+  terms: [给TA转钱, 给 TA 转钱, 给他转钱, 给她转钱, 钱包编号转钱交易详情, 手机号转钱交易详情, 交易详情再次转钱]
+  pages: []
+  given: 从付款钱包的交易记录进入已核账的原支出详情。133 选手机号转钱，134 选钱包编号转钱。核对原付款人、金额、时间、交易后余额及凭证。
+  expect: 点击给 TA 转钱，核实回填渠道、机构和原收款人，确认新金额为空。用当前可用余额校验新订单，实际付款后核对成功页和新支出凭证。
+  exclude: 原交易的余额只用于匹配原流水。手填收款人、最近往来入口或旧凭证均不能代替本次详情回填和新支付。
+  restore: 完成后可能返回卡背，回正面再核对余额。支付后超时只查原单，不能因未回首页再付。
+  source: 原表 133、134 及浙商 SIT 真机核对
+- id: transfer-memo
+  title: 转钱附言与双边核对
+  targets: []
+  appliesTo: [CASE-135, CASE-136]
+  terms: [转钱附言, 转账附言, 添加附言, 附言标签, 手工附言, 20字附言, 附言, 混合字符]
+  pages: []
+  given: 准备可分别登录的两个登记钱包。135 核实附言标签回填、清空及手工输入。136 混输英文、数字和汉字，逐字回读第 19、20 字并尝试第 21 字。
+  expect: 20 字完整保留，第 21 字未写入。核对付款前回显及付款方支出详情，切到收款方对同一流水号、金额、方向和完整附言逐字比对。
+  exclude: 只核对输入框、单方流水或字符数不能证明附言一致。模板分享和通知收款人是独立场景。
+  restore: 收款方登录中断后按原单补核，不重复付款。恢复付款方登录，确认余额。
+  source: 原表 135、136 及浙商 SIT 真机核对
+- id: packet
+  title: 个人红包
+  targets: [141-151]
+  terms: [专属红包, 个人红包, 发红包, 领取红包, 单人红包, 红包最低金额, 单人红包金额, 红包退款, 发红包余额不足]
+  pages: [service, result, transactions]
+  keys: [amount, pwd]
+  given: 区分专属红包与商户红包。浙商 SIT 单人专属红包实测最低 1 元，0.01 元提示单人红包金额不可低于 1 元。先核实页面当前门槛、双方登记钱包和本次授权。
+  expect: 核对接收手机和发放人，换号从服务的现金红包待领取列表领取原单，核实双方流水及余额。150 实名发，151 匿名发。143 发出后不领取，满 24 小时核实原单原路退回。144 用三类及以上本人绑卡钱包，6848 已实测绑卡并开启随用随充。按授权转出大部分余额并单独核账，保留部分金额。余额不足时从“可充钱并支付”核对充值差额等于红包金额减可用余额，核实登记卡。分别核对绑卡扣款、充值、红包支出与领取。
+  exclude: 只见发送成功不能证明领取。不得把最低金额推广到所有红包。历史额度和单次样本授权不可复用。
+  restore: 核实双方钱包与原登录。
+  checks:
+    "141 145 150 151": owner entry amount verify exercise proof receive income return
+  source: 原表、用户说明和浙商 SIT 专属红包实测
+- id: group-packet
+  title: 群红包链接领取与预占
+  targets: []
+  appliesTo: [CASE-146, CASE-147, CASE-148, CASE-149]
+  terms: [群红包, 拼手气, 拼手速, 平均金额, 预占红包, 红包预占, 预占领取, 分享链接领红包]
+  pages: []
+  given: 群红包填个数、总额（平均金额按单个金额），点塞进红包并实付。在发放结果或原单再次分享中选更多，读取系统分享面板预览内的原红包链接，仅在本机使用，不选择社交联系人。切到指定的其他数币账号，再打开同一链接领取。
+  expect: 146 拼手气核对随机份额，147 拼手速核对先到多得，148 平均金额逐份相同，分别查总额、已领份数及领取入账。149 先用未注册或无钱包的独立空号在原链接预占，保存预占成功证据，用同号完成注册、开通浙商四类钱包，重开原链接领取并核对到账。
+  exclude: 计算正确、发出成功、打开分享页或仅见领取说明均不能证明领取。不得使用已经开通钱包的账号代替预占，不保存可领取明文链接。
+  restore: 保留原红包订单，核实未领份额，恢复原账号。146 至 149 移至 temp，等待确认可领取的本机入口。链接失效、网络失败时查原单，不重复发放。
+  source: 用户复核与浙商 SIT 现金红包使用规则
+- id: merchant
+  title: 商户扫码与被扫
+  targets: [152-178, 392, 393]
+  terms: [主扫, 被扫, 反扫, 商户码, 商户收款码, 扫码支付]
+  pages: [pay_code, result, transactions]
+  given: 区分商户主扫、被扫及实际受理场景。需有对应有效测试码或受理端。
+  expect: 核实实际收银台、验密分支、商户订单及钱包流水，退款关联原单。
+  exclude: 个人间转账及单独展示付款码不能证明商户收款。
+  restore: 按订单核账，异常时检查原状态。
+  source: 细化表与现有脚本范围
+- id: merchant-qr
+  title: 威富通 SIT 商户码与消费红包核销
+  targets: []
+  appliesTo: [CASE-182, merchant]
+  terms: [威富通, 威富通商户码, 商户收款码, 商户主扫消费, 商户码消费, 消费红包记录, 消费红包核销]
+  pages: []
+  given: 商户出码、用户主扫。使用商户资产 merchants/SIT-Weifutong-Merchant-QR.jpg，手机目录 Pictures/MTest-SIT。换机时用 src/merchantScan.ts 的 installMerchantCode 补入相册并比对原图哈希，扫一扫选相册内匹配码图。仅限 SIT。真机收银台显示“数币商户”，交易记录对应“数币小微003”。用原图、时间、金额、付款钱包、余额差和凭证共同识别。
+  expect: 182 先查领取状态、红包适用范围及期限。扫码核实商户、钱包、订单金额和实际抵扣，支付完成后到服务 → 消费红包 → 更多 → 消费红包记录查本笔。核对收银台、结果、消息、交易详情和使用记录的优惠金额。
+  exclude: 现金红包领取后进入钱包余额。单纯消费余额不能证明消费红包优惠已核销。商户主扫码不能当作短期个人收钱码或上滑 POS 付款码。
+  restore: 保留商户码供下次使用，核对订单和余额，异常只查原单。
+  source: 用户提供的威富通 SIT 商户码与 182 复核说明
+- id: promotion
+  title: 商户红包与优惠
+  targets: [179-182]
+  terms: [商户红包, 营销活动, 红包核销]
+  pages: [service, transactions]
+  given: 核对权益适用范围和有效期。
+  expect: 区分领取、使用和核销，核对原价、优惠与实付。
+  exclude: 领取不代表已核销。
+  restore: 记录权益余量及实际付款。
+  source: 细化表与现有脚本范围
+- id: bill
+  title: 缴费业务
+  targets: [183-189, 196-198, 225-227, 336-338, 340-387]
+  terms: [生活缴费, 手机充值, 党费, 工会会费, 元服务]
+  pages: [service, transactions]
+  given: 生活缴费 183 至 189 含手机充值，SIT 不可测，移入 temp。必须使用 stable 环境的指定账号。另行核实缴费单位、户号和账单，党费、工会会费不套用该限制。
+  expect: 根据目标区分入口、授权、缴费及记录，核对对应订单和状态。
+  exclude: 打开服务或同类菜单不能证明目标账单缴费成功。
+  restore: 退出服务并复核授权、订单及原钱包。
+  source: 用户确认的环境要求、细化表与现有脚本范围
+- id: identity
+  title: 数字身份及实名钱包
+  targets: [190-195]
+  terms: [数字身份, DCID, 身份证NFC, 实名钱包查询, 查询本人实名钱包, 停用钱包]
+  pages: [my, wallet_assets]
+  given: 190 至 194 及快付 203 依赖数字身份（DCID），需要本人实体身份证 NFC 读证，当前暂跳。202 为非 DCID。195 从用户保护中心进入查询本人实名钱包，须知限本人持居民身份证查询，每 30 天最多 5 次。服务协议要求数字身份凭证或身份证 NFC 验证，另需人脸识别。
+  expect: 区分开通、关闭、删除和记录查询，各自核实状态。195 每次先确认查询授权，只申请一次。6848 实测进入身份证 NFC 引导，遇核身即停，退出并核对原钱包。查询本人实名钱包列表和停用钱包须分别授权。协议未说明恢复路径，须确认可恢复并另获授权才能提交停用。
+  exclude: 需本人确认时停止，不能将授权说明计为已授权。
+  restore: 核实身份状态，不留存敏感明文。
+  source: 用户确认的身份证 NFC 要求及细化表
+- id: quick
+  title: 钱包快付
+  targets: [199-224]
+  terms: [钱包快付, 快付签约, 快付管理]
+  pages: [my, settings, service]
+  given: 确认目标商户、签约状态及钱包。203 为 DCID 授权，需本人实体身份证 NFC 读证，当前暂跳。202 使用非 DCID 授权，单独验证。
+  expect: 按目标比对商户侧和钱包侧授权、额度、解绑或交易记录。
+  exclude: 普通免密和转账无法验证商户快付。
+  restore: 核实授权与限额原值。
+  source: 细化表与现有脚本范围
+- id: hardware
+  title: 硬钱包与卡片
+  targets: [228-324]
+  terms: [硬钱包, 手机PAY, SIM卡, 我的卡片]
+  pages: [my]
+  given: 确认设备、载体、钱包模式、卡片和支持环境。
+  expect: 按具体卡种核验设备端及 App 状态，涉及交易时核对实际受理结果。
+  exclude: 软钱包入口及模拟卡片不替代真实载体。
+  restore: 退回原钱包并记录卡片状态。
+  source: 细化表与现有脚本范围
+- id: service
+  title: 服务授权与用户保护
+  targets: [325-335, 339]
+  terms: [元管家, 保护中心, 申诉]
+  pages: [service, user_protect]
+  given: 准备对应服务及可核实的业务样本。
+  expect: 区分协议、授权、提交、状态变化和通知，按目标核对。
+  exclude: 已有消息不能证明本次提交或状态变化。
+  restore: 不重复提交，记录状态并退出服务。
+  source: 细化表与现有脚本范围
+- id: wallet
+  title: 钱包导航与列表
+  targets: [SMOKE-NAV, SMOKE-SETTINGS]
+  terms: [钱包资产, 软钱包, 钱包管理, 更多设置, 卡背, 卡背显示交易记录, 我的页面]
+  pages: [home, my, card_back, wallet_assets]
+  goals: [wallets, back, my, wallet]
+  given: 确认当前钱包和可见入口。
+  expect: 核实指定页面与字段，按原路径返回。
+  exclude: 入口可见无法证明设置已生效。
+  restore: 原钱包及余额不变。
+  source: 细化表与现有脚本范围

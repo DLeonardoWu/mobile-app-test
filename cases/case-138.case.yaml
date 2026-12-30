@@ -12,7 +12,7 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 复用项目已核实的浙商银行一分钱成功流水。需要时切换测试账号后复原。会在本机相册新增一张通知图，不新转账，不向外部发送。
+    - 复用项目已核实的浙商银行一分钱成功流水。需要时切换测试账号后复原。会在本机相册新增五张通知图，不新转账，不向外部发送。
     - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
 steps:
   - id: home
@@ -21,25 +21,60 @@ steps:
       - type: sitCheck
         text: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
   - id: history
-    ai: 打开已核实的成功交易详情
+    ai: 按第十三批双端对账时间定位成功交易
     expect:
       - type: sitCheck
-        text: 同机构二类钱包向专用匿名钱包转出一分钱，收款手机号、成功状态及流水号可核实
+        text: 浙商银行二类钱包向专用匿名钱包转出一分钱，核对交易时间、收款手机号、成功状态及流水号
   - id: open
     ai: 打开通知收款人，核对转钱包详情
     expect:
       - type: sitCheck
         text: 当前预览的金额、收款对象、手机掩码、机构与交易流水匹配
-  - id: templates
-    ai: 逐个切换另外四种模板
+  - id: save-main
+    ai: 保存并核实「转钱包详情」相册原图
     expect:
       - type: sitCheck
-        text: 每个选择与当前预览一致，金额、收款方、手机掩码和流水号不变
-  - id: save
-    ai: 仅在本机保存所选通知图片
+        text: 同一流水、金额和收款方，新增唯一可解码图片，图像内容与已保存模板不重复
+  - id: template0
+    ai: 切换至生日快乐模板
     expect:
       - type: sitCheck
-        text: 按应用归属和时间核对新增一张非空有效图片，不调用外部渠道
+        text: 选中生日快乐，当前预览金额、收款方、手机掩码和流水号不变
+  - id: save0
+    ai: 保存并核实「生日快乐」相册原图
+    expect:
+      - type: sitCheck
+        text: 同一流水、金额和收款方，新增唯一可解码图片，图像内容与已保存模板不重复
+  - id: template1
+    ai: 切换至平安喜乐模板
+    expect:
+      - type: sitCheck
+        text: 选中平安喜乐，当前预览金额、收款方、手机掩码和流水号不变
+  - id: save1
+    ai: 保存并核实「平安喜乐」相册原图
+    expect:
+      - type: sitCheck
+        text: 同一流水、金额和收款方，新增唯一可解码图片，图像内容与已保存模板不重复
+  - id: template2
+    ai: 切换至步步高升模板
+    expect:
+      - type: sitCheck
+        text: 选中步步高升，当前预览金额、收款方、手机掩码和流水号不变
+  - id: save2
+    ai: 保存并核实「步步高升」相册原图
+    expect:
+      - type: sitCheck
+        text: 同一流水、金额和收款方，新增唯一可解码图片，图像内容与已保存模板不重复
+  - id: template3
+    ai: 切换至幸福美满模板
+    expect:
+      - type: sitCheck
+        text: 选中幸福美满，当前预览金额、收款方、手机掩码和流水号不变
+  - id: save3
+    ai: 保存并核实「幸福美满」相册原图
+    expect:
+      - type: sitCheck
+        text: 同一流水、金额和收款方，新增唯一可解码图片，图像内容与已保存模板不重复
   - id: close
     ai: 返回原交易详情和钱包正面
     expect:

@@ -1,7 +1,9 @@
 // context 子命令：按流程组装"最小上下文包"——只加载该流程相关的
 // 流程资产 + 页面锚点 + 键盘表 + 坑，避免把整本资产全塞进上下文。
+import { knowledge, mismatch, ruleFor } from '../knowledge.ts';
+import {lookup,printReferences} from '../references.ts';
 import { EXIT } from '../exit.ts';
-import { listPages, loadFlow, loadIssues, loadPageMap, type KnownIssue } from '../assetlib.ts';
+import { loadFlow, loadPageMap } from '../assetlib.ts';
 import { kbList } from '../kb.ts';
 import { DataFileError, resolveDataRefs } from '../data.ts';
 import { getOpt } from './args.ts';
@@ -10,33 +12,24 @@ export function contextCmd(args: string[], json: boolean): number {
   const app = getOpt(args, '--app');
   const flowId = getOpt(args, '--flow');
   const pagesOpt = getOpt(args, '--pages');
-  if (!app) {
-    console.error('用法: mtest context --app <pkg> [--flow <id>] [--pages a,b,c] [--json]');
+  const text=getOpt(args,'--task');
+  if (!app||!/^[-\w]+(?:\.[-\w]+)*$/.test(app)||flowId&&!/^[\w-]+$/.test(flowId)) {
+    console.error('用法: mtest context --app <pkg> [--flow <id>] [--pages a,b,c] [--task 业务描述] [--json]');
     return EXIT.USAGE;
   }
   const flow = flowId ? loadFlow(app, flowId) : null;
-  if (flowId && !flow) {
+  if (flowId && !flow && !ruleFor(app,flowId)) {
     console.error(`✗ 找不到流程 ${flowId}（app ${app}）`);
     return EXIT.USAGE;
   }
 
-  const pages = pagesOpt
-    ? pagesOpt.split(',').map((s) => s.trim()).filter(Boolean)
-    : (flow?.pages ?? listPages(app));
-
-  const pageData = pages.map((p) => ({ page: p, elements: loadPageMap(app, p) }));
-
-  const kb = kbList().filter((k) => k.app === app);
-
-  const issues = loadIssues(app).filter((i: KnownIssue) => {
-    const sc = i.scopes ?? ['global'];
-    if (sc.includes('global')) return true;
-    if (flowId && sc.includes(`flow:${flowId}`)) return true;
-    // 页面级：流程经过的页面
-    if (sc.some((s) => s.startsWith('page:') && pages.includes(s.slice(5)))) return true;
-    // 键盘级：该 app 用到的键盘
-    return sc.some((s) => s.startsWith('kb:'));
-  });
+  let k;
+  try{k=knowledge(app,{id:flowId,flow,text,pages:pagesOpt?.split(',').map(v=>v.trim()).filter(Boolean)});}
+  catch(e){console.error((e as Error).message);return EXIT.USAGE;}
+  const {pages,issues}=k;
+  const problem=text&&mismatch(k,text);
+  const pageData=pages.map(page=>({page,elements:loadPageMap(app,page)}));
+  const kb=kbList().filter(v=>v.app===app&&(!flowId&&!text||k.keys.includes(v.name)));
 
   // 流程前置里的测试数据引用就地展开：执行方拿到的就是真实值，不用再翻库。
   let resolvedData: Record<string, string> = {};
@@ -53,14 +46,17 @@ export function contextCmd(args: string[], json: boolean): number {
     }
   }
 
-  const pack = { app, flow: flow ?? null, pages: pageData, kb, issues, data: resolvedData, dataErrors };
+  const pack = { ...k,...lookup(app,{id:flowId,text}), problem, app, flow: flow ?? null, pages: pageData, kb, data: resolvedData, dataErrors };
 
   if (json) {
     console.log(JSON.stringify(pack, null, 2));
-    return dataErrors.length ? EXIT.ENV : EXIT.OK;
+    return problem||k.errors.length ? EXIT.USAGE : dataErrors.length ? EXIT.ENV : EXIT.OK;
   }
 
   console.log(`上下文包: ${app}${flow ? ' / ' + flow.id : ''}`);
+  for(const r of k.rules)console.log([r.title+' · '+r.via+' · '+r.source,r.given,r.expect,r.exclude,r.restore,r.pending].filter(Boolean).join('\n'));
+  for(const e of [...k.errors,problem].filter(Boolean))console.log('  ✗ '+e);
+  printReferences(pack);
   if (flow) {
     console.log(`\n流程 ${flow.id}: ${flow.title ?? ''}`);
     flow.intent_steps.forEach((s, i) => console.log(`  ${i + 1}. ${s.intent}`));
@@ -76,6 +72,6 @@ export function contextCmd(args: string[], json: boolean): number {
   console.log(`\n键盘表 ${kb.length} 张:`);
   for (const k of kb) console.log(`  ${k.name}@${k.screen} (${k.keys} 键)`);
   console.log(`\n相关坑 ${issues.length} 个:`);
-  for (const i of issues) console.log(`  [${i.category}] ${i.id}: ${i.symptom}`);
-  return dataErrors.length ? EXIT.ENV : EXIT.OK;
+  for (const i of issues) console.log(`  [${i.category}] ${i.id}: ${i.symptom} → ${i.workaround}`);
+  return problem||k.errors.length ? EXIT.USAGE : dataErrors.length ? EXIT.ENV : EXIT.OK;
 }

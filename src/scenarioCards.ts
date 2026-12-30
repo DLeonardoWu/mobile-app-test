@@ -3,7 +3,13 @@ import type {Scenario} from './independentRun.ts';
 import {guard,check,SitDevice} from './sitDevice.ts';
 import {loadConventions} from './data.ts';
 import {cardListPage,openCards} from './cardOrder.ts';
-import {openRecords,numberIn} from './fundsRun.ts';
+import {openRecords,receiptRow,verifyReceiptDetail} from './fundsRun.ts';
+import {createHash} from 'node:crypto';
+import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {reportsDir} from './record.ts';
+import {sleep} from './executor.ts';
+import {limitRound} from './limitRetest.ts';
 
 const bank='浙商银行',menu='银行卡扣款管理',cards='银行卡管理';
 const bindTitle='浙商银行数字人民币钱包绑定银行卡服务协议';
@@ -43,6 +49,7 @@ const bind:Scenario={
     await u.tap(fromBank,'选择绑卡方式',1450);
     await u.wait('银行卡服务协议','取消','同意并继续');
     check(u.has(bindTitle,exchangeTitle),'导入授权缺少本行指定协议');
+    s.captureCheckpoint('选择本行手机银行导入后的两份授权协议');
     await u.tap('取消','同意并继续');
     if(u.has('选择绑卡方式'))await u.tap('取消','选择绑卡方式');
     await u.wait('绑定银行卡',quick,'返回');
@@ -69,6 +76,7 @@ const remove:Scenario={
     if(u.has('取消')){
       check(u.nodes.some(n=>n.label.includes('移除')&&digits(n.label).endsWith(s.target.fields.cardNo.slice(-4))),
         '未确认移除提示中的原卡尾号');
+      s.captureCheckpoint('指定储蓄卡的二次移除确认，未提交');
       await u.tap('取消','取消',1200);
     }else{
       guard(u.has('~支付密码')&&u.has('~当前输入0位'),'未确认空口令框');
@@ -113,43 +121,87 @@ const topup:Scenario={
     s.evidence='两次进入均核实本行储蓄卡、'+(on?'开启':'关闭')+'分组、开关及自动充值说明。未新签约或扣款。';
   }
 };
-function voucher(u:SitDevice) {
-  const key=u.nodes.find(n=>n.label.startsWith('凭证号')&&numberIn(n.label));
-  if(key)return numberIn(key.label)!;
-  const cells=u.nodes.filter(n=>n.label);
-  const idx=cells.findIndex(n=>n.label==='凭证号');
-  const value=idx>=0?cells[idx+1]?.label?.replace(/\s/g,''):'';
-  guard(value&&/^\d{16,48}$/.test(value),'交易凭证不完整');
-  return value;
-}
 export function feedbackMatches(u:SitDevice,id:string) {
   const rows=u.nodes.filter(n=>n.label.includes('浙商银行钱包'));
   return /^\d{16}$/.test(id)&&rows.length===1&&rows[0].label.replace(/\s/g,'')==='选择相关钱包浙商银行钱包'+id.slice(-4);
 }
+const message='SIT CASE093 order feedback test only. No action needed.';
+const feedbackHint='~请尽可能详细地输入';
+const merchant='商户_测零九';
+const orderOf=new WeakMap<Session,{proof:string;runId:string}>();
+function feedbackInput(u:SitDevice){
+  const fields=u.nodes.filter(n=>n.attrs.class==='android.widget.EditText');
+  guard(fields.length===1,'未找到唯一的反馈输入框');
+  return fields[0];
+}
+export function feedbackDraft(u:SitDevice,wallet:string){
+  guard(u.focus.endsWith('H5Activity')&&feedbackMatches(u,wallet)&&u.has('问题反馈','问题类别 其他','~上传截图0/3','提交')&&
+    !u.has('选择问题类别')&&!u.nodes.some(n=>/退款|投诉|联系方式|联系电话/.test(n.label))&&
+    u.all('提交').length===1&&u.one('提交').attrs.enabled==='true'&&feedbackInput(u).label===message,
+    '提交前的业务、钱包、类别或反馈文字不符');
+}
 const feedback:Scenario={
   async inspect(s){
-    const u=s.ui;
-    await openRecords(u,s.target);
-    const row=u.nodes.find(n=>n.attrs.class==='android.widget.Button'&&n.label.startsWith('充钱包-')&&n.label.includes('收入'));
-    guard(row,'近期没有可核对的本行充钱包收入');
-    u.touch(row);await u.refresh(1600);await u.wait('凭证号','当前状态','交易成功');
-    check(u.has('~充钱包','~收入','~浙商银行'),'未确认本行成功充钱包交易');
-    voucher(u);
+    const {ui:u,target:a}=s;
+    const last=limitRound('CASE-016');
+    guard(a.id==='sit-yujianping'&&a.fields.walletId.endsWith('6848')&&a.fields.bank===bank&&
+      a.fields.walletLevel==='二类'&&!last.blocked&&last.checked,'需从已核账的本行测试付款钱包 6848 开始');
+    const bill=JSON.parse(readFileSync(last.checked,'utf8')),since=Date.parse(bill.at);
+    guard(bill.runId===last.previous&&bill.cents===1&&bill.payer===createHash('sha256').update(a.fields.walletId).digest('hex')&&
+      Number.isFinite(since),'缺少已确认的本行一分 POS 测试订单');
+    await openRecords(u,a,true);
+    const rows=()=>u.nodes.filter(n=>n.attrs.class==='android.widget.Button'&&receiptRow(n.label,merchant,false,bill.after,since,1));
+    await u.until(()=>rows().length>0,'最近流水中未找到本次指定商户订单');
+    guard(rows().length===1,'候选商户订单不唯一');
+    u.touch(rows()[0]);await u.refresh(1450);await u.wait('交易成功','当前状态',merchant);
+    if(u.has('查看更多'))await u.tap('查看更多','交易成功',950);
+    const proof=await verifyReceiptDetail(u,a,merchant,false,bill.after,since,false,1);
+    guard(proof===bill.proof&&u.has('商户全称','浙商银行钱包('+a.fields.phone.slice(-4)+')'),'不是已核账的测试订单');
+    orderOf.set(s,{proof,runId:bill.runId});
+    s.captureCheckpoint('原订单凭证、商户和付款钱包');
     if(!u.has('对此订单有疑问'))await u.swipe(true,'交易详情');
     await u.wait('对此订单有疑问');
   },
   async exercise(s){
-    const u=s.ui,ref=voucher(u);
-    await u.tap('对此订单有疑问','交易详情',1650);await u.wait('问题反馈','~问题类别');
-    check(feedbackMatches(u,s.target.fields.walletId),'反馈页关联钱包编号与原交易不符');
-    check(u.has('~问题具体细节')||u.has('~输入您遇到的问题')||
-      (u.has('~0/200')&&u.nodes.some(n=>n.attrs.class==='android.widget.EditText')),'反馈页缺少问题输入要求');
-    check(u.has('~上传截图','~请选择'),'问题类别初始状态或附件入口不符');
-    await u.back('问题反馈');await u.wait('交易详情','凭证号','交易成功');
-    check(voucher(u)===ref,'返回后的订单凭证发生变化');
-    s.evidence='问题反馈页可核对类别、说明与机构，返回后与原交易凭证一致。没有提交工单。';
+    const u=s.ui,id=s.target.fields.walletId;
+    guard(orderOf.has(s),'尚未核实原订单');
+    await u.tap('对此订单有疑问','交易详情',1500);await u.wait('问题反馈','~问题类别');
+    guard(feedbackMatches(u,id)&&u.has(feedbackHint,'~请选择','~上传截图0/3','提交'),'非本钱包空白反馈表单');
+    await u.tap('~问题类别','问题反馈',1000);await u.wait('选择问题类别','确定','其他');
+    await u.tap('其他','选择问题类别',700);
+    if(u.has('选择问题类别','确定'))await u.tap('确定','选择问题类别',1000);
+    guard(u.has('问题反馈','问题类别 其他',feedbackHint)&&!u.has('选择问题类别'),'问题类别不符');
+    u.touch(u.one(feedbackHint));await u.refresh(1200);
+    const input=feedbackInput(u);
+    guard(input.attrs.focused==='true'&&!input.label&&feedbackMatches(u,id),'不是本行空白反馈框');
+    u.input('text',message.replaceAll(' ','%s'));await u.refresh(1250);
+    if(u.shell('dumpsys','input_method').includes('mInputShown=true'))await u.back('问题反馈');
+    feedbackDraft(u,id);
+    s.evidence='本人测试订单，类别为其他。明确标为 SIT 测试且无需处理，不附图或联系方式。';
+  },
+  async submit(s){
+    const u=s.ui,ref=orderOf.get(s);
+    guard(ref&&ref.runId===limitRound('CASE-016').previous,'测试订单已变化');
+    u.read();feedbackDraft(u,s.target.fields.walletId);
+    guard(!u.shell('dumpsys','input_method').includes('mInputShown=true'),'键盘未收起，未提交');
+    const root=join(reportsDir(),'feedback');
+    mkdirSync(root,{recursive:true});
+    // 在点击前按原交易凭证占用。网络中断和重复启动均不得创建第二张工单。
+    const file=join(root,ref.proof+'.json');
+    guard(!existsSync(file),'该订单已发起反馈，请先核对原工单');
+    writeFileSync(file,JSON.stringify({runId:s.runId,order:ref.runId,at:new Date().toISOString()}),{flag:'wx',flush:true});
+    u.touch(u.one('提交'));
+    await sleep(750);s.captureCheckpoint('提交后的实际反馈页面');
+    await u.refresh(500);
+    await u.until(()=>feedbackAccepted(u),'已点击一次提交，未读到明确受理回执，禁止重发',4);
+    s.captureCheckpoint('问题反馈提交成功回执');
+    s.evidence='已在原订单按其他类别提交一次 SIT 测试反馈，已核实提交成功提示。';
   }
 };
+export function feedbackAccepted(u:SitDevice){
+  return u.focus.endsWith('H5Activity')&&u.nodes.some(n=>/^(?:问题)?反馈成功|^提交成功|^已成功提交|^反馈提交成功|^感谢您的反馈|^您的反馈已提交/.test(n.label.trim()))&&
+    !u.nodes.some(n=>/失败|请重试|网络异常/.test(n.label));
+}
 export const cardScenarios:Record<string,Scenario>={
   'CASE-028':topup,'CASE-030':topup,'CASE-051':bind,'CASE-054':remove,'CASE-093':feedback,
 };

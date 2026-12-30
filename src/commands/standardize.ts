@@ -1,6 +1,7 @@
 // standardize 子命令：执行前的可执行性预检（对着资产库）。
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
+import {lookup,printReferences} from '../references.ts';
 import { EXIT } from '../exit.ts';
 import { validateCase } from '../validate.ts';
 import { standardizeCase } from '../standardize.ts';
@@ -26,7 +27,9 @@ export function standardizeCmd(args: string[], json: boolean): number {
     else console.error(`✗ 用例未通过校验:\n${vr.errors.map((e) => `[${e.path}] ${e.message}`).join('\n')}`);
     return EXIT.USAGE;
   }
-  const result = standardizeCase(raw as CaseFile);
+  const c=raw as CaseFile;
+  const text=[c.title,...c.steps.map(s=>'ai' in s?s.ai:s.id)].join(' ');
+  const result={...standardizeCase(c),...lookup(c.app,{id:c.id,text})};
   const strict = args.includes('--replay');
   if (strict) {
     result.ok = result.replayReady;
@@ -36,6 +39,9 @@ export function standardizeCmd(args: string[], json: boolean): number {
     console.log(JSON.stringify(result, null, 2));
   } else {
     console.log(`标准化: ${result.app} ${result.ok ? (strict ? '✓ 回放预检通过' : '✓ 可探索') : '✗ 需补齐'}`);
+    for(const r of result.knowledge?.rules??[])console.log('  业务核对 · '+[r.title,r.given,r.expect,r.exclude,r.restore,r.pending].filter(Boolean).join(' '));
+    for(const i of result.knowledge?.issues??[])console.log('  已知问题 · '+i.id+' · '+i.workaround);
+    printReferences(result);
     if (!strict) console.log(result.replayReady ? '  ✓ 回放静态检查通过' : '  ⚠ 暂不可直接回放，使用 --replay 查看原因');
     if (!result.hasAssets) console.log(`  ⚠ app "${result.app}" 尚无资产库（首次探索）`);
     for (const st of result.steps) {

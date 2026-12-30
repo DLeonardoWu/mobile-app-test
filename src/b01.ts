@@ -2,7 +2,7 @@ import {sampleId} from './team.ts';
 import {primaryCalibration} from './deviceProfile.ts';
 import {existsSync,readFileSync} from 'node:fs';
 import {SitDevice,SitStop,guard,check,walletMatches} from './sitDevice.ts';
-import {pendingRestore,sitApp,nameAccount} from './sitPlan.ts';
+import {pendingRestore,sitApp,nameAccount,historyCardOwner} from './sitPlan.ts';
 import {balanceChain,compact,dateMatches,readDetail,feedbackMatches,mergePage,monthAmounts,parseTx,sameRows,selected,type Tx} from './transactionAudit.ts';
 import {checkDedicatedPayer,checkDedicatedRows,dedicatedBook,dedicatedWallets,matches,sameBook,settledBook,type Reference} from './transactionBook.ts';
 import type {DataItem} from './data.ts';
@@ -130,7 +130,7 @@ export class BusinessAudit{
       guard(sampleId(this.owner.id)==='SIT-22602A870B28','当前钱包缺少独立的开立记录，不能只检查日期格式');
     }
     if(['CASE-087','CASE-088'].includes(this.id)){
-      const targets=u.accounts.filter(a=>a.fields.walletLevel==='二类'&&a.fields.boundCardCount==='1'&&a.fields.cardNo);
+      const targets=u.accounts.filter(historyCardOwner);
       guard(targets.length===1&&this.owner===targets[0],'请登录第六批专用四类钱包或历史台账对应的本行一卡二类钱包');
       this.book=settledBook();
     }

@@ -1,37 +1,47 @@
 id: CASE-390-CHARGE
 app: cn.gov.pbc.dcep
-title: 状态回查 · 充钱包密码报错
+title: 充钱包 · 错误支付密码拒绝并取消
 intent_steps:
   - stepId: home
-    intent: 确认 SIT 设备与浙商银行钱包
+    intent: 核对当前浙商银行 SIT 钱包和可见余额
     assertions:
       - fact: sit_check
-        value: 设备与版本符合登记，钱包编号、等级、机构及余额匹配唯一已验证账号
+        value: 匹配登记设备、钱包编号和等级，记录本次实测余额
   - stepId: owner
-    intent: 核对当前钱包及所需历史凭证
+    intent: 核实交易对象及本轮执行资格
     assertions:
       - fact: sit_check
-        value: 已核实本行钱包归属和本条所需的唯一业务凭证
+        value: 付款钱包可用，收款对象或本人银行卡已核实，未重复占用本轮次数
   - stepId: inspect
-    intent: 核实充钱包密码报错对应的交易记录
+    intent: 选择本人浙商银行储蓄卡，输入 0.01 元
     assertions:
       - fact: sit_check
-        value: 依据本行同一钱包的双端回执核对当前状态
+        value: 本行业务入口、登记卡尾号和金额一致
+  - stepId: verify
+    intent: 核对付款对象和支付密码页
+    assertions:
+      - fact: sit_check
+        value: 确认本单金额、收款方和空密码框，未授权其他渠道
   - stepId: exercise
-    intent: 复读交易记录与充钱包密码报错后置条件
+    intent: 只输错一次支付密码并核对拒绝提示
     assertions:
       - fact: sit_check
-        value: 拒付后余额仍一致，首屏未见同名同额支出，未重做支付
+        value: 出现支付密码错误，仍停留在本次验证页，未进入成功页
+  - stepId: cancel
+    intent: 取消支付并返回原钱包
+    assertions:
+      - fact: sit_check
+        value: 退出未完成订单，未重试密码，余额差为零
   - stepId: leave
-    intent: 退出业务页面并核对原钱包
+    intent: 复核本次余额与交易记录
     assertions:
       - fact: sit_check
-        value: 已回到同一钱包，余额与操作前一致
+        value: 与操作前的近期收支列表一致，未出现新成交记录
   - stepId: return
-    intent: 恢复测试前登录状态
+    intent: 核对原登录和最终余额
     assertions:
       - fact: sit_check
-        value: 登录账号、钱包编号、首页名称和余额与本次开始时一致
+        value: 仍是原登录钱包，交易前后余额差符合场景
 assertions: []
 preconditions:
   app:
@@ -39,8 +49,6 @@ preconditions:
     version: 1.6.0.4239
   requirements:
     - 项目登记且已通过机型校准的 SIT 测试机。已登录唯一可核实且能恢复登录的浙商银行钱包，停在钱包首页并展示余额。
-    - 限定范围。只核对充钱包密码报错的机构和客户端凭证与当前交易记录。不重放原操作、错误输入或授权，不改变钱包或设备设置。
-      仅核对当前已登录的浙商银行测试钱包，不切换账号。
-    - 禁止资金交易。恢复未确认时禁止重跑，先核对本地报告与设备状态。
+    - 将切到尾号 6962 的已绑卡浙商钱包并恢复原登录，发起 0.01 元充钱包，故意输错一次支付密码后取消。不会再输入正确密码。错误次数可能累计，每个钱包仅可用于一个错密场景。
+    - 单次授权，不自动重试。按运行前后余额差核对。未确认的交易或改密须先核查本机记录。
 observations: []
-schemaVersion: 2

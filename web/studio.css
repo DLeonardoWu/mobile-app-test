@@ -13,6 +13,14 @@
 .work-tag { display:inline-flex; align-items:center; gap:8px; padding:7px 12px; border-radius:20px }
 .work-tag:before { content:""; background:currentColor; width:7px; height:7px; border-radius:50%; flex-shrink:0 }
 .work-tag.off { color:#93600f; background:#fff3dc }
+.work-config { display:grid; gap:10px; min-width:0; border-color:#b8d9d6 }
+.work-config p { margin:0 }
+.work-config .push { margin-left:auto }
+.work-model-fields { display:grid; grid-template-columns:1.35fr 1fr 1fr; gap:14px }
+.work-model-fields label { display:grid; gap:6px; min-width:0; font-size:13px; font-weight:550 }
+.work-model-fields input { width:100%; box-sizing:border-box }
+#modelResult { color:var(--text2); font-size:13px }
+#modelNotice { font-size:13px; line-height:1.6 }
 .work-num { font-size:14px; padding:2px 8px }
 .work-grid { display:grid; gap:var(--gap); grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start }
 .work-grid.team-grid { grid-template-columns:minmax(0,1.28fr) minmax(310px,1fr) }
@@ -63,6 +71,7 @@
 #teamGoals label { display:flex; align-items:flex-start; padding:7px 6px; gap:6px; cursor:pointer; border-radius:5px }
 #teamGoals label:hover,#teamGoals label:has(:checked) { background:var(--pale); color:var(--blue) }
 @media(max-width:1050px) {
+  .work-model-fields { grid-template-columns:minmax(0,1fr); gap:10px }
   .work-grid,.work-grid.team-grid { grid-template-columns:minmax(0,1fr) }
   .work-idle { padding:25px 10px }
 }
@@ -74,3 +83,46 @@
   .work-row { align-items:flex-start }
   .work { grid-template-columns:minmax(0,1fr) }
 }
+.rf-search,.rf-related,.rf-output,.rf-list,.rf-hit,.rf-pair>section { min-width:0; overflow-wrap:anywhere }
+.rf-search,.rf-related,.rf-output { container-type:inline-size }
+.rf-search h3 { margin:0 }
+.rf-search p,.rf-related p,.rf-empty,.rf-meta { color:var(--text2); line-height:1.65; font-size:13px }
+.rf-search form,.rf-examples,.rf-links,.rf-functions { display:flex; gap:9px; flex-wrap:wrap; align-items:center }
+.rf-search form { margin:14px 0 10px }
+.rf-search form input { flex:1 1 250px; min-width:0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; background:var(--bg2); color:var(--text) }
+.rf-search form button { min-height:38px }
+.rf-examples .chip { white-space:normal; height:auto; text-align:left }
+.rf-list { border:1px solid var(--line); border-radius:12px; margin-top:15px; background:var(--bg2) }
+.rf-hit+.rf-hit { border-top:1px solid var(--line) }
+.rf-hit>summary { cursor:pointer; display:flex; list-style:none; gap:12px; padding:14px; align-items:flex-start }
+.rf-hit>summary::-webkit-details-marker { display:none }
+.rf-hit>summary:hover,.rf-hit[open]>summary { background:var(--pale); border-radius:10px }
+.rf-main { display:grid; gap:4px; flex:1; min-width:0; color:var(--text); font-weight:400; font-size:14px }
+.rf-arrow,.rf-rank { color:var(--blue); font-weight:650 }
+.rf-arrow { flex:0 0 20px; line-height:20px; text-align:center; font-size:20px }
+.rf-hit[open] .rf-arrow { transform:rotate(90deg) }
+.rf-rank { flex:0 0 23px; border-radius:7px; line-height:23px; font-size:12px; text-align:center; background:var(--pale) }
+.rf-meta { display:block; font-size:12px }
+.rf-body { padding:12px 16px; font-size:13px; line-height:1.65 }
+.rf-links { margin-bottom:10px; gap:13px }
+.rf-links button,.rf-functions button { text-align:left; white-space:normal; overflow-wrap:anywhere; font-size:13px }
+.rf-functions { gap:4px 12px }
+.rf-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:12px 0 }
+.rf-pair>section { border-top:1px solid var(--line) }
+.rf-pair h4 { margin:10px 0 6px; font-size:14px }
+.rf-pair dl,.rf-pair p,.rf-pair ol { margin:5px 0; font-size:13px; line-height:1.65 }
+.rf-pair ol { padding-left:20px }
+.rf-field { display:flex; gap:10px; margin:5px 0 }
+.rf-field dt { color:var(--text2); flex:none }
+.rf-field dd { margin:0 }
+.rf-warn { background:#fff5e3; color:#704207!important; border-radius:8px; padding:8px 10px; margin:8px 0 }
+.rf-related>summary,.rf-issues>summary { color:var(--blue); cursor:pointer; font-size:13px; font-weight:600 }
+.rf-issues { margin:9px 0 }
+.rf-content,.rf-output { color:var(--text2); font-size:13px }
+.rf-output:not(:empty) { margin-top:12px }
+@container (max-width:680px) {
+  .rf-pair { grid-template-columns:minmax(0,1fr); gap:4px }
+  .rf-body,.rf-hit>summary { padding:10px }
+}
+#assetBody { min-width:0 }
+.toolbar:has(+ #assetBody) .seg { flex-wrap:wrap }

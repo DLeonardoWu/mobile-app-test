@@ -1,4 +1,3 @@
-import type {Scenario} from './independentRun.ts';
 import type {Session} from './sitRun.ts';
 import {guard,check,SitDevice} from './sitDevice.ts';
 import {amountLayout} from './transferDraft.ts';
@@ -25,7 +24,7 @@ export function receiptCode(s:Session,withAmount=false){
   else guard(u.one(button).label==='设置金额'&&!u.has(amount),'不是无金额收款码，不清除外部预设');
   return rect;
 }
-async function open(s:Session){
+export async function openCollection(s:Session){
   const u=s.ui;
   u.expectHome(s.target,s.targetBalance);
   await u.swipe(false,'#main_front_iv_top_org_bg');await u.wait(code,qr,'收款记录');
@@ -54,7 +53,7 @@ export async function leaveCollection(s:Session){
   }
 }
 const created=new WeakSet<Session>();
-async function setAmount(s:Session){
+export async function setCollectionCent(s:Session){
   const u=s.ui;
   amountLayout(u);receiptCode(s);
   await u.tap(button,code,1150);await u.wait(field,'设置金额','收款金额');
@@ -68,9 +67,6 @@ async function setAmount(s:Session){
   u.tapPoint(u.calibration.points.collectConfirm);created.add(s);
   await u.refresh(1300);await u.wait(code,'清除金额',amount);
   receiptCode(s,true);
-  await u.tap(button,code,1100);await u.wait('设置金额',code);
-  receiptCode(s);created.delete(s);
-  s.evidence='固定收款金额回显 0.01 元，清除后回到未指定金额状态。无人扫码，未收款。';
 }
 // 只比较收钱页内同一矩形的黑白图案，不解码，不保存图片或指纹。
 function pattern(s:Session){
@@ -94,20 +90,20 @@ print(hashlib.sha256(g.point(lambda p: 255 if p>170 else 0).tobytes()).hexdigest
     return r.stdout.trim();
   } finally {image.png.fill(0);}
 }
-async function refreshCheck(s:Session){
+export async function refreshCheck(s:Session){
   const u=s.ui;
   const startTime=Date.now(),first=pattern(s);
   await sleep(1250);check(first===pattern(s),'首屏收款码未稳定');
   const at=async(seconds:number)=>{
     await sleep(Math.max(0,startTime+seconds*1000-Date.now()));
-    await u.refresh(0);return pattern(s);
+    await u.refresh(0);return {hash:pattern(s),time:((Date.now()-startTime)/1000).toFixed(1)};
   };
   const before=await at(40);
-  guard(Date.now()-startTime<58000&&before===first,'刷新前画面已变化或取样超时');
+  guard(Date.now()-startTime<58000&&before.hash===first,'刷新前画面已变化或取样超时');
   const after=await at(62);
-  check(after!==before,'超过一分钟收款码画面仍未变化');
-  await sleep(1300);check(pattern(s)===after,'刷新后画面未稳定');
-  s.evidence='前 40 秒两次采样一致，约一分钟后码区图案变化且复读稳定。未验证旧码过期或重扫。';
+  check(after.hash!==before.hash,'超过一分钟收款码画面仍未变化');
+  await sleep(1300);check(pattern(s)===after.hash,'刷新后画面未稳定');
+  s.evidence=before.time+' 秒采样与初始码一致，'+after.time+' 秒图案变化且再次取样稳定。时间从首次采样起算。';
 }
 const cancel='#common_view_dialog_fragment_item_cancel';
 export function voiceMenu(u:SitDevice){
@@ -123,49 +119,51 @@ async function readVoice(s:Session){
   }
   return voiceMenu(u);
 }
-export async function voiceCheck(s:Session){
+// 只保留底部菜单，避免将背后的二维码写入报告。
+function voiceEvidence(s:Session,label:string){
   const u=s.ui;
-  const wasOn=await readVoice(s);
-  if(wasOn){
-    await u.tap(cancel,stop);await u.wait(code);
-    check(await readVoice(s),'未再次读到已开启的收钱提醒');
-    await u.tap(cancel,stop);await u.wait(code);
-    s.evidence='收钱到账语音提醒已开启，重进状态一致，未修改。未验证到账声音。';
-    return;
-  }
-  guard(!s.journal.started&&s.origin===s.target,'语音设置只在当前登记的实名钱包验证');
-  s.journal.begin(s.runId,s.id,'VOICE0');
-  s.changed=true;
+  if(s.options?.capture===false)return;
+  const y=u.one(voiceMenu(u)?stop:start).bounds[1];
+  guard(y>u.view.height*.65&&y<u.one(cancel).bounds[1]&&u.ctx.activity(true)===u.focus,'语音菜单位置不符');
+  const frame=deviceScreenshot(u.serial);
+  guard(frame.ok&&frame.png,'语音菜单取图失败');
   try{
-    await u.tap(start,cancel,1450);
-    await u.wait(code);
-    check(await readVoice(s),'开启后未显示关闭语音提醒入口');
-  }finally{
-    u.read();
-    if(await readVoice(s)){
-      await u.tap(stop,cancel,1400);await u.wait(code);
-      check(!(await readVoice(s)),'收钱到账语音提醒未恢复为关闭');
-    }
-    guard(!voiceMenu(u),'未确认原始语音状态');
-    await u.tap(cancel,start);await u.wait(code);
-    receiptCode(s);s.changed=false;
-  }
-  s.evidence='开启收钱到账语音提醒，重进核实，关闭后再次确认原状态。未扫码或验证实际播报。';
+    const r=spawnSync('python',['-c',`import sys,io
+from PIL import Image
+im=Image.open(io.BytesIO(sys.stdin.buffer.read()))
+im.paste('black',(0,0,im.width,int(sys.argv[1])))
+im.save(sys.stdout.buffer,format='PNG')`,String(y)],{input:frame.png,timeout:6000,maxBuffer:6*1024*1024,windowsHide:true});
+    guard(r.status===0&&r.stdout.length>1000&&u.ctx.activity(true)===u.focus,'语音菜单取图未确认');
+    s.captureVerifiedFrame(label+'，上方码区已遮挡',r.stdout);
+  }finally{frame.png.fill(0);}
 }
-const collect:Scenario={
-  sensitive:['inspect','exercise'],
-  inspect:open,
-  async exercise(s){
-    if(s.id==='CASE-128'){
-      await close(s);await open(s);
-      s.evidence='两次打开的收钱页均为原浙商银行钱包，未指定金额，可设置金额并查看收款记录，未扫码收款。';
-    }else if(s.id==='CASE-129')await setAmount(s);
-    else if(s.id==='CASE-130')await refreshCheck(s);
-    else if(s.id==='CASE-131')await voiceCheck(s);
-    else guard(false,'未登记收钱用例');
-    await close(s);
+export async function enableVoice(s:Session){
+  const u=s.ui;
+  guard(s.id==='CASE-131'&&s.origin===s.target&&!s.journal.started,'请使用原收款钱包核对语音');
+  const wasOn=await readVoice(s);
+  s.journal.begin(s.runId,s.id,wasOn?'VOICE1':'VOICE0');
+  s.voiceWasOn=wasOn;
+  await u.tap(wasOn?cancel:start,wasOn?stop:cancel,1450);
+  await u.wait(code);
+  check(await readVoice(s),'重进未确认已开启收钱到账语音提醒');
+  voiceEvidence(s,'更多菜单显示关闭收钱到账语音提醒');
+  await u.tap(cancel,stop);await u.wait(code);
+  receiptCode(s);
+  s.evidence=(wasOn?'原已开启，保留。':'原为关闭，临时开启。')+'重进菜单核实已开启。';
+}
+export async function restoreVoice(s:Session){
+  const u=s.ui,wasOn=s.voiceWasOn;
+  guard(s.id==='CASE-131'&&s.origin===s.target&&wasOn!==undefined&&s.journal.started,'语音恢复没有原账号或原设置');
+  const on=await readVoice(s);
+  if(on!==wasOn){
+    await u.tap(on?stop:start,cancel,1450);await u.wait(code);
+  }else{
+    await u.tap(cancel,on?stop:start);await u.wait(code);
   }
-};
-export const collectionScenarios:Record<string,Scenario>={
-  'CASE-128':collect,'CASE-129':collect,'CASE-130':collect,'CASE-131':collect
-};
+  check(await readVoice(s)===wasOn,'收钱语音提醒未恢复原设置');
+  voiceEvidence(s,'重进确认语音提醒'+(wasOn?'已开启':'已关闭'));
+  await u.tap(cancel,wasOn?stop:start);await u.wait(code);
+  receiptCode(s);
+  s.voiceWasOn=undefined;
+  s.evidence='切回收款号时语音提醒为'+(on?'开启':'关闭')+'，已核实恢复为'+(wasOn?'开启':'关闭')+'。到账时收款号已退出，实际声音未验证。';
+}
